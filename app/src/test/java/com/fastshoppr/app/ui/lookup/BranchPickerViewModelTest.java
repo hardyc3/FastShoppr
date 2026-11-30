@@ -60,7 +60,7 @@ public final class BranchPickerViewModelTest {
     events = new RecordingEvents();
 
     SavedStateHandle savedState = new SavedStateHandle();
-    savedState.set(NavArguments.BRAND, StoreBrand.HOME_DEPOT.name());
+    savedState.set(NavArguments.BRAND, StoreBrand.WALMART.name());
     viewModel =
         new BranchPickerViewModel(
             extractor,
@@ -77,18 +77,18 @@ public final class BranchPickerViewModelTest {
   public void initialStateUsesRequestedBrandAndItsLocatorUrl() {
     BranchPickerViewModel.PickerState state = viewModel.getState().getValue();
 
-    assertEquals(StoreBrand.HOME_DEPOT, state.getBrand());
-    assertEquals(StoreLocatorPages.locatorUrl(StoreBrand.HOME_DEPOT), state.getLocatorUrl());
+    assertEquals(StoreBrand.WALMART, state.getBrand());
+    assertEquals(StoreLocatorPages.locatorUrl(StoreBrand.WALMART), state.getLocatorUrl());
     assertNull(state.getSelected());
   }
 
   @Test
   public void selectBrandIgnoresUnsupportedOrCurrentBrand() {
     viewModel.selectBrand(StoreBrand.CUSTOM);
-    assertEquals(StoreBrand.HOME_DEPOT, viewModel.getState().getValue().getBrand());
+    assertEquals(StoreBrand.WALMART, viewModel.getState().getValue().getBrand());
 
-    viewModel.selectBrand(StoreBrand.HOME_DEPOT);
-    assertEquals(StoreBrand.HOME_DEPOT, viewModel.getState().getValue().getBrand());
+    viewModel.selectBrand(StoreBrand.WALMART);
+    assertEquals(StoreBrand.WALMART, viewModel.getState().getValue().getBrand());
     assertTrue(events.messages.isEmpty());
   }
 
@@ -141,7 +141,7 @@ public final class BranchPickerViewModelTest {
   @Test
   public void savePendingBranchPersistsConfirmedBranchAndPublishesEvent() {
     NearbyStore saved = branch("Saved Branch", "42 Federal Blvd", "Denver", "CO");
-    when(getSelectedStores.execute(StoreBrand.HOME_DEPOT)).thenReturn(saved);
+    when(getSelectedStores.execute(StoreBrand.WALMART)).thenReturn(saved);
 
     viewModel.previewCurrentPage(
         branchPageJson("Saved Branch", "42 Federal Blvd", "Denver", "CO", "80211"));
@@ -151,7 +151,7 @@ public final class BranchPickerViewModelTest {
         org.mockito.ArgumentCaptor.forClass(NearbyStore.class);
     verify(saveSelectedStore).execute(captor.capture());
     NearbyStore captured = captor.getValue();
-    assertEquals(StoreBrand.HOME_DEPOT, captured.getBrand());
+    assertEquals(StoreBrand.WALMART, captured.getBrand());
     assertEquals("Saved Branch", captured.getName());
     assertEquals("42 Federal Blvd", captured.getAddressLine());
     assertEquals("Denver", captured.getCity());
@@ -160,7 +160,7 @@ public final class BranchPickerViewModelTest {
     assertNull(captured.getLatitude());
     assertNull(captured.getLongitude());
     assertEquals(NearbyStoreSource.LOCATOR, captured.getSource());
-    assertEquals(StoreBrand.HOME_DEPOT, events.saveCompleted.get(0));
+    assertEquals(StoreBrand.WALMART, events.saveCompleted.get(0));
     assertEquals(saved, viewModel.getState().getValue().getSelected());
   }
 
@@ -174,25 +174,25 @@ public final class BranchPickerViewModelTest {
 
   @Test
   public void forgetSelectedBranchClearsStateAndPublishesEvent() {
-    when(getSelectedStores.execute(StoreBrand.HOME_DEPOT)).thenReturn(null);
+    when(getSelectedStores.execute(StoreBrand.WALMART)).thenReturn(null);
 
     viewModel.forgetSelectedBranch();
 
-    verify(forgetSelectedStore).execute(StoreBrand.HOME_DEPOT);
+    verify(forgetSelectedStore).execute(StoreBrand.WALMART);
     assertNull(viewModel.getState().getValue().getSelected());
-    assertEquals(StoreBrand.HOME_DEPOT, events.branchRemoved.get(0));
+    assertEquals(StoreBrand.WALMART, events.branchRemoved.get(0));
   }
 
   @Test
   public void forgetWaitsForWebViewClearBeforePublishingRemoval() {
     CompletableFuture<Void> clear = new CompletableFuture<>();
-    when(forgetSelectedStore.execute(StoreBrand.HOME_DEPOT)).thenReturn(clear);
+    when(forgetSelectedStore.execute(StoreBrand.WALMART)).thenReturn(clear);
 
     viewModel.forgetSelectedBranch();
 
     assertTrue(events.branchRemoved.isEmpty());
     clear.complete(null);
-    assertEquals(List.of(StoreBrand.HOME_DEPOT), events.branchRemoved);
+    assertEquals(List.of(StoreBrand.WALMART), events.branchRemoved);
   }
 
   private static String branchPageJson(
@@ -229,8 +229,8 @@ public final class BranchPickerViewModelTest {
 
   private static NearbyStore branch(String name, String address, String city, String state) {
     return new NearbyStore(
-        "home_depot-1",
-        StoreBrand.HOME_DEPOT,
+        "walmart-1",
+        StoreBrand.WALMART,
         name,
         address,
         city,

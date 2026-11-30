@@ -38,7 +38,7 @@ evidence required by `docs/specs/phases/phase-09-mvp-release.md`.
 | Permission | Declared in manifest | Why it is needed | Requested at launch? |
 |---|---|---|---|
 | `CAMERA` | Yes | Photograph a handwritten list on the camera capture screen. | No; on camera use. |
-| `INTERNET` | Yes | Public Walmart/Home Depot aisle lookups and on-device model download. | Not a runtime permission. |
+| `INTERNET` | Yes | Public Walmart WebView and Smiths HTTP aisle lookups and on-device model download. | Not a runtime permission. |
 | `POST_NOTIFICATIONS` | Yes | Scheduled list and organizing progress notifications. | No; when notification is first needed. |
 | `FOREGROUND_SERVICE` | Yes | User-started Walmart WebView lookup service. | Not a runtime permission. |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Yes | Foreground service type for the WebView lookup task. | Not a runtime permission. |
@@ -97,8 +97,8 @@ so app-private data is not backed up or transferred. This matches
 
 ## Branch picker audit
 
-- Settings has a brand selector and a **Pick branch** button for Walmart, Home
-  Depot, Lowe's, Target, and Smiths. Custom stores have no automated locator.
+- Settings has a brand selector and a **Pick branch** button for Walmart and
+  Smiths. Custom stores have no automated locator.
 - Tapping **Pick branch** opens that brand's public store-locator page in a
   WebView; the user navigates, selects, and confirms a branch. First use of a
   store requires a branch pick; Settings can change it.
@@ -158,10 +158,10 @@ picker) are recorded in the verification table below.
 1. Install the release build on a clean device or emulator.
 2. Create a list, add typed and handwritten items; tap **Save** on the writing
    screen, then exercise review **Add line**, **Discard**, and **Save**.
-3. In **Settings → Pick branch**, pick a branch for Walmart and one other brand
-   from each brand's public locator WebView and verify the summary. Change one
-   branch from Settings.
-4. Organize with Walmart and Home Depot. Accept or reject suggestions without
+3. In **Settings → Pick branch**, pick a branch for Walmart and Smiths from each
+   brand's public locator WebView and verify the summary. Change one branch from
+   Settings.
+4. Organize with Walmart and Smiths. Accept or reject suggestions without
    changing `rawText`, and confirm the saved branches appear on the Organize
    screen for the brands on the list. On first use of a store, confirm the
    branch picker opens before the lookup.

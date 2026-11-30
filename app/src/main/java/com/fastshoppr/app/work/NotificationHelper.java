@@ -64,7 +64,7 @@ public final class NotificationHelper {
             : context.getString(R.string.notification_organizing_title);
     NotificationCompat.Builder builder =
         new NotificationCompat.Builder(context, OrganizingContracts.CHANNEL_ORGANIZING)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_fastshoppr)
             .setContentTitle(title)
             .setContentText(text)
             .setOnlyAlertOnce(true)
@@ -91,26 +91,28 @@ public final class NotificationHelper {
   }
 
   public void notifyCompletion(String listId, String summary) {
-    ensureChannel();
-    Notification notification =
-        new NotificationCompat.Builder(context, OrganizingContracts.CHANNEL_ORGANIZING)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle(context.getString(R.string.notification_organizing_done_title))
-            .setContentText(context.getString(R.string.notification_organizing_done_body, summary))
-            .setStyle(
-                new NotificationCompat.BigTextStyle()
-                    .bigText(
-                        context.getString(R.string.notification_organizing_done_body, summary)))
-            .setAutoCancel(true)
-            .setOngoing(false)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(contentIntent(listId))
-            .build();
     try {
-      NotificationManagerCompat.from(context).notify(notificationId(listId), notification);
+      NotificationManagerCompat.from(context)
+          .notify(notificationId(listId), buildCompletion(listId, summary));
     } catch (SecurityException ignored) {
       // permission denied
     }
+  }
+
+  Notification buildCompletion(String listId, String summary) {
+    ensureChannel();
+    return new NotificationCompat.Builder(context, OrganizingContracts.CHANNEL_ORGANIZING)
+        .setSmallIcon(R.drawable.ic_stat_fastshoppr)
+        .setContentTitle(context.getString(R.string.notification_organizing_done_title))
+        .setContentText(context.getString(R.string.notification_organizing_done_body, summary))
+        .setStyle(
+            new NotificationCompat.BigTextStyle()
+                .bigText(context.getString(R.string.notification_organizing_done_body, summary)))
+        .setAutoCancel(true)
+        .setOngoing(false)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setContentIntent(contentIntent(listId))
+        .build();
   }
 
   public void cancel(String listId) {

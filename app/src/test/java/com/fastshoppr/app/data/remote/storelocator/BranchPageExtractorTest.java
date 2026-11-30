@@ -58,12 +58,12 @@ public final class BranchPageExtractorTest {
   @Test
   public void trimsValuesAndTreatsNullsAsEmpty() {
     String json =
-        "{\"name\":\"  Lowe's #7  \",\"addressLine\":null,\"city\":null,"
+        "{\"name\":\"  Smiths #7  \",\"addressLine\":null,\"city\":null,"
             + "\"state\":null,\"postalCode\":null,\"title\":null,\"bodyText\":null}";
 
     BranchPage page = extractor.parse(gson.toJson(json));
 
-    assertEquals("Lowe's #7", page.name());
+    assertEquals("Smiths #7", page.name());
     assertEquals("", page.addressLine());
     assertEquals("", page.city());
     assertEquals("", page.state());

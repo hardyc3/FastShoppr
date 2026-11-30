@@ -9,6 +9,6 @@ The saved branch summary shown by the site was not copied into the fixture.
 - Observed states from `emulator-5554` Chrome:
   - `product-no-public-aisle.html` -> product page loads with availability and
     price notes, but no public in-store aisle or bay.
-  - The HTTP client timed out for the same page; no HTTP parser is added.
-- Phase 10 decision: no automated lookup is added; report `NotFound` with a
-  manual-aisle message. See D-053.
+- The shared search-first HTTP lookup is covered by the fixtures in `../retail/`.
+  A product page with no visible aisle reports `NotFound` and leaves manual aisle
+  entry available. See D-055 and D-059.

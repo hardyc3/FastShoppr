@@ -34,7 +34,7 @@ Store
 
 Rules:
 
-- The five chain brands are seeded or created on demand.
+- The two supported chain brands (Walmart and Smiths) are seeded or created on demand.
 - `isCustom` is true only for user-defined local stores (post-MVP UI).
 - `isArchived` hides a store from active selection while keeping its referenced history.
 - A store is selected per item; the default is the first active store by brand order.
@@ -164,7 +164,7 @@ AisleCache
 
 Rules:
 
-- Default TTL is 90 days (D-058).
+- Shipped TTL is 60 days; Phase 12 changes it to 90 days (D-058).
 - A cache hit does not require network access.
 - Expired entries may be used offline with an "outdated" flag.
 - Cache is keyed by store and normalized query; store context matters. Later `displayName`, `normalizedText`, or store edits do not rekey existing rows.
@@ -193,7 +193,7 @@ Rules:
 ## Enums
 
 ```java
-public enum StoreBrand { WALMART, HOME_DEPOT, LOWES, SMITHS, CUSTOM }
+public enum StoreBrand { WALMART, SMITHS, CUSTOM }
 
 public enum LookupStatus {
     PENDING, QUEUED, IN_PROGRESS, FOUND, NOT_FOUND, NEEDS_REVIEW, ERROR
@@ -201,8 +201,6 @@ public enum LookupStatus {
 
 public enum LookupSource {
   WALMART_WEBVIEW,
-  HOME_DEPOT_HTTP,
-  LOWES_HTTP,
   SMITHS_HTTP,
   MANUAL,
   CACHE
@@ -312,6 +310,8 @@ Do not store list data in SharedPreferences.
 - Keep migrations append-only; do not edit shipped migrations.
 - Version 7 (`MIGRATION_6_7`) archives removed Target stores as custom stores and
   deletes their cached aisles so existing list items keep a valid store reference.
+- Home Depot and Lowe's were removed without a Room migration because the app is
+  unpublished; the schema remains version 7 (D-059).
 - Version 8 (`MIGRATION_7_8`) adds `rejected_lookup_results` with its unique and
   cleanup indexes (D-058).
 

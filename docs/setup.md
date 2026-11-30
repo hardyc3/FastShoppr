@@ -265,7 +265,7 @@ Most development can use the emulator. Two things cannot:
   does not include AICore, so `checkStatus()` reports unavailable and latency,
   quota, and foreground-only behavior cannot be measured.
 - **Final retailer behavior** should be confirmed on a real device when
-  possible. Walmart may treat an emulator differently from a phone.
+  possible. Walmart and Smiths may treat an emulator differently from a phone.
 
 Gemini Nano requirements:
 
@@ -282,9 +282,12 @@ not side-load AICore or modify a system image to fake support.
 
 ## Network and retailer notes
 
-- Home Depot may return **HTTP 403** or a bot challenge from some networks.
-  Treat that as a finding, not something to bypass. Capture a sanitized blocked
-  page fixture if possible.
+- Home Depot and Lowe's are no longer supported brands; repeated **HTTP 403** and
+  Akamai `Access Denied` probes led to their removal under D-059. Do not bypass
+  those responses.
+- Smiths may show availability without a visible aisle, or a block page, for a
+  sampled item. Record the state and use manual aisle entry; never invent an
+  aisle or bypass a challenge.
 - Walmart may show a CAPTCHA, sign-in wall, or different content in an emulator.
   Record the behavior and test on a real device when available.
 - Never commit cookies, tokens, addresses, or live personal data. Sanitize all
@@ -304,7 +307,7 @@ not side-load AICore or modify a system image to fake support.
 | SDK package not found | Use the package ID matching your tools: `platforms;android-36` for classic `sdkmanager`, `platforms/android-36` for the newer `android` CLI. |
 | `platform-tools` duplicate warning | Remove an old `platform-tools.backup` directory only if you are sure it is not needed. |
 | Build fails with `local.properties` missing | Let the IDE create it, or set `sdk.dir` to the SDK path. Never commit it. |
-| Home Depot returns 403 | Do not bypass. Record the blocked page and use a sanitized fixture. |
+| Smiths shows no aisle or a block page | Record the sanitized page/state and use manual aisle entry; do not bypass a challenge. |
 
 ## Reference installation
 

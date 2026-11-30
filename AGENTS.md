@@ -9,13 +9,13 @@ FastShoppr is a local-first Android shopping-list app written in **Java**. A use
 MVP stores:
 
 - Walmart (WebView-based lookup)
-- Home Depot (HTTP + HTML parsing)
+- Smiths (shared search-first HTTP lookup)
 
-Walmart keeps the foreground WebView aisle lookup. Home Depot, Lowe's, and Smiths use a shared search-first public-page lookup: search, open the first query-matching same-retailer product result, parse the visible aisle/bay, and fall back to manual entry on block or no aisle. Target was removed from supported brands because it exposes no public aisle; stored Target rows migrate to archived custom stores. Custom stores remain manual-aisle only.
+Walmart keeps the foreground WebView aisle lookup. Smiths uses the shared search-first public-page lookup: search, open the first query-matching same-retailer product result, parse the visible aisle/bay, and fall back to manual entry on block or no aisle. Target, Home Depot, and Lowe's were removed from supported brands after live verification; stored rows migrate to archived custom stores (D-056, D-059). Custom stores remain manual-aisle only.
 
 ## Current phase
 
-**Phase 10 — Store Integration Coverage** is `in-progress` for a documented follow-up (see `docs/specs/phases/phase-10-store-integration-coverage.md`). Target has been removed after live verification showed no public aisle; Home Depot, Lowe's, and Smiths now use search-first aisle parsing with live verification still environment-dependent. Phase 9 — MVP Release and Phase 9A — Review Remediation are `done` and reviewed. Phase 11 — Aisle Sign Lookup and Phase 12 — Aisle Cache & Correction remain `not-started`. Former pricing phases were removed by D-057; no pricing work is scheduled. D-058 sets the aisle cache TTL to 90 days with rejected-result suppression.
+**Phase 10 — Store Integration Coverage** is `done` with live Smiths search → first product → aisle proof recorded (see `docs/specs/phases/phase-10-store-integration-coverage.md`). Target, Home Depot, and Lowe's have been removed from supported brands after live verification; Smiths uses search-first aisle parsing, and Walmart remains a regression check. Phase 9 — MVP Release and Phase 9A — Review Remediation are `done` and reviewed. Phase 11 — Aisle Sign Lookup and Phase 12 — Aisle Cache & Correction remain `not-started`. Former pricing phases were removed by D-057; no pricing work is scheduled. D-058 changes the aisle cache TTL from 60 to 90 days with rejected-result suppression; Phase 12 owns Room version 8. D-059 removes Home Depot and Lowe's without a migration because app is unpublished.
 
 ## Read order
 
@@ -161,7 +161,8 @@ These are non-negotiable:
 - Query only public retailer pages.
 - Identify the app in the HTTP user agent.
 - Rate limit to at most one request per second per store.
-- Cache lookup results for 60 days by default.
+- Cache lookup results for 60 days by default (Phase 12 changes this to 90 days
+  per D-058).
 - Stop and surface a clear error on HTTP 403, 429, or a bot challenge.
 - Do not bypass logins, CAPTCHAs, paywalls, or access controls.
 - Do not perform bulk catalog scraping.
@@ -173,7 +174,6 @@ These are non-negotiable:
 - Background organizing runs through WorkManager.
 - Walmart WebView lookups run in a foreground service with a visible persistent notification.
 - If notification permission is denied, queue Walmart lookups until the app is in the foreground.
-- Home Depot HTTP lookups may run in normal background work.
 - On-device AI inference runs only while the app is in the foreground.
 - If Gemini Nano is unavailable, unsupported, or over quota, use deterministic rules and continue without blocking the user.
 - Never call a paid cloud LLM.

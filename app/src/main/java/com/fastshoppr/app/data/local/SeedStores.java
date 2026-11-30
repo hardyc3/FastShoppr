@@ -7,16 +7,18 @@ package com.fastshoppr.app.data.local;
 
 import com.fastshoppr.app.domain.model.StoreBrand;
 import java.util.List;
+import java.util.Map;
 
 public final class SeedStores {
 
   public static final String WALMART_ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
-  public static final String HOME_DEPOT_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
-  public static final String LOWES_ID = "a3a4e1b2-3c4d-4e5f-8a9b-0c1d2e3f4a5b";
   public static final String SMITHS_ID = "c5c6e3d4-5e6f-4a7b-8c1d-2e3f4a5b6c7d";
 
-  private static final List<StoreBrand> BRANDS =
-      List.of(StoreBrand.WALMART, StoreBrand.HOME_DEPOT, StoreBrand.LOWES, StoreBrand.SMITHS);
+  private static final List<StoreBrand> BRANDS = List.of(StoreBrand.WALMART, StoreBrand.SMITHS);
+  private static final Map<StoreBrand, String> IDS =
+      Map.of(StoreBrand.WALMART, WALMART_ID, StoreBrand.SMITHS, SMITHS_ID);
+  private static final Map<StoreBrand, String> NAMES =
+      Map.of(StoreBrand.WALMART, "Walmart", StoreBrand.SMITHS, "Smiths");
 
   private SeedStores() {}
 
@@ -25,22 +27,18 @@ public final class SeedStores {
   }
 
   public static String idFor(StoreBrand brand) {
-    return switch (brand) {
-      case WALMART -> WALMART_ID;
-      case HOME_DEPOT -> HOME_DEPOT_ID;
-      case LOWES -> LOWES_ID;
-      case SMITHS -> SMITHS_ID;
-      case CUSTOM -> throw new IllegalArgumentException("Custom stores are not seeded");
-    };
+    String id = IDS.get(brand);
+    if (id == null) {
+      throw new IllegalArgumentException("Custom stores are not seeded");
+    }
+    return id;
   }
 
   public static String nameFor(StoreBrand brand) {
-    return switch (brand) {
-      case WALMART -> "Walmart";
-      case HOME_DEPOT -> "Home Depot";
-      case LOWES -> "Lowe's";
-      case SMITHS -> "Smiths";
-      case CUSTOM -> throw new IllegalArgumentException("Custom stores are not seeded");
-    };
+    String name = NAMES.get(brand);
+    if (name == null) {
+      throw new IllegalArgumentException("Custom stores are not seeded");
+    }
+    return name;
   }
 }
