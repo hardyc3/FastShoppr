@@ -17,8 +17,7 @@ import org.junit.Test;
 
 public final class StoreLocatorPagesTest {
 
-  private static final List<StoreBrand> ORDER =
-      List.of(StoreBrand.WALMART, StoreBrand.HOME_DEPOT, StoreBrand.LOWES, StoreBrand.SMITHS);
+  private static final List<StoreBrand> ORDER = List.of(StoreBrand.WALMART, StoreBrand.SMITHS);
 
   @Test
   public void supportedBrandsMatchStableBrandOrder() {
@@ -41,10 +40,6 @@ public final class StoreLocatorPagesTest {
     }
     assertEquals(
         "https://www.walmart.com/store/finder", StoreLocatorPages.locatorUrl(StoreBrand.WALMART));
-    assertEquals(
-        "https://www.homedepot.com/l/store-locator",
-        StoreLocatorPages.locatorUrl(StoreBrand.HOME_DEPOT));
-    assertEquals("https://www.lowes.com/store", StoreLocatorPages.locatorUrl(StoreBrand.LOWES));
     assertEquals(
         "https://www.smithsfoodanddrug.com/stores/search",
         StoreLocatorPages.locatorUrl(StoreBrand.SMITHS));
@@ -79,10 +74,10 @@ public final class StoreLocatorPagesTest {
   public void navigationToAnotherSupportedRetailerIsRejected() {
     assertFalse(
         StoreLocatorPages.isAllowedNavigation(
-            StoreBrand.WALMART, StoreLocatorPages.locatorUrl(StoreBrand.LOWES)));
+            StoreBrand.WALMART, StoreLocatorPages.locatorUrl(StoreBrand.SMITHS)));
     assertFalse(
         StoreLocatorPages.isAllowedNavigation(
-            StoreBrand.HOME_DEPOT, StoreLocatorPages.locatorUrl(StoreBrand.SMITHS)));
+            StoreBrand.SMITHS, StoreLocatorPages.locatorUrl(StoreBrand.WALMART)));
   }
 
   @Test

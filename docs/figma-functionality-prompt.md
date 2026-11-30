@@ -21,7 +21,7 @@ FastShoppr turns a messy shopping list â€” typed, handwritten, or photographed â
 - Items group by store. Inside each store, items sort by aisle in ascending or descending order. Missing, blank, unresolved, or non-aisle values always sort last in both directions. Sort direction is remembered.
 - No manual drag reordering.
 - Manual aisle entry is always available for every store. Lookup never overwrites a manual aisle. User can clear a manual aisle to allow lookup again.
-- Automated lookup exists for Walmart and Home Depot. Lowe's, Target, Smiths, custom-name stores, and any store without support use manual aisles only.
+- Automated lookup exists for Walmart and Smiths. Home Depot, Lowe's, Target, custom-name stores, and any store without support use manual aisles only.
 - One saved branch per supported brand may be chosen from that brand's public store-locator page. Saved branch name and street/city/state are shown as verification context. No ZIP, coordinates, location permission, or manual branch entry.
 - Lookup results can be stale when used offline. Show a "cached" indicator for stale-but-usable results.
 - No lookup failure is silent. Every blocked, failed, not-found, offline, or needs-review result must give the user an actionable next step.
@@ -190,7 +190,7 @@ Rules:
 Purpose: choose which store an item belongs to.
 
 User sees:
-- Five built-in brands: Walmart, Home Depot, Lowe's, Target, Smiths.
+- Two built-in brands: Walmart and Smiths.
 - Saved branch name and address for a brand when available.
 - Last-used store preselected where applicable.
 

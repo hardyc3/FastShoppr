@@ -115,8 +115,6 @@ public final class OrganizingScheduler {
       return;
     }
     WorkManager.getInstance(context).cancelUniqueWork(OrganizingContracts.organizeWorkName(listId));
-    WorkManager.getInstance(context)
-        .cancelUniqueWork(OrganizingContracts.homeDepotWorkName(listId));
     // stop foreground service if running for this list
     Intent stop = new Intent(context, WalmartLookupForegroundService.class);
     stop.setAction(OrganizingContracts.ACTION_CANCEL);

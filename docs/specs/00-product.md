@@ -20,7 +20,7 @@ Shoppers often keep lists as notes, photos, or handwriting. A list tells you wha
 2. Add items by typing, handwriting on screen, camera photo, or gallery image.
 3. Review recognized text in a bulk-edit screen.
 4. Optionally let on-device AI suggest cleaner item names; the user confirms.
-5. Assign each item to a store section (Walmart, Home Depot, Lowe's, Smiths, or a future custom store).
+5. Assign each item to a store section (Walmart, Smiths, or a custom store).
 6. The app looks up each item's aisle in the background and notifies the user when the route is ready.
 7. Items are grouped by store and sorted by aisle; the user can reverse the aisle direction.
 8. The user checks items off while shopping.
@@ -36,8 +36,8 @@ Shoppers often keep lists as notes, photos, or handwriting. A list tells you wha
 - Camera photo and gallery import with ML Kit text recognition.
 - Bulk review and edit of recognized items.
 - Optional on-device AI cleanup with deterministic fallback.
-- Automatic aisle lookup for Walmart and Home Depot.
-- User-picked store branch from each retailer's public WebView locator, shown as verification context.
+- Automatic aisle lookup for Walmart and Smiths.
+- User-picked store branch from each supported retailer's public WebView locator, shown as verification context.
 - Manual aisle entry for every store, with caching so lookups aren't required every time.
 - Background organizing with notifications.
 - Aisle ascending/descending sorting within each store.
@@ -48,9 +48,11 @@ Shoppers often keep lists as notes, photos, or handwriting. A list tells you wha
 
 ## Post-MVP scope (Phases 10–11)
 
-- Verified search-first automated aisle lookup and branch selection for Home
-  Depot, Lowe's, and Smiths, with a Walmart regression check (Phase 10). Target
-  was removed because it exposes no public aisle (D-056).
+- Verified search-first automated aisle lookup and branch selection for Smiths,
+  with a Walmart regression check (Phase 10). Target was removed because it
+  exposes no public aisle (D-056); Home Depot and Lowe's were removed after
+  repeated HTTP 403/Akamai blocks (D-059). Stored rows for all three are
+  archived custom stores.
 - User-added local stores.
 - Aisle sign lookup from user-confirmed in-store photos (Phase 11).
 
@@ -76,8 +78,7 @@ Shoppers often keep lists as notes, photos, or handwriting. A list tells you wha
 | Camera/gallery OCR | Yes | — | — |
 | On-device AI cleanup | Yes | — | — |
 | Walmart aisle lookup | Yes | — | — |
-| Home Depot aisle lookup | Yes | — | — |
-| Home Depot/Lowe's/Smiths automated lookup | Manual aisle | Phase 10 search-first | — |
+| Smiths automated lookup | Manual aisle | Phase 10 search-first | — |
 | Multi-store list sections | Yes | — | — |
 | Aisle asc/desc toggle | Yes | — | — |
 | Background organizing | Yes | — | — |
@@ -105,7 +106,7 @@ MVP success means a user can:
 
 - Capture a mixed typed/handwritten list in under five minutes.
 - See the written name for every item and spot a bad match.
-- Get aisle results for most Walmart and Home Depot items.
+- Get aisle results for Walmart items and verified Smiths items where public pages expose them.
 - Complete a multi-store trip from a single ordered list.
 - Defer an item to next week without manually moving it.
 - Use the app fully offline after lists and aisle results are cached.

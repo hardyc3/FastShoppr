@@ -375,14 +375,10 @@
     <string name="settings_store_clear_failed_message">Could not clear WebView data. The saved branch was kept; try again.</string>
     <string name="settings_store_privacy_note">FastShoppr opens the retailer\'s public store locator in a WebView. You choose the branch; the app saves only its name and street/city/state. No ZIP code or device location is stored.</string>
     <string name="brand_walmart">Walmart</string>
-    <string name="brand_home_depot">Home Depot</string>
-    <string name="brand_lowes">Lowe\'s</string>
     <string name="brand_smiths">Smiths</string>
 
     <string-array name="store_brands">
         <item>@string/brand_walmart</item>
-        <item>@string/brand_home_depot</item>
-        <item>@string/brand_lowes</item>
         <item>@string/brand_smiths</item>
     </string-array>
 </resources>

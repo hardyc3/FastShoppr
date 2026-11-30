@@ -168,7 +168,7 @@ public final class ManualListsFlowTest {
       onView(withId(R.id.store_spinner)).inRoot(isDialog()).check(matches(isDisplayed()));
       onView(withId(R.id.store_name_input)).inRoot(isDialog()).check(matches(isDisplayed()));
       onView(withId(R.id.store_spinner)).inRoot(isDialog()).perform(click());
-      onView(withText("Home Depot")).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
+      onView(withText("Smiths")).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
       onView(withText("Walmart")).inRoot(isPlatformPopup()).perform(click());
       onView(withText(R.string.add_store_add)).inRoot(isDialog()).perform(click());
 

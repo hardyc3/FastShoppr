@@ -32,24 +32,6 @@ public abstract class LookupModule {
   @Provides
   @Singleton
   @IntoSet
-  static StoreLookupService provideHomeDepotLookupService(
-      OkHttpClient client, ExecutorService executor, RateLimiter rateLimiter, LookupConfig config) {
-    return new RetailHttpLookupService(
-        client, executor, rateLimiter, config, RetailSiteConfig.HOME_DEPOT);
-  }
-
-  @Provides
-  @Singleton
-  @IntoSet
-  static StoreLookupService provideLowesLookupService(
-      OkHttpClient client, ExecutorService executor, RateLimiter rateLimiter, LookupConfig config) {
-    return new RetailHttpLookupService(
-        client, executor, rateLimiter, config, RetailSiteConfig.LOWES);
-  }
-
-  @Provides
-  @Singleton
-  @IntoSet
   static StoreLookupService provideSmithsLookupService(
       OkHttpClient client, ExecutorService executor, RateLimiter rateLimiter, LookupConfig config) {
     return new RetailHttpLookupService(

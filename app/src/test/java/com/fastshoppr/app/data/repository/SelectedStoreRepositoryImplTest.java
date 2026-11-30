@@ -53,8 +53,8 @@ public final class SelectedStoreRepositoryImplTest {
     NearbyStore store =
         new NearbyStore(
             "642",
-            StoreBrand.HOME_DEPOT,
-            "Home Depot #642",
+            StoreBrand.SMITHS,
+            "Smiths #642",
             "100 Market St",
             "San Francisco",
             "CA",
@@ -65,20 +65,20 @@ public final class SelectedStoreRepositoryImplTest {
 
     repository.select(store);
 
-    NearbyStore restored = repository.getSelected(StoreBrand.HOME_DEPOT);
+    NearbyStore restored = repository.getSelected(StoreBrand.SMITHS);
     assertEquals(store.getName(), restored.getName());
     assertEquals("100 Market St", restored.getAddressLine());
     assertNull(restored.getPostalCode());
     assertEquals(NearbyStoreSource.LOCATOR, restored.getSource());
     assertNull(restored.getLatitude());
     assertNull(restored.getLongitude());
-    String storedJson = values.get("selected_store_" + StoreBrand.HOME_DEPOT.name());
-    assertTrue(storedJson.contains("\"name\":\"Home Depot #642\""));
+    String storedJson = values.get("selected_store_" + StoreBrand.SMITHS.name());
+    assertTrue(storedJson.contains("\"name\":\"Smiths #642\""));
     assertFalse(storedJson.contains("postalCode"));
     assertFalse(storedJson.contains("94103"));
     assertFalse(storedJson.contains("latitude"));
     assertFalse(storedJson.contains("longitude"));
-    assertNull(repository.getSelected(StoreBrand.LOWES));
+    assertNull(repository.getSelected(StoreBrand.WALMART));
     assertEquals(1, repository.getSelected().size());
   }
 
@@ -120,8 +120,8 @@ public final class SelectedStoreRepositoryImplTest {
     NearbyStore legacy =
         new NearbyStore(
             "99",
-            StoreBrand.LOWES,
-            "Lowe's #99",
+            StoreBrand.SMITHS,
+            "Smiths #99",
             "9 Pine St",
             "Austin",
             "TX",
@@ -129,12 +129,12 @@ public final class SelectedStoreRepositoryImplTest {
             30.27,
             -97.74,
             NearbyStoreSource.LOCATOR);
-    values.put("selected_store_LOWES", new Gson().toJson(legacy));
+    values.put("selected_store_SMITHS", new Gson().toJson(legacy));
 
-    NearbyStore restored = repository.getSelected(StoreBrand.LOWES);
+    NearbyStore restored = repository.getSelected(StoreBrand.SMITHS);
 
     assertNotNull(restored);
-    assertEquals("Lowe's #99", restored.getName());
+    assertEquals("Smiths #99", restored.getName());
     assertNull(restored.getPostalCode());
     assertNull(restored.getLatitude());
     assertNull(restored.getLongitude());
@@ -142,13 +142,13 @@ public final class SelectedStoreRepositoryImplTest {
 
   @Test
   public void malformedStoredJsonIsIgnored() {
-    values.put("selected_store_" + StoreBrand.LOWES.name(), "{not-json");
+    values.put("selected_store_" + StoreBrand.WALMART.name(), "{not-json");
     values.put("selected_store_" + StoreBrand.SMITHS.name(), "\"not-an-object\"");
-    values.put("selected_store_" + StoreBrand.HOME_DEPOT.name(), "   ");
+    values.put("selected_store_" + StoreBrand.CUSTOM.name(), "   ");
 
-    assertNull(repository.getSelected(StoreBrand.LOWES));
+    assertNull(repository.getSelected(StoreBrand.WALMART));
     assertNull(repository.getSelected(StoreBrand.SMITHS));
-    assertNull(repository.getSelected(StoreBrand.HOME_DEPOT));
+    assertNull(repository.getSelected(StoreBrand.CUSTOM));
     assertTrue(repository.getSelected().isEmpty());
   }
 

@@ -81,7 +81,7 @@ public final class DeleteAllDataTest {
     settingsPreferences.setAiCleanupEnabled(true);
     settingsPreferences.setLastCalendarMonth("2026-11");
     selectedStoreRepository.select(branch(StoreBrand.WALMART, "Walmart #123"));
-    selectedStoreRepository.select(branch(StoreBrand.HOME_DEPOT, "Home Depot #456"));
+    selectedStoreRepository.select(branch(StoreBrand.SMITHS, "Smiths #456"));
     File image = captureImageStore.newImageFile();
 
     SharedPreferences settings =
@@ -95,7 +95,7 @@ public final class DeleteAllDataTest {
     assertEquals(1, shoppingListDao.getActive().size());
     assertNotNull(settingsPreferences.getLastCalendarMonth());
     assertNotNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
-    assertNotNull(selectedStoreRepository.getSelected(StoreBrand.HOME_DEPOT));
+    assertNotNull(selectedStoreRepository.getSelected(StoreBrand.SMITHS));
 
     userDataRepository.deleteAllData().get();
 
@@ -103,10 +103,10 @@ public final class DeleteAllDataTest {
     assertNull(settingsPreferences.getLastCalendarMonth());
     assertFalse(settingsPreferences.isAiCleanupEnabled());
     assertNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
-    assertNull(selectedStoreRepository.getSelected(StoreBrand.HOME_DEPOT));
+    assertNull(selectedStoreRepository.getSelected(StoreBrand.SMITHS));
     assertNull(settingsPreferences.getSelectedStoreJson(StoreBrand.WALMART));
     assertFalse(image.exists());
-    assertEquals(4, storeDao.getActive().size());
+    assertEquals(2, storeDao.getActive().size());
     assertNoZipKeys(settings);
   }
 

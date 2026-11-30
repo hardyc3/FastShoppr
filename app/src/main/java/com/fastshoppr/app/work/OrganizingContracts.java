@@ -25,9 +25,5 @@ public final class OrganizingContracts {
     return "organize_list_" + listId;
   }
 
-  public static String homeDepotWorkName(String listId) {
-    return "lookup_homedepot_" + listId;
-  }
-
   private OrganizingContracts() {}
 }

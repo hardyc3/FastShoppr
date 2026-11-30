@@ -91,7 +91,7 @@ public final class HandwritingDraftRoundTripTest {
     lenient()
         .when(storeRepository.getActive())
         .thenReturn(
-            List.of(store("store-1", StoreBrand.WALMART), store("store-2", StoreBrand.HOME_DEPOT)));
+            List.of(store("store-1", StoreBrand.WALMART), store("store-2", StoreBrand.SMITHS)));
     reviewRepositories.listRepository = listRepository;
     reviewRepositories.storeRepository = storeRepository;
   }

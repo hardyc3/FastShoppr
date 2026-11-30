@@ -81,6 +81,18 @@ public final class ScheduleNotificationHelper implements ListCreationNotifier {
     if (list == null) {
       return false;
     }
+    try {
+      NotificationManagerCompat.from(context)
+          .notify(
+              0x53000000 ^ (list.getId().hashCode() & 0x00FFFFFF),
+              buildScheduledNotification(context, list));
+      return true;
+    } catch (SecurityException ignored) {
+      return false;
+    }
+  }
+
+  Notification buildScheduledNotification(Context context, ShoppingList list) {
     ensureChannel();
     String date = list.getShoppingDate().format(DateTimeFormatter.ISO_LOCAL_DATE);
     Intent intent = new Intent(context, MainActivity.class);
@@ -89,21 +101,13 @@ public final class ScheduleNotificationHelper implements ListCreationNotifier {
     int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
     PendingIntent pendingIntent =
         PendingIntent.getActivity(context, (list.getId().hashCode() ^ 0x51), intent, flags);
-    Notification notification =
-        new NotificationCompat.Builder(context, ScheduleContracts.CHANNEL_SCHEDULE)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle(context.getString(R.string.notification_schedule_created_title))
-            .setContentText(context.getString(R.string.notification_schedule_created_body, date))
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build();
-    try {
-      NotificationManagerCompat.from(context)
-          .notify(0x53000000 ^ (list.getId().hashCode() & 0x00FFFFFF), notification);
-      return true;
-    } catch (SecurityException ignored) {
-      return false;
-    }
+    return new NotificationCompat.Builder(context, ScheduleContracts.CHANNEL_SCHEDULE)
+        .setSmallIcon(R.drawable.ic_stat_fastshoppr)
+        .setContentTitle(context.getString(R.string.notification_schedule_created_title))
+        .setContentText(context.getString(R.string.notification_schedule_created_body, date))
+        .setAutoCancel(true)
+        .setContentIntent(pendingIntent)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .build();
   }
 }

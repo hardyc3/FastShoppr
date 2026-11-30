@@ -46,7 +46,7 @@ Mitigations:
 | `CAMERA` | Photograph a handwritten list or in-store aisle sign | When the user opens camera capture | Keep gallery, typed entry, and manual aisle entry |
 | `POST_NOTIFICATIONS` | Background organizing and schedule alerts | When the user enables those features | Create lists silently; queue Walmart lookups |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` | Walmart WebView lookup | Declared in manifest, started by user action | Queue for foreground |
-| `INTERNET` | Store lookup (Walmart WebView; Home Depot HTTP when enabled) and ML Kit model download | When the user starts a lookup or the model downloads | Fall back to cached results and manual aisle entry |
+| `INTERNET` | Store lookup (Walmart WebView; Smiths search-first HTTP) and ML Kit model download | When the user starts a lookup or the model downloads | Fall back to cached results and manual aisle entry |
 
 Rules:
 
