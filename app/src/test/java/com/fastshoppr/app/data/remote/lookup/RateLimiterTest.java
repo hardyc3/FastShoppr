@@ -48,7 +48,7 @@ public class RateLimiterTest {
 
     limiter.acquire(StoreBrand.WALMART);
     clock.setNow(1_100L);
-    limiter.acquire(StoreBrand.HOME_DEPOT);
+    limiter.acquire(StoreBrand.SMITHS);
 
     assertTrue(sleeper.waits.isEmpty());
   }

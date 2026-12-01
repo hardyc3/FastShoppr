@@ -37,9 +37,9 @@ gate had failed, Phase 9 would have stayed `in-progress` until it was fixed.
    note. Review and save; confirm the recognized text is editable and the image
    is not logged or uploaded.
 5. Tap **Organize list**. Allow the Walmart WebView foreground service and the
-   Home Depot HTTP lookup to run. Confirm the persistent notification appears
-   for the Walmart lookup. On first use of a store, confirm the brand's WebView
-   branch picker opens and the lookup proceeds after branch confirmation.
+   Smiths search-first HTTP lookup to run. Confirm the persistent notification
+   appears for the Walmart lookup. On first use of a store, confirm the brand's
+   WebView branch picker opens and the lookup proceeds after branch confirmation.
 6. When AI cleanup suggestions appear, **Accept** one and **Reject** another.
    Confirm the displayed name changes only for the accepted, confirmed
    suggestion and that `rawText` is unchanged in both cases.
@@ -65,16 +65,15 @@ fresh offline lookup fails gracefully.
 store-locator WebView and verify it appears only as store context on the Organize
 screen.
 
-1. Open **Settings → Pick branch**. Confirm the five brands are Walmart, Home
-   Depot, Lowe's, Target, and Smiths, and that custom stores have no **Pick
-   branch** action.
+1. Open **Settings → Pick branch**. Confirm the two brands are Walmart and
+   Smiths, and that custom stores have no **Pick branch** action.
 2. Select **Walmart** and tap **Pick branch**. Confirm the brand's public
    store-locator page opens in a WebView. Navigate to a branch, select it, and
    confirm it. Check the saved-branch summary.
-3. Repeat with a second brand. Confirm the first use of a new store opens the
-   branch picker before its organize run. Press Back from that first-use picker
-   and confirm you return to Organize without the picker reopening; tapping
-   Organize again reopens it.
+3. Repeat with Smiths. Confirm the first use of a new store opens the branch
+   picker before its organize run. Press Back from that first-use picker and
+   confirm you return to Organize without the picker reopening; tapping Organize
+   again reopens it.
 4. Confirm the confirm dialog and saved summary show only branch name and
    street/city/state; any ZIP shown by the retailer page is not displayed.
 5. In Settings, change one saved branch through **Pick branch** and confirm the
@@ -82,9 +81,8 @@ screen.
 6. Restart the app and confirm all saved branches persist. No ZIP, coordinate,
    location permission prompt, "Enter store manually", or "Use my location"
    control appears.
-7. Create a list containing items for two of those brands, open Organize, and
-   confirm both saved branches are shown as context lines. Confirm a third saved
-   brand with no items on the list is not shown.
+7. Create a list containing items for one brand, open Organize, and confirm only
+   that saved branch is shown as a context line.
 8. Confirm item text is unchanged and no aisle is invented from the saved branch.
 9. Open **Settings → Privacy → Delete all data** and confirm all saved branches
    are cleared.
@@ -126,6 +124,6 @@ with TalkBack on.
 Update `docs/release/phase-09-verification.md` and the completion log in
 `docs/specs/phases/phase-09-mvp-release.md` with the actual results, including
 device/emulator used and any failures. Only then check the acceptance boxes and
-set Phase 9 to `done`. Phase 9 is now `done`; the new Phase 10
-(`phase-10-store-integration-coverage.md`) is `not-started` and must not be
-started until explicitly instructed.
+set Phase 9 to `done`. Phase 9 is now `done`; Phase 10
+(`phase-10-store-integration-coverage.md`) is `in-progress` for the documented
+Smiths live-verification and Walmart regression follow-up.

@@ -5,7 +5,7 @@
 - **Owner:** unassigned
 - **Started:** —
 - **Completed:** —
-- **Last updated:** 2026-11-26
+- **Last updated:** 2026-11-29
 
 ## Goal
 
@@ -25,6 +25,7 @@ Spec precedence for this phase:
 - Existing invariants remain: `rawText` is never overwritten, manual aisle/bay always wins, unknown aisles sort last, all timestamps are UTC epoch milliseconds, active queries exclude soft deletes, and soft-deleted data remains restorable for 30 days before purge.
 - No pricing work is included. Former pricing phases were removed by D-057.
 - Completed phase files that still state 60 days are historical; D-058 supersedes those statements.
+- D-059 adds no brand-removal migration because the app is unpublished, so this phase's rejection table uses Room version 8 (`MIGRATION_7_8`).
 
 ## In scope
 

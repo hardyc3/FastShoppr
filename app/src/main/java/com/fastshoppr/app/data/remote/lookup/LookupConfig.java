@@ -11,8 +11,8 @@ import javax.inject.Singleton;
 /**
  * Runtime gates for store lookup integrations.
  *
- * <p>Per D-055, Home Depot, Lowe's, and Smiths use the shared search-first HTTP path. Walmart
- * lookups remain user-initiated and foreground-only; this config only gates automated integrations.
+ * <p>Smiths uses the shared search-first HTTP path (D-055). Walmart lookups remain user-initiated
+ * and foreground-only; this config only gates automated integrations.
  */
 @Singleton
 public class LookupConfig {

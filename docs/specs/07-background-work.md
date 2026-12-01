@@ -12,17 +12,20 @@
 
 | Work | Runner | Constraints | Visible | Auto-start |
 |---|---|---|---|---|
-| Home Depot HTTP lookup | WorkManager `Worker`/`ListenableWorker` | Network connected | Notification on completion | — |
+| Smiths HTTP lookup | WorkManager `Worker`/`ListenableWorker` | Network connected | Notification on completion | — |
 | Walmart WebView lookup | Foreground service | Network connected | Persistent notification | — |
 | Organizing coordinator | WorkManager | Network connected | Progress + completion notification | **After item save** |
 | Schedule check | WorkManager periodic | None | Notification when a list is created | — |
 | Cache cleanup | WorkManager periodic | None | None | — |
 
+Only Walmart WebView work uses the foreground service; Smiths HTTP work is an
+ordinary WorkManager worker.
+
 ### Organizing coordinator
 
 1. **User saves items** → coordinator dispatched immediately with `ExistingWorkPolicy.KEEP`.
 2. Coordinator marks eligible items `QUEUED`.
-3. Home Depot items are dispatched to an HTTP worker.
+3. Smiths items are dispatched to an HTTP worker.
 4. Walmart items are dispatched to the foreground service.
 5. Results are written to the database in small transactions.
 6. The list is re-sorted and grouped by store.
@@ -41,7 +44,7 @@
 
 | Work | Runner | Constraints | Visible |
 |---|---|---|---|
-| Home Depot HTTP lookup | WorkManager `Worker`/`ListenableWorker` | Network connected | Notification on completion |
+| Smiths HTTP lookup | WorkManager `Worker`/`ListenableWorker` | Network connected | Notification on completion |
 | Walmart WebView lookup | Foreground service | Network connected | Persistent notification |
 | Organizing coordinator | WorkManager | Network connected | Progress + completion notification |
 | Schedule check | WorkManager periodic | None | Notification when a list is created |
@@ -52,7 +55,7 @@
 - Use WorkManager for durable, deferrable work.
 - Use unique work names:
   - `organize_list_<listId>`
-  - `lookup_homedepot_<listId>`
+  - `lookup_smiths_<listId>`
   - `schedule_check`
   - `cache_cleanup`
 - Use `ExistingWorkPolicy.KEEP` for organizing a list so duplicate runs do not stack.
@@ -68,7 +71,7 @@
 
 1. User saves items or taps "Organize now".
 2. Coordinator marks eligible items `QUEUED`.
-3. Home Depot items are dispatched to an HTTP worker.
+3. Smiths items are dispatched to an HTTP worker.
 4. Walmart items are dispatched to the foreground service.
 5. Results are written to the database in small transactions.
 6. The list is re-sorted and grouped by store.
@@ -110,7 +113,7 @@ Requirements:
 - Never crash or silently fail when permission is denied.
 - The app must still allow manual aisle entry and foreground lookup.
 
-## Home Depot HTTP worker
+## Smiths HTTP lookup
 
 - Use OkHttp with timeouts and a descriptive user agent.
 - Respect the one-request-per-second-per-store limit.
@@ -159,7 +162,7 @@ Requirements:
 
 - Saving items starts organizing without keeping the app open.
 - Walmart WebView work shows a persistent notification.
-- Home Depot HTTP work runs in WorkManager.
+- Smiths HTTP work runs in WorkManager.
 - Completion notifications are accurate and non-sensitive.
 - Failures leave items actionable.
 - No AI runs in the background.

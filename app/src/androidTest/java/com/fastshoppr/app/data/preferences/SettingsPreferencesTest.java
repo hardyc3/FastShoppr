@@ -61,7 +61,7 @@ public final class SettingsPreferencesTest {
     settings.setLastCalendarMonth("2026-11");
     settings.setOnboardingCompleted(true);
     settings.setSelectedStoreJson(StoreBrand.WALMART, branchJson("Walmart #1"));
-    settings.setSelectedStoreJson(StoreBrand.HOME_DEPOT, branchJson("Home Depot #2"));
+    settings.setSelectedStoreJson(StoreBrand.SMITHS, branchJson("Smiths #2"));
 
     assertEquals("default-store", settings.getDefaultStoreId());
     assertEquals("last-store", settings.getLastUsedStoreId());
@@ -72,7 +72,7 @@ public final class SettingsPreferencesTest {
     assertEquals("2026-11", settings.getLastCalendarMonth());
     assertTrue(settings.isOnboardingCompleted());
     assertEquals(branchJson("Walmart #1"), settings.getSelectedStoreJson(StoreBrand.WALMART));
-    assertEquals(branchJson("Home Depot #2"), settings.getSelectedStoreJson(StoreBrand.HOME_DEPOT));
+    assertEquals(branchJson("Smiths #2"), settings.getSelectedStoreJson(StoreBrand.SMITHS));
     assertNoZipKeys();
   }
 

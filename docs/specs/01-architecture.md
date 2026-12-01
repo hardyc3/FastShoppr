@@ -221,7 +221,7 @@ Fakes live in test source sets. Production implementations are bound with Hilt.
 ## Background architecture
 
 - WorkManager owns scheduling, retries, and constraints.
-- Home Depot HTTP lookups run in a `Worker` or `ListenableWorker`.
+- Smiths HTTP lookups run in a `Worker` or `ListenableWorker` through the shared search-first lookup service.
 - Walmart WebView lookups run through a foreground service with a persistent notification.
 - A coordinator worker resolves pending items, writes results, and posts a completion notification.
 - Notification permission is requested only when background organizing is enabled.

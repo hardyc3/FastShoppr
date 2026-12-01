@@ -98,18 +98,19 @@ Fakes must be deterministic and configurable per test.
 
 ## Phase 10 store integration coverage
 
-- Automated aisle lookup tests use sanitized fixtures for Home Depot, Lowe's,
-  and Smiths: search link, aisle present, aisle absent, and blocked page.
+- Automated aisle lookup tests use sanitized fixtures for Smiths: search link,
+  live search proof, aisle present, live product aisle proof, aisle absent, and
+  blocked page. Walmart keeps its WebView regression smoke.
 - Search-first service tests assert the first query-matching same-retailer
   product link is followed, off-host and unrelated carousel links are ignored,
   two requests per lookup respect the rate limit, and HTTP 403/429 or challenge
   markers stop the run.
-- Cache tests assert brand-scoped keys, 60-day expiry, and one request per second
-  per store.
+- Cache tests assert brand-scoped keys, the shipped 60-day expiry, and one
+  request per second per store. Phase 12 changes the TTL to 90 days per D-058.
 - Device manual tests cover branch selection → item entry → organize → aisle
-  result → sort for Home Depot, Lowe's, and Smiths, plus a Walmart regression
-  smoke. Target was removed under D-056. Results are recorded per brand with
-  device and date.
+  result → sort for Smiths, plus a Walmart regression smoke. Target was removed
+  under D-056; Home Depot and Lowe's were removed under D-059. Results are
+  recorded per brand with device and date.
 - Custom-store tests assert manual-only aisle entry; no automated lookup path is
   exercised.
 
@@ -129,6 +130,7 @@ Fakes must be deterministic and configurable per test.
   - Camera/gallery OCR.
   - Gemini Nano availability and fallback.
   - Walmart WebView extraction.
+  - Smiths search-first HTTP aisle extraction.
   - WebView branch picker navigation and branch confirmation.
   - Handwriting **Save** → review **Add line**/**Discard**/**Save** flow.
   - Foreground service notification.

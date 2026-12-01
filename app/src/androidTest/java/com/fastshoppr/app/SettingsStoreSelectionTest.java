@@ -8,6 +8,7 @@ package com.fastshoppr.app;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -63,7 +64,7 @@ public final class SettingsStoreSelectionTest {
   @Test
   public void savedBranchesAppearInSummaryWithoutZip() {
     selectedStoreRepository.select(branch(StoreBrand.WALMART, "Walmart #123", "1 Main St"));
-    selectedStoreRepository.select(branch(StoreBrand.HOME_DEPOT, "Home Depot #456", "2 Oak Ave"));
+    selectedStoreRepository.select(branch(StoreBrand.SMITHS, "Smiths #456", "2 Oak Ave"));
 
     try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
       onFocusedView(withId(R.id.open_settings_button)).perform(click());
@@ -73,7 +74,7 @@ public final class SettingsStoreSelectionTest {
                   .check(matches(withText(containsString("Walmart #123 — 1 Main St")))));
 
       onFocusedView(withId(R.id.storeSummary))
-          .check(matches(withText(containsString("Home Depot #456 — 2 Oak Ave"))));
+          .check(matches(withText(containsString("Smiths #456 — 2 Oak Ave"))));
       onFocusedView(withId(R.id.storeSummary))
           .check(matches(withText(org.hamcrest.Matchers.not(containsString("ZIP")))));
       onFocusedView(withText(containsString("No ZIP code"))).check(matches(isDisplayed()));
@@ -118,7 +119,9 @@ public final class SettingsStoreSelectionTest {
                   .check(matches(isDisplayed())));
 
       onFocusedView(withId(R.id.storeBrandSpinner)).perform(click());
-      onFocusedView(withText(R.string.brand_home_depot)).perform(click());
+      onView(withText("Home Depot")).check(doesNotExist());
+      onView(withText("Lowe's")).check(doesNotExist());
+      onFocusedView(withText(R.string.brand_smiths)).perform(click());
 
       onFocusedView(allOf(withId(R.id.btnPickBranch), withText(R.string.settings_store_find)))
           .check(matches(isDisplayed()));
@@ -157,7 +160,7 @@ public final class SettingsStoreSelectionTest {
   @Test
   public void forgetDialogRemovesOnlySelectedBranch() {
     selectedStoreRepository.select(branch(StoreBrand.WALMART, "Walmart #123", "1 Main St"));
-    selectedStoreRepository.select(branch(StoreBrand.HOME_DEPOT, "Home Depot #456", "2 Oak Ave"));
+    selectedStoreRepository.select(branch(StoreBrand.SMITHS, "Smiths #456", "2 Oak Ave"));
 
     try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
       onFocusedView(withId(R.id.open_settings_button)).perform(click());
@@ -179,9 +182,9 @@ public final class SettingsStoreSelectionTest {
           () -> {
             assertNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
             onFocusedView(withId(R.id.storeSummary))
-                .check(matches(withText(containsString("Home Depot #456"))));
+                .check(matches(withText(containsString("Smiths #456"))));
           });
-      assertNotNull(selectedStoreRepository.getSelected(StoreBrand.HOME_DEPOT));
+      assertNotNull(selectedStoreRepository.getSelected(StoreBrand.SMITHS));
       onFocusedView(withId(R.id.storeSummary))
           .check(matches(withText(org.hamcrest.Matchers.not(containsString("Walmart #123")))));
     }

@@ -7,8 +7,6 @@ package com.fastshoppr.app.domain.model;
 
 public enum StoreBrand {
   WALMART("Walmart"),
-  HOME_DEPOT("Home Depot"),
-  LOWES("Lowe's"),
   SMITHS("Smiths"),
   CUSTOM("Custom");
 

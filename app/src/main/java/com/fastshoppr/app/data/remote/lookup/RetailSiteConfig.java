@@ -11,24 +11,10 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 /** Immutable per-retailer configuration for the shared search-first HTTP lookup. */
 public final class RetailSiteConfig {
 
-  public static final RetailSiteConfig HOME_DEPOT =
-      new RetailSiteConfig(
-          StoreBrand.HOME_DEPOT,
-          "https://www.homedepot.com/s/",
-          "homedepot.com",
-          "/p/",
-          LookupSource.HOME_DEPOT_HTTP);
-  public static final RetailSiteConfig LOWES =
-      new RetailSiteConfig(
-          StoreBrand.LOWES,
-          "https://www.lowes.com/search?searchTerm=",
-          "lowes.com",
-          "/pd/",
-          LookupSource.LOWES_HTTP);
   public static final RetailSiteConfig SMITHS =
       new RetailSiteConfig(
           StoreBrand.SMITHS,
-          "https://www.smithsfoodanddrug.com/search?searchTerm=",
+          "https://www.smithsfoodanddrug.com/search?query=",
           "smithsfoodanddrug.com",
           "/p/",
           LookupSource.SMITHS_HTTP);
