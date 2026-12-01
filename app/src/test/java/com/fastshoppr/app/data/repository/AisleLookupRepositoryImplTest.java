@@ -405,13 +405,13 @@ public class AisleLookupRepositoryImplTest {
   }
 
   @Test
-  public void enabledLowesBrandCallsItsOwnService() {
-    Store lowes = store(StoreBrand.LOWES, "store-lowes");
-    storeRepo.put(lowes);
-    CountingService lowesService = new CountingService(StoreBrand.LOWES);
-    lowesService.result =
+  public void enabledSmithsBrandCallsItsOwnService() {
+    Store smiths = store(StoreBrand.SMITHS, "store-smiths");
+    storeRepo.put(smiths);
+    CountingService smithsService = new CountingService(StoreBrand.SMITHS);
+    smithsService.result =
         new StoreLookupResult.Found(
-            "12", null, "Paper Towels", null, 0.9f, LookupSource.LOWES_HTTP);
+            "12", null, "Paper Towels", null, 0.9f, LookupSource.SMITHS_HTTP);
     repo =
         new AisleLookupRepositoryImpl(
             itemRepo,
@@ -421,16 +421,16 @@ public class AisleLookupRepositoryImplTest {
             new FixedIdGenerator(),
             new RateLimiter(clock),
             new StoreLookupSupport(),
-            Set.of(walmartService, lowesService));
-    ListItem item = itemAtStore("i-lowes", "paper towels", lowes.getId());
+            Set.of(walmartService, smithsService));
+    ListItem item = itemAtStore("i-smiths", "paper towels", smiths.getId());
     itemRepo.insert(item);
 
-    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-lowes", true);
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-smiths", true);
 
     assertFalse(outcome.blocked);
-    assertEquals(1, lowesService.calls.get());
+    assertEquals(1, smithsService.calls.get());
     assertEquals(LookupStatus.FOUND, outcome.item.getLookupStatus());
-    assertEquals(LookupSource.LOWES_HTTP, outcome.item.getLookupSource());
+    assertEquals(LookupSource.SMITHS_HTTP, outcome.item.getLookupSource());
     assertEquals("12", outcome.item.getAisle());
     assertEquals("paper towels", outcome.item.getRawText());
     assertEquals("paper towels", outcome.item.getDisplayName());
@@ -481,12 +481,12 @@ public class AisleLookupRepositoryImplTest {
 
   @Test
   public void cachedAisleIsReusedBeforeNetworkLookup() {
-    Store lowes = store(StoreBrand.LOWES, "store-lowes-cache");
-    storeRepo.put(lowes);
+    Store smiths = store(StoreBrand.SMITHS, "store-smiths-cache");
+    storeRepo.put(smiths);
     cacheRepo.put(
         new AisleCache(
-            "c-lowes",
-            lowes.getId(),
+            "c-smiths",
+            smiths.getId(),
             "paper towels",
             "12",
             null,
@@ -496,10 +496,10 @@ public class AisleLookupRepositoryImplTest {
             LookupSource.MANUAL,
             clock.nowMillis(),
             clock.nowMillis() + 10_000L));
-    ListItem item = itemAtStore("i-lowes-cache", "paper towels", lowes.getId());
+    ListItem item = itemAtStore("i-smiths-cache", "paper towels", smiths.getId());
     itemRepo.insert(item);
 
-    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-lowes-cache", false);
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-smiths-cache", false);
 
     assertTrue(outcome.fromCache);
     assertFalse(outcome.blocked);
@@ -510,25 +510,25 @@ public class AisleLookupRepositoryImplTest {
 
   @Test
   public void lowConfidenceCacheHitStaysInReview() {
-    Store lowes = store(StoreBrand.LOWES, "store-lowes-review");
-    storeRepo.put(lowes);
+    Store smiths = store(StoreBrand.SMITHS, "store-smiths-review");
+    storeRepo.put(smiths);
     cacheRepo.put(
         new AisleCache(
-            "c-lowes-review",
-            lowes.getId(),
+            "c-smiths-review",
+            smiths.getId(),
             "paper towels",
             "12",
             null,
             "Paper Towels",
             null,
             0.55f,
-            LookupSource.LOWES_HTTP,
+            LookupSource.SMITHS_HTTP,
             clock.nowMillis(),
             clock.nowMillis() + 10_000L));
-    ListItem item = itemAtStore("i-lowes-review", "paper towels", lowes.getId());
+    ListItem item = itemAtStore("i-smiths-review", "paper towels", smiths.getId());
     itemRepo.insert(item);
 
-    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-lowes-review", false);
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-smiths-review", false);
 
     assertTrue(outcome.fromCache);
     assertEquals(LookupStatus.NEEDS_REVIEW, outcome.item.getLookupStatus());
@@ -563,9 +563,9 @@ public class AisleLookupRepositoryImplTest {
             LookupSource.WALMART_WEBVIEW,
             clock.nowMillis(),
             clock.nowMillis() + 10_000L));
-    Store lowes = store(StoreBrand.LOWES, walmartStore.getId());
-    storeRepo.put(lowes);
-    ListItem item = itemAtStore("i-separate", "paper towels", lowes.getId());
+    Store smiths = store(StoreBrand.SMITHS, walmartStore.getId());
+    storeRepo.put(smiths);
+    ListItem item = itemAtStore("i-separate", "paper towels", smiths.getId());
     itemRepo.insert(item);
 
     AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-separate", false);

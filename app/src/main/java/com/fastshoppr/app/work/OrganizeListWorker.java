@@ -90,7 +90,7 @@ public class OrganizeListWorker extends Worker {
       // Mark queued items as queued (idempotent) already done by scheduler; mark in-progress
       // handled per item
       List<ListItem> walmartItems = new ArrayList<>();
-      List<ListItem> homeDepotItems = new ArrayList<>();
+      List<ListItem> nonWalmartItems = new ArrayList<>();
       for (ListItem item : eligible) {
         Store store = null;
         try {
@@ -99,10 +99,9 @@ public class OrganizeListWorker extends Worker {
         }
         if (store != null && store.getBrand() == StoreBrand.WALMART) {
           walmartItems.add(item);
-        } else if (store != null && store.getBrand() == StoreBrand.HOME_DEPOT) {
-          homeDepotItems.add(item);
         } else {
-          // unsupported for auto-lookup: mark needs review/message
+          // HTTP brands (Smiths) and manual-only stores go through the lookup repository.
+          nonWalmartItems.add(item);
         }
       }
 
@@ -117,9 +116,9 @@ public class OrganizeListWorker extends Worker {
           total,
           false);
 
-      // Process Home Depot items first (HTTP, can run in WorkManager)
+      // Process HTTP items first (can run in WorkManager); Smiths uses the shared repository path.
       boolean blocked = false;
-      for (ListItem item : homeDepotItems) {
+      for (ListItem item : nonWalmartItems) {
         try {
           ListItem cur = itemRepo.getById(item.getId());
           if (cur == null || cur.isDeleted() || LookupSource.MANUAL.equals(cur.getLookupSource())) {

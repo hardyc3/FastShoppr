@@ -44,6 +44,10 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
   private static final int MAX_ATTEMPTS = 3; // initial + 2 retries for transient errors
   private static final long INITIAL_BACKOFF_MS = 500L;
   private static final long ITEM_DEADLINE_MILLIS = 30_000L;
+  private static final Map<LookupSource, StoreBrand> CACHE_SOURCE_BRANDS =
+      Map.of(
+          LookupSource.WALMART_WEBVIEW, StoreBrand.WALMART,
+          LookupSource.SMITHS_HTTP, StoreBrand.SMITHS);
 
   private final ListItemRepository itemRepository;
   private final AisleCacheRepository cacheRepository;
@@ -172,13 +176,8 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
       return false;
     }
     // A cache entry records the brand that produced it; never let another brand reuse it.
-    return switch (cached.getSource()) {
-      case WALMART_WEBVIEW -> store.getBrand() == StoreBrand.WALMART;
-      case HOME_DEPOT_HTTP -> store.getBrand() == StoreBrand.HOME_DEPOT;
-      case LOWES_HTTP -> store.getBrand() == StoreBrand.LOWES;
-      case SMITHS_HTTP -> store.getBrand() == StoreBrand.SMITHS;
-      case MANUAL, CACHE -> true;
-    };
+    StoreBrand sourceBrand = CACHE_SOURCE_BRANDS.get(cached.getSource());
+    return sourceBrand == null || sourceBrand == store.getBrand();
   }
 
   private AisleLookupRepository.LookupOutcome applyNetworkResult(

@@ -7,20 +7,18 @@ MVP automated lookup supports:
 | Store | Method | Store context | Status |
 |---|---|---|---|
 | Walmart | WebView extraction | Branch picked in WebView | Phase 6; Phase 10 regression passed |
-| Home Depot | Search-first HTTP → first query match → aisle/bay | Branch picked in WebView | Phase 10 follow-up (D-055) |
-| Lowe's | Search-first HTTP → first query match → aisle | Branch picked in WebView | Phase 10 follow-up (D-055) |
 | Smiths | Search-first HTTP → first query match → aisle | Branch picked in WebView | Phase 10 follow-up (D-055) |
 | Target | Removed | — | No public aisle; stored rows archived as custom (D-056) |
 | Custom stores | Manual aisle only | — | No automated lookup |
 
-Manual aisle entry is always available and must never depend on a successful lookup. Home Depot, Lowe's, and Smiths show aisles only after a specific search result is opened, so the app follows the first query-matching same-retailer product result and records that trade-off (D-055). A blocked page, missing product link, or missing aisle produces `Blocked`/`NotFound` with manual fallback. Walmart remains the foreground WebView lookup and passed the regression smoke. Target was removed because it exposes no public aisle (D-056).
+Home Depot and Lowe's are no longer supported brands; repeated live probes returned HTTP 403 and Akamai `Access Denied` (D-059). No brand-removal migration is needed because the app is unpublished. Manual aisle entry is always available and must never depend on a successful lookup. Smiths shows aisles only after a specific search result is opened, so the app follows the first query-matching same-retailer product result and records that trade-off (D-055). A blocked page, missing product link, or missing aisle produces `Blocked`/`NotFound` with manual fallback. Walmart remains the foreground WebView lookup and passed the regression smoke. Target was removed because it exposes no public aisle (D-056).
 
 ## Access policy
 
 - Query only public retailer pages.
 - Set a descriptive user agent that identifies FastShoppr.
 - Limit to one request per second per store.
-- Cache successful results for 90 days (D-058).
+- Cache successful results for 60 days; Phase 12 changes this to 90 days (D-058).
 - Do not retry aggressively after a block.
 - Stop on HTTP 403, 429, CAPTCHA, or bot challenge and show a clear message.
 - Never bypass authentication, paywalls, or access controls.
@@ -44,8 +42,6 @@ guaranteed APIs):
 | Brand | Public page |
 |---|---|
 | Walmart | `https://www.walmart.com/store/finder` |
-| Home Depot | `https://www.homedepot.com/l/store-locator` |
-| Lowe's | `https://www.lowes.com/store` |
 | Smiths | `https://www.smithsfoodanddrug.com/stores/search` |
 
 Custom stores have no automated locator and no **Pick branch** action.
@@ -161,15 +157,34 @@ Walmart is JavaScript-heavy and does not reliably expose aisle data in static HT
 - Provide one manual instrumentation test or a debug-only harness for live extraction.
 - Never run live tests in CI by default.
 
-## Home Depot HTTP integration
+## Search-first HTTP integration (Smiths)
 
-Home Depot product pages were expected to show in-store availability such as `Aisle 52, Bay 016`. Phase 10 re-verification on 2026-11-25 found HTTP 403 with the identifying user agent and an error page in the emulator browser, so the live HTTP path stays dormant and the app reports `Blocked` with a manual-aisle fallback (D-053).
+Smiths product pages can show in-store availability such as `Aisle 52, Bay 016`
+after the user opens a specific search result. The shared HTTP lookup follows the
+first query-matching same-retailer product result and records that trade-off
+(D-055). A blocked page or missing aisle returns `Blocked`/`NotFound` with a
+manual-aisle fallback. Home Depot and Lowe's are no longer supported brands
+(D-059).
+
+Observed 2026-11-29 on user-supplied public Smiths pages loaded from a desktop
+browser: the search page for `Morton Iodized Table Salt` showed the first
+query-matching same-retailer `/p/` link as
+`https://www.smithsfoodanddrug.com/p/morton-iodized-table-salt/0002460001003`,
+with no challenge or access block; the first card also showed `Aisle 26`. That
+product page showed the visible location block `<div
+data-testid="product-details-location"><span>Located in <!-- -->AISLE
+26</span></div>` at `Saratoga Springs Marketplace`. The parser reads visible
+aisle text; embedded bay fields without a visible bay label are not treated as
+aisle proof. Sanitized fixtures:
+`app/src/test/resources/fixtures/retail/smiths-live-search.html` and
+`smiths-live-product-aisle.html`.
 
 ### Requirements
 
 - Use OkHttp with a descriptive user agent.
 - Resolve the selected store context first.
-- Search the public site for the item, then fetch the best matching product page.
+- Search the public site for the item, then fetch the first query-matching
+  same-retailer product page.
 - Parse with Jsoup and/or structured JSON embedded in the page.
 - Extract aisle, bay, product title, product URL, and availability text.
 - Prefer the selected store's availability block over shipping-only content.
@@ -179,9 +194,8 @@ Home Depot product pages were expected to show in-store availability such as `Ai
 
 ### Store context
 
-- Use the branch saved for Home Depot via **Pick branch**; open the branch
-  picker first if none is saved.
-- Persist the saved branch metadata and any required cookies for the session.
+- Use the branch saved for Smiths via **Pick branch**; open the branch picker
+  first if none is saved.
 - If the page does not show a local aisle, return `NotFound` or `NEEDS_REVIEW`.
 - Do not infer an aisle from a different store.
 
@@ -201,12 +215,11 @@ Home Depot product pages were expected to show in-store availability such as `Ai
 ## Store context
 
 The app must know which physical store's layout to query. One generic WebView
-branch picker supplies that context for Walmart, Home Depot, Lowe's, and Smiths
-(D-043); Phase 10 verified it for the original five brands, then removed Target
-under D-056. Walmart keeps the automated WebView flow documented above. Home
-Depot, Lowe's, and Smiths use the search-first public-page flow in D-055. The
-saved branch is explicit user context; it is not silently applied as a lookup
-result or treated as proof of an aisle.
+branch picker supplies that context for Walmart and Smiths (D-043); Target,
+Home Depot, and Lowe's were removed under D-056 and D-059. Walmart keeps the
+automated WebView flow documented above. Smiths uses the search-first
+public-page flow in D-055. The saved branch is explicit user context; it is not
+silently applied as a lookup result or treated as proof of an aisle.
 
 Priority order for a user-visible store context:
 
@@ -238,8 +251,8 @@ Rules:
 ## Caching
 
 - Cache key: `storeId + normalizedQuery`. Later `displayName`, `normalizedText`, or store edits do not rekey existing rows.
-- TTL: 90 days (D-058). Every successful write resets the clock.
-- Cache successful `Found` results from WebView, HTTP, aisle-sign, and manual entry paths. Phase 12 supersedes Phase 11's "no cache write for sign results" test note.
+- Shipped TTL: 60 days; Phase 12 changes it to 90 days (D-058). Every successful write resets the clock.
+- Cache successful `Found` results from Walmart WebView, Smiths HTTP, aisle-sign, and manual entry paths. Phase 12 supersedes Phase 11's "no cache write for sign results" test note.
 - Do not cache `Blocked`, `ParserFailed`, or transient `Error` results.
 - Manual overrides take precedence over sign, cache, and website results and are stored as `LookupSource.MANUAL` cache rows. Automatic and sign results never overwrite them.
 - Lookup precedence: manual → sign → cache → website. Rejected-result fingerprints gate sign, cache, and website results but never manual entry.
@@ -271,7 +284,7 @@ Store fixtures live under:
 
 ```text
 app/src/test/resources/fixtures/walmart/
-app/src/test/resources/fixtures/homedepot/
+app/src/test/resources/fixtures/smiths/
 ```
 
 Rules:

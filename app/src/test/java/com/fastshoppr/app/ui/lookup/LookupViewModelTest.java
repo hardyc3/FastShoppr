@@ -181,11 +181,11 @@ public final class LookupViewModelTest {
             null,
             null,
             NearbyStoreSource.LOCATOR);
-    NearbyStore lowes =
+    NearbyStore custom =
         new NearbyStore(
             "789",
-            StoreBrand.LOWES,
-            "Lowe's #789",
+            StoreBrand.CUSTOM,
+            "Corner Market #789",
             null,
             null,
             null,
@@ -198,7 +198,7 @@ public final class LookupViewModelTest {
             Map.of(
                 StoreBrand.WALMART, walmart,
                 StoreBrand.SMITHS, smiths,
-                StoreBrand.LOWES, lowes));
+                StoreBrand.CUSTOM, custom));
 
     viewModel.loadContext();
 
@@ -206,7 +206,7 @@ public final class LookupViewModelTest {
     assertTrue(context.contains("Walmart: Walmart Supercenter — 1 Main St"));
     assertFalse(context.contains("Walmart — 1 Main St\n"));
     assertTrue(context.contains("Smiths: Smiths #456"));
-    assertFalse(context.contains("Lowe's #789"));
+    assertFalse(context.contains("Corner Market #789"));
   }
 
   @Test
@@ -244,13 +244,12 @@ public final class LookupViewModelTest {
 
   @Test
   public void missingBranchFollowsLocatorBrandOrder() {
-    when(itemRepository.getByList("list-1"))
-        .thenReturn(List.of(item("item-1", "store-2"), item("item-2", "store-3")));
-    when(storeRepository.getById("store-3")).thenReturn(homeDepotStore());
+    when(getSelectedStores.execute())
+        .thenReturn(Map.of(StoreBrand.WALMART, branch(StoreBrand.WALMART)));
 
     viewModel.loadContext();
 
-    assertEquals(StoreBrand.HOME_DEPOT, viewModel.getMissingBranch().getValue());
+    assertEquals(StoreBrand.SMITHS, viewModel.getMissingBranch().getValue());
     assertEquals(Boolean.FALSE, viewModel.getBranchesReady().getValue());
   }
 
@@ -278,24 +277,6 @@ public final class LookupViewModelTest {
         null,
         null,
         NearbyStoreSource.LOCATOR);
-  }
-
-  private static Store homeDepotStore() {
-    return new Store(
-        "store-3",
-        StoreBrand.HOME_DEPOT,
-        "Home Depot",
-        "3 Market St",
-        null,
-        null,
-        null,
-        null,
-        null,
-        false,
-        false,
-        false,
-        1L,
-        1L);
   }
 
   private static Store customStore() {

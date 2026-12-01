@@ -2,7 +2,7 @@
 
 - **Status:** draft for upload
 - **Applies to:** Phase 9 MVP
-- **Last updated:** 2026-11-22
+- **Last updated:** 2026-11-29
 
 Use this copy when FastShoppr is uploaded to an app store. Keep claims limited to
 MVP behavior. Do not claim store hours, visit suggestions, pricing features,
@@ -22,11 +22,11 @@ sorted by store aisle.
 - Capture items by typing, writing on screen, or photographing a handwritten note.
 - Review recognized text before anything is saved. Your original written or
   recognized text stays intact.
-- Pick your store branch from each retailer's public store locator in a WebView.
-  Saved branch context helps verify results. No ZIP code or device location is
-  stored.
-- Look up aisles for Walmart and Home Depot. Manual aisle entry is always
-  available, and results are cached for offline use.
+- Pick your store branch from each supported retailer's public store locator in a
+  WebView. Saved branch context helps verify results. No ZIP code or device
+  location is stored.
+- Look up aisles for Walmart and Smiths. Manual aisle entry is always available,
+  and results are cached for offline use.
 - Group items by store and sort each section by aisle in either direction.
 - Use recurring schedules, defer items to another date, and see upcoming trips in
   a calendar.

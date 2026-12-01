@@ -16,9 +16,8 @@ public class StoreLookupSupportTest {
   private final StoreLookupSupport support = new StoreLookupSupport();
 
   @Test
-  public void automatedLookupBrandsAreEnabledAfterSearchFirstVerification() {
-    for (StoreBrand brand :
-        List.of(StoreBrand.WALMART, StoreBrand.HOME_DEPOT, StoreBrand.LOWES, StoreBrand.SMITHS)) {
+  public void supportedLookupBrandsAreEnabled() {
+    for (StoreBrand brand : List.of(StoreBrand.WALMART, StoreBrand.SMITHS)) {
       assertEquals(StoreLookupSupport.Mode.ENABLED, support.forBrand(brand).mode);
     }
   }

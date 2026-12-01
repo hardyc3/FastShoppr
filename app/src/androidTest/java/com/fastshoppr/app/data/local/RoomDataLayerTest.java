@@ -104,16 +104,14 @@ public final class RoomDataLayerTest {
   }
 
   @Test
-  public void seedsFourChainStoresExactlyOnce() {
+  public void seedsTwoChainStoresExactlyOnce() {
     List<Store> firstRead = storeRepository.getActive();
     List<Store> secondRead = storeRepository.getActive();
 
-    assertEquals(4, firstRead.size());
-    assertEquals(4, secondRead.size());
+    assertEquals(2, firstRead.size());
+    assertEquals(2, secondRead.size());
     Set<StoreBrand> brands = firstRead.stream().map(Store::getBrand).collect(Collectors.toSet());
-    assertEquals(
-        Set.of(StoreBrand.WALMART, StoreBrand.HOME_DEPOT, StoreBrand.LOWES, StoreBrand.SMITHS),
-        brands);
+    assertEquals(Set.of(StoreBrand.WALMART, StoreBrand.SMITHS), brands);
     assertTrue(firstRead.stream().allMatch(store -> !store.isCustom()));
   }
 

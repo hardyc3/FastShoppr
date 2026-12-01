@@ -127,11 +127,11 @@ public final class ReviewViewModelTest {
             false,
             1,
             1);
-    Store homeDepot =
+    Store smiths =
         new Store(
             "store-2",
-            StoreBrand.HOME_DEPOT,
-            "Home Depot",
+            StoreBrand.SMITHS,
+            "Smiths",
             null,
             null,
             null,
@@ -153,7 +153,7 @@ public final class ReviewViewModelTest {
         .when(captureRepository.encodeDraft(anyList()))
         .thenAnswer(call -> draftCodec.encode(call.getArgument(0)));
     lenient().when(listRepository.getById("list-1")).thenReturn(list);
-    lenient().when(storeRepository.getActive()).thenReturn(List.of(homeDepot, walmart));
+    lenient().when(storeRepository.getActive()).thenReturn(List.of(smiths, walmart));
 
     createViewModel(new NoOpItemNameCleaner());
   }

@@ -8,15 +8,23 @@ package com.fastshoppr.app.domain.model;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** Public retailer locator pages that may be shown in the branch picker WebView. */
 public final class StoreLocatorPages {
 
-  private static final List<StoreBrand> ORDER =
-      List.of(StoreBrand.WALMART, StoreBrand.HOME_DEPOT, StoreBrand.LOWES, StoreBrand.SMITHS);
+  private static final List<StoreBrand> ORDER = List.of(StoreBrand.WALMART, StoreBrand.SMITHS);
 
   private static final Set<StoreBrand> SUPPORTED = Set.copyOf(ORDER);
+  private static final Map<StoreBrand, String> LOCATOR_URLS =
+      Map.of(
+          StoreBrand.WALMART, "https://www.walmart.com/store/finder",
+          StoreBrand.SMITHS, "https://www.smithsfoodanddrug.com/stores/search");
+  private static final Map<StoreBrand, String> HOST_SUFFIXES =
+      Map.of(
+          StoreBrand.WALMART, "walmart.com",
+          StoreBrand.SMITHS, "smithsfoodanddrug.com");
 
   private StoreLocatorPages() {}
 
@@ -36,13 +44,11 @@ public final class StoreLocatorPages {
     if (!supports(brand)) {
       throw new IllegalArgumentException("No public locator page for brand: " + brand);
     }
-    return switch (brand) {
-      case WALMART -> "https://www.walmart.com/store/finder";
-      case HOME_DEPOT -> "https://www.homedepot.com/l/store-locator";
-      case LOWES -> "https://www.lowes.com/store";
-      case SMITHS -> "https://www.smithsfoodanddrug.com/stores/search";
-      default -> throw new IllegalArgumentException("No public locator page for brand: " + brand);
-    };
+    String url = LOCATOR_URLS.get(brand);
+    if (url == null) {
+      throw new IllegalArgumentException("No public locator page for brand: " + brand);
+    }
+    return url;
   }
 
   /** Only HTTPS navigation on the selected retailer's own hosts may remain in the WebView. */
@@ -63,14 +69,8 @@ public final class StoreLocatorPages {
         return false;
       }
       host = host.toLowerCase(Locale.US);
-      return switch (brand) {
-        case WALMART -> host.equals("walmart.com") || host.endsWith(".walmart.com");
-        case HOME_DEPOT -> host.equals("homedepot.com") || host.endsWith(".homedepot.com");
-        case LOWES -> host.equals("lowes.com") || host.endsWith(".lowes.com");
-        case SMITHS ->
-            host.equals("smithsfoodanddrug.com") || host.endsWith(".smithsfoodanddrug.com");
-        default -> false;
-      };
+      String suffix = HOST_SUFFIXES.get(brand);
+      return suffix != null && (host.equals(suffix) || host.endsWith("." + suffix));
     } catch (IllegalArgumentException malformed) {
       return false;
     }

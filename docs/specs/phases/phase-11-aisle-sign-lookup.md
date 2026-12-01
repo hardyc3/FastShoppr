@@ -13,7 +13,7 @@ Let the user photograph in-store aisle signs, confirm OCR results, and use those
 
 ## Context
 
-Today aisle resolution uses manual entry, a 60-day `AisleCacheEntity`, and retailer lookups (Walmart WebView, Home Depot HTTP). Many stores print an aisle number with short category lists on physical aisle signs. Capturing those signs once per store gives a local, user-verified source of aisle knowledge.
+Today aisle resolution uses manual entry, the shipped 60-day `AisleCacheEntity`, and retailer lookups (Walmart WebView, Smiths search-first HTTP). D-058 moves the TTL to 90 days in Phase 12. Many stores print an aisle number with short category lists on physical aisle signs. Capturing those signs once per store gives a local, user-verified source of aisle knowledge.
 
 This phase follows Phase 10 by numbering but has no feature dependency on Phase 10 work. It must not be started until explicitly instructed.
 

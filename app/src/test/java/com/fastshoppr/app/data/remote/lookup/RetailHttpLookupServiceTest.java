@@ -6,6 +6,7 @@
 package com.fastshoppr.app.data.remote.lookup;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.fastshoppr.app.domain.lookup.StoreLookupRequest;
@@ -31,72 +32,6 @@ import org.junit.Test;
 public class RetailHttpLookupServiceTest {
 
   @Test
-  public void searchResultProductPageProducesFoundAisle() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      int[] productFetches = {0};
-      OkHttpClient client =
-          client(
-              url -> {
-                if (url.contains("/s/")) {
-                  return fixture("homedepot-search.html");
-                }
-                productFetches[0]++;
-                return fixture("../homedepot/product-aisle-bay.html");
-              });
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client,
-              executor,
-              noWaitRateLimiter(),
-              new LookupConfig(),
-              RetailSiteConfig.HOME_DEPOT);
-
-      StoreLookupResult result = service.lookup(request(StoreBrand.HOME_DEPOT, "milk")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Found);
-      StoreLookupResult.Found found = (StoreLookupResult.Found) result;
-      assertEquals("52", found.getAisle());
-      assertEquals("16 oz. Steel Hammer", found.getProductName());
-      assertEquals(LookupSource.HOME_DEPOT_HTTP, found.getSource());
-      assertEquals("https://www.homedepot.com/p/Milk-Crate/204793156", found.getProductUrl());
-      assertEquals(1, productFetches[0]);
-    } finally {
-      executor.shutdownNow();
-    }
-  }
-
-  @Test
-  public void lowesSearchResultProductPageProducesFoundAisle() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      String[] searchUrl = {""};
-      OkHttpClient client =
-          client(
-              url -> {
-                if (url.contains("search?searchTerm=")) {
-                  searchUrl[0] = url;
-                  return fixture("lowes-search.html");
-                }
-                return fixture("lowes-product-aisle.html");
-              });
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.LOWES);
-
-      StoreLookupResult result = service.lookup(request(StoreBrand.LOWES, "paper towels")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Found);
-      assertEquals("14", ((StoreLookupResult.Found) result).getAisle());
-      assertEquals("Moxie Ultra Paper Towels", ((StoreLookupResult.Found) result).getProductName());
-      assertEquals(LookupSource.LOWES_HTTP, ((StoreLookupResult.Found) result).getSource());
-      assertTrue(searchUrl[0].startsWith("https://www.lowes.com/search?searchTerm="));
-    } finally {
-      executor.shutdownNow();
-    }
-  }
-
-  @Test
   public void smithsSearchResultProductPageProducesFoundAisle() throws Exception {
     ExecutorService executor = Executors.newSingleThreadExecutor();
     try {
@@ -104,7 +39,7 @@ public class RetailHttpLookupServiceTest {
       OkHttpClient client =
           client(
               url -> {
-                if (url.contains("search?searchTerm=")) {
+                if (url.contains("search?query=")) {
                   searchUrl[0] = url;
                   return fixture("smiths-search.html");
                 }
@@ -122,7 +57,44 @@ public class RetailHttpLookupServiceTest {
           "Smith's 1% Lowfat Milk Gallon", ((StoreLookupResult.Found) result).getProductName());
       assertEquals(0.9f, ((StoreLookupResult.Found) result).getConfidence(), 0.001f);
       assertEquals(LookupSource.SMITHS_HTTP, ((StoreLookupResult.Found) result).getSource());
-      assertTrue(searchUrl[0].startsWith("https://www.smithsfoodanddrug.com/search?searchTerm="));
+      assertTrue(searchUrl[0].startsWith("https://www.smithsfoodanddrug.com/search?query="));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  public void liveSmithsSearchProofOpensFirstMatchingProductAndParsesAisle() throws Exception {
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      String[] productUrl = {""};
+      OkHttpClient client =
+          client(
+              url -> {
+                if (url.contains("search?query=")) {
+                  return fixture("smiths-live-search.html");
+                }
+                productUrl[0] = url;
+                return fixture("smiths-live-product-aisle.html");
+              });
+      RetailHttpLookupService service =
+          new RetailHttpLookupService(
+              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+
+      StoreLookupResult result =
+          service.lookup(request(StoreBrand.SMITHS, "Morton Iodized Table Salt")).join();
+
+      assertTrue(result instanceof StoreLookupResult.Found);
+      StoreLookupResult.Found found = (StoreLookupResult.Found) result;
+      assertEquals(
+          "https://www.smithsfoodanddrug.com/p/morton-iodized-table-salt/0002460001003",
+          productUrl[0]);
+      assertEquals("26", found.getAisle());
+      assertNull(found.getBay());
+      assertEquals(
+          "Morton® Iodized Table Salt, 26 oz - Smith’s Food and Drug", found.getProductName());
+      assertEquals(0.7f, found.getConfidence(), 0.001f);
+      assertEquals(LookupSource.SMITHS_HTTP, found.getSource());
     } finally {
       executor.shutdownNow();
     }
@@ -143,14 +115,14 @@ public class RetailHttpLookupServiceTest {
       OkHttpClient client =
           client(
               url ->
-                  url.contains("/s/")
-                      ? fixture("homedepot-search.html")
-                      : fixture("../homedepot/product-aisle-bay.html"));
+                  url.contains("search?query=")
+                      ? fixture("smiths-search.html")
+                      : fixture("smiths-product-aisle.html"));
       RetailHttpLookupService service =
           new RetailHttpLookupService(
-              client, executor, limiter, new LookupConfig(), RetailSiteConfig.HOME_DEPOT);
+              client, executor, limiter, new LookupConfig(), RetailSiteConfig.SMITHS);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.HOME_DEPOT, "milk")).join();
+      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
 
       assertTrue(result instanceof StoreLookupResult.Found);
       // The repository reserves the search request; the service reserves the product request.
@@ -179,16 +151,16 @@ public class RetailHttpLookupServiceTest {
           client(
               url -> {
                 if (url.contains("/search")) {
-                  return fixture("../lowes/access-denied.html");
+                  return fixture("search-blocked.html");
                 }
                 productFetches[0]++;
-                return fixture("lowes-product-aisle.html");
+                return fixture("smiths-product-aisle.html");
               });
       RetailHttpLookupService service =
           new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.LOWES);
+              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.LOWES, "paper towels")).join();
+      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
 
       assertTrue(result instanceof StoreLookupResult.Blocked);
       assertEquals(0, productFetches[0]);
@@ -223,17 +195,13 @@ public class RetailHttpLookupServiceTest {
               statusCode,
               url -> {
                 fetches[0]++;
-                return fixture("homedepot-search.html");
+                return fixture("smiths-search.html");
               });
       RetailHttpLookupService service =
           new RetailHttpLookupService(
-              client,
-              executor,
-              noWaitRateLimiter(),
-              new LookupConfig(),
-              RetailSiteConfig.HOME_DEPOT);
+              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.HOME_DEPOT, "milk")).join();
+      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
 
       assertTrue(result instanceof StoreLookupResult.Blocked);
       assertEquals(1, fetches[0]);
