@@ -69,6 +69,7 @@ Rules:
 - Use HTTPS only.
 - Use OkHttp with certificate validation enabled.
 - Do not add a global trust-all `TrustManager`.
+- Follow redirects manually only when the target stays on HTTPS within the original retailer host family; treat a cross-host or downgraded redirect as a failed lookup (D-060).
 - Do not log request bodies, cookies, or headers containing personal data.
 - Set a descriptive user agent.
 - Do not proxy traffic through a third party.

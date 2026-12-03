@@ -17,8 +17,9 @@ Home Depot and Lowe's are no longer supported brands; repeated live probes retur
 
 - Query only public retailer pages.
 - Set a descriptive user agent that identifies FastShoppr.
-- Limit to one request per second per store.
+- Limit to one request per second per store, including each followed redirect hop.
 - Cache successful results for 60 days; Phase 12 changes this to 90 days (D-058).
+- Follow only validated HTTPS redirects that stay within the original retailer host family; never follow an HTTPS-to-HTTP or cross-host redirect (D-060).
 - Do not retry aggressively after a block.
 - Stop on HTTP 403, 429, CAPTCHA, or bot challenge and show a clear message.
 - Never bypass authentication, paywalls, or access controls.
@@ -205,6 +206,7 @@ aisle proof. Sanitized fixtures:
 - Page shape changed -> `ParserFailed`.
 - No aisle on an otherwise valid product -> `NotFound` with reason "No in-store aisle shown".
 - Network failure -> retry with backoff, then `Error`/`NetworkUnavailable`.
+- Unsafe or excessive redirect -> `Error`/`NetworkUnavailable`; the app does not contact the redirect target (D-060).
 
 ### Testing
 

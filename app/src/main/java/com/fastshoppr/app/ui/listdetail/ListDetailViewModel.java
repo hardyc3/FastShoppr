@@ -346,43 +346,36 @@ public final class ListDetailViewModel extends ViewModel {
     final String existingId = existingTargetListId;
     final String finalStoreId = storeId;
     final String finalItemText = finalText;
-    new Thread(
-            () -> {
-              try {
-                ShoppingList targetList;
-                if (existingId != null && !existingId.isBlank()) {
-                  targetList = listRepository.getById(existingId);
-                } else {
-                  targetList = listRepository.getOrCreate(date, listName, null, false);
-                }
-                addItemUseCase
-                    .add(
-                        targetList.getId(),
-                        finalStoreId,
-                        finalItemText,
-                        null,
-                        null,
-                        ItemSource.TYPED)
-                    .whenComplete(
-                        (item, error) -> {
-                          if (error != null) {
-                            postError(UiError.DEFER_FAILED);
-                            return;
-                          }
-                          settingsRepository.setLastUsedStoreId(finalStoreId);
-                          mainHandler.post(
-                              () -> {
-                                savedStateHandle.remove(draftKey(finalStoreId));
-                                addGeneration++;
-                                rebuild();
-                              });
-                          postMessage(UiMessage.ITEM_DEFERRED);
-                        });
-              } catch (Exception e) {
-                postError(UiError.DEFER_FAILED);
-              }
-            })
-        .start();
+    executor.execute(
+        () -> {
+          try {
+            ShoppingList targetList;
+            if (existingId != null && !existingId.isBlank()) {
+              targetList = listRepository.getById(existingId);
+            } else {
+              targetList = listRepository.getOrCreate(date, listName, null, false);
+            }
+            addItemUseCase
+                .add(targetList.getId(), finalStoreId, finalItemText, null, null, ItemSource.TYPED)
+                .whenComplete(
+                    (item, error) -> {
+                      if (error != null) {
+                        postError(UiError.DEFER_FAILED);
+                        return;
+                      }
+                      settingsRepository.setLastUsedStoreId(finalStoreId);
+                      mainHandler.post(
+                          () -> {
+                            savedStateHandle.remove(draftKey(finalStoreId));
+                            addGeneration++;
+                            rebuild();
+                          });
+                      postMessage(UiMessage.ITEM_DEFERRED);
+                    });
+          } catch (Exception e) {
+            postError(UiError.DEFER_FAILED);
+          }
+        });
   }
 
   private void addItemNow(String storeId, String trimmed) {
@@ -620,23 +613,22 @@ public final class ListDetailViewModel extends ViewModel {
             true,
             false,
             false,
-            System.currentTimeMillis(),
-            System.currentTimeMillis());
-    new Thread(
-            () -> {
-              try {
-                storeRepository.save(store);
-                mainHandler.post(
-                    () -> {
-                      pendingStoreId = store.getId();
-                      pendingStore = store;
-                      rebuild();
-                    });
-              } catch (Exception e) {
-                postError(UiError.SAVE_FAILED);
-              }
-            })
-        .start();
+            clock.nowMillis(),
+            clock.nowMillis());
+    executor.execute(
+        () -> {
+          try {
+            storeRepository.save(store);
+            mainHandler.post(
+                () -> {
+                  pendingStoreId = store.getId();
+                  pendingStore = store;
+                  rebuild();
+                });
+          } catch (Exception e) {
+            postError(UiError.SAVE_FAILED);
+          }
+        });
   }
 
   /** Shows an existing store as a section on this list without creating a duplicate store. */

@@ -325,7 +325,7 @@ public final class ReviewViewModel extends ViewModel {
   private boolean loaded;
   private int loadGeneration;
   private CompletableFuture<Void> draftWrites = CompletableFuture.completedFuture(null);
-  private boolean draftDiscarded;
+  private volatile boolean draftDiscarded;
   private boolean aiCleanupEnabled;
   private boolean screenStarted;
   private volatile CleanupStatus cleanupStatus = CleanupStatus.IDLE;
@@ -1107,12 +1107,28 @@ public final class ReviewViewModel extends ViewModel {
         || NavArguments.PLACEHOLDER_CAPTURE_ID.equals(currentCapture.getId())) {
       return;
     }
-    queueDraftWrite(captureRepository.encodeDraft(toCapturedLines()), currentCapture.getId())
+    queueDraftSnapshot(toCapturedLines(), currentCapture.getId())
         .exceptionally(
             error -> {
               postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
               return null;
             });
+  }
+
+  /** Encodes and writes a draft snapshot off the main thread. */
+  private synchronized CompletableFuture<Void> queueDraftSnapshot(
+      List<CapturedLine> snapshot, String captureId) {
+    CompletableFuture<Void> write =
+        draftWrites.thenRunAsync(
+            () -> {
+              if (!draftDiscarded) {
+                captureRepository.updateDraft(
+                    captureId, captureRepository.encodeDraft(snapshot), null);
+              }
+            },
+            executor);
+    draftWrites = write.handle((ignored, error) -> null);
+    return write;
   }
 
   /** Serializes draft snapshots so a slower earlier edit cannot overwrite a later one. */

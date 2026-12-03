@@ -21,9 +21,9 @@ import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.ShoppingListSummary;
 import com.fastshoppr.app.domain.observation.Observable;
 import com.fastshoppr.app.domain.observation.Registration;
+import com.fastshoppr.app.domain.port.OrganizingWorkCanceller;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.time.Clock;
-import com.fastshoppr.app.work.OrganizingScheduler;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -42,7 +42,7 @@ public final class ShoppingListRepositoryImpl implements ShoppingListRepository 
   private final CaptureSessionDao captureDao;
   private final Clock clock;
   private final IdGenerator idGenerator;
-  private final OrganizingScheduler organizingScheduler;
+  private final OrganizingWorkCanceller organizingWorkCanceller;
 
   @Inject
   public ShoppingListRepositoryImpl(
@@ -52,14 +52,14 @@ public final class ShoppingListRepositoryImpl implements ShoppingListRepository 
       CaptureSessionDao captureDao,
       Clock clock,
       IdGenerator idGenerator,
-      OrganizingScheduler organizingScheduler) {
+      OrganizingWorkCanceller organizingWorkCanceller) {
     this.database = database;
     this.listDao = listDao;
     this.itemDao = itemDao;
     this.captureDao = captureDao;
     this.clock = clock;
     this.idGenerator = idGenerator;
-    this.organizingScheduler = organizingScheduler;
+    this.organizingWorkCanceller = organizingWorkCanceller;
   }
 
   @Override
@@ -210,8 +210,8 @@ public final class ShoppingListRepositoryImpl implements ShoppingListRepository 
           itemDao.softDeleteByList(id, deletedAt);
           captureDao.softDeleteByList(id, deletedAt);
         });
-    if (organizingScheduler != null) {
-      organizingScheduler.cancel(id);
+    if (organizingWorkCanceller != null) {
+      organizingWorkCanceller.cancel(id);
     }
   }
 

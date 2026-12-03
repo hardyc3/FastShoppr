@@ -135,6 +135,8 @@ Requirements:
 | Failure | Behavior |
 |---|---|
 | Offline | Keep queued; retry when network returns |
+| Transient lookup error | Retry with WorkManager backoff; cap the run at three retry attempts |
+| Retries exhausted | Reset unfinished non-manual `IN_PROGRESS`/`QUEUED` items to `PENDING`; cancel the progress notification; mark the run failed; keep manual and resolved items untouched |
 | HTTP 403/429 | Stop run; mark blocked; show guidance |
 | Parser changed | Mark item `ERROR`; keep others running |
 | Item not found | Mark `NOT_FOUND`; allow manual aisle |

@@ -496,3 +496,19 @@ Format:
 - Rationale: Repeated live probes return HTTP 403 and Akamai `Access Denied` for these brands. Cookie sharing would not bypass an access control and is prohibited by the store data access policy. Keeping them selectable promises lookups the app cannot reliably perform; removing them closes the Phase 10 live-verification gap without fabricating aisles.
 - Consequences: Supported brands are Walmart and Smiths; custom stores remain manual-only. New installs seed only those brands and no stored rows are migrated because the app is unpublished. `RetailHttpLookupService`, `RetailPageParser`, cache, and rate-limit contracts remain for Smiths only. Status-bar icons use the cart-and-list launcher silhouette. No dependency, Gradle command, or Kotlin app code is added. Phase 10 live verification now covers Smiths plus the Walmart regression; Phase 11 and Phase 12 remain `not-started`.
 
+
+## D-060 — Lookup HTTP requests stay on validated same-host HTTPS
+
+- Date: 2026-12-02
+- Status: accepted (adds a redirect policy to the store data access rules; amends `03-store-integration.md` and `07-background-work.md`)
+- Decision: The shared OkHttp client does **not** follow redirects implicitly. `RetailHttpLookupService` follows at most three redirect hops manually, and only when the target is HTTPS and stays within the original retailer host family (same host, parent domain, or subdomain). Each redirect hop consumes the same one-request-per-second rate-limit slot as a normal request. Unsafe, cross-host, downgraded, or excessive redirects fail as `NetworkUnavailable` without contacting the redirect target. Retailer network work uses a dedicated `@Named("lookup")` executor so a lookup waiting on a network future cannot starve the executor that completes it. User-facing network errors carry sanitized text, not raw exception messages.
+- Rationale: An application interceptor can observe a redirect only after OkHttp has already sent the redirected request, so it cannot stop item text from reaching an arbitrary host. Manual redirect handling is the smallest change that enforces the store data access policy before the request leaves the device. A separate lookup pool removes a shared-pool deadlock risk under concurrent organizing.
+- Consequences: Redirect behavior is covered by `RetailHttpLookupServiceTest` and `NetworkModuleTest`; the client-level redirect flags are asserted. `HttpRedirectPolicy` owns the host-family rule. No new dependency, Room migration, or user-visible flow is added. If a real retailer starts redirecting to an unrelated host for a legitimate product page, that brand requires fresh live evidence and a recorded policy change rather than silently relaxing the guard.
+
+## D-061 — Domain ports own background cancellation and retry cleanup
+
+- Date: 2026-12-03
+- Status: accepted (amends `01-architecture.md` and `07-background-work.md`)
+- Decision: `ShoppingListRepositoryImpl` depends on the domain port `OrganizingWorkCanceller` instead of importing `work.OrganizingScheduler`; Hilt binds `OrganizingScheduler` to that port. When `OrganizeListWorker` exhausts its retry cap, `OrganizingRetryCleanup` moves unfinished non-manual `IN_PROGRESS`/`QUEUED` items back to `PENDING` before the notification is cancelled. Manual, resolved, failed, and soft-deleted items are untouched. Progress strings that previously lived in the worker move to `strings.xml`.
+- Rationale: A `data` class importing a `work` class inverts the documented layer direction and makes the repository impossible to construct without Android WorkManager. Retry exhaustion previously ended with items stuck in `IN_PROGRESS`, so no later organize run could recover them.
+- Consequences: `OrganizingRetryCleanupTest` and `OrganizingRetryPolicyTest` cover the new behavior. Existing Room tests pass `null` for the canceller. No Room migration, new dependency, or user-facing flow is added.

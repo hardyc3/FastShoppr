@@ -210,6 +210,108 @@ public class RetailHttpLookupServiceTest {
     }
   }
 
+  @Test
+  public void followsSameHostHttpsRedirect() throws Exception {
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      String[] requested = {"", ""};
+      OkHttpClient client =
+          new OkHttpClient.Builder()
+              .followRedirects(false)
+              .followSslRedirects(false)
+              .addInterceptor(
+                  chain -> {
+                    String url = chain.request().url().toString();
+                    if (url.contains("redirected=1")) {
+                      requested[1] = url;
+                      return response(chain.request(), 200, fixture("smiths-search.html"));
+                    }
+                    if (url.contains("search?query=")) {
+                      requested[0] = url;
+                      return redirect(chain.request(), url + "&redirected=1");
+                    }
+                    return response(chain.request(), 200, fixture("smiths-product-aisle.html"));
+                  })
+              .build();
+      RetailHttpLookupService service =
+          new RetailHttpLookupService(
+              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+
+      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
+
+      assertTrue(result instanceof StoreLookupResult.Found);
+      assertTrue(requested[0].contains("search?query=milk"));
+      assertTrue(requested[1].contains("redirected=1"));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  public void rejectsCrossHostRedirectBeforeContactingIt() throws Exception {
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      int[] foreignRequests = {0};
+      OkHttpClient client =
+          new OkHttpClient.Builder()
+              .followRedirects(false)
+              .followSslRedirects(false)
+              .addInterceptor(
+                  chain -> {
+                    String url = chain.request().url().toString();
+                    if (url.contains("search?query=")) {
+                      return redirect(chain.request(), "https://evil.example/search?query=milk");
+                    }
+                    foreignRequests[0]++;
+                    return response(chain.request(), 200, "");
+                  })
+              .build();
+      RetailHttpLookupService service =
+          new RetailHttpLookupService(
+              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+
+      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
+
+      assertTrue(result instanceof StoreLookupResult.Error);
+      assertEquals(0, foreignRequests[0]);
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  public void rejectsHttpRedirectBeforeContactingIt() throws Exception {
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      int[] insecureRequests = {0};
+      OkHttpClient client =
+          new OkHttpClient.Builder()
+              .followRedirects(false)
+              .followSslRedirects(false)
+              .addInterceptor(
+                  chain -> {
+                    String url = chain.request().url().toString();
+                    if (url.contains("search?query=")) {
+                      return redirect(
+                          chain.request(), "http://www.smithsfoodanddrug.com/search?query=milk");
+                    }
+                    insecureRequests[0]++;
+                    return response(chain.request(), 200, "");
+                  })
+              .build();
+      RetailHttpLookupService service =
+          new RetailHttpLookupService(
+              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+
+      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
+
+      assertTrue(result instanceof StoreLookupResult.Error);
+      assertEquals(0, insecureRequests[0]);
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
   private static OkHttpClient client(PageSource source) {
     return client(200, source);
   }
@@ -218,16 +320,35 @@ public class RetailHttpLookupServiceTest {
     Interceptor interceptor =
         chain -> {
           String html = source.bodyFor(chain.request().url().toString());
-          ResponseBody body = ResponseBody.create(html, MediaType.get("text/html"));
-          return new Response.Builder()
-              .request(chain.request())
-              .protocol(Protocol.HTTP_1_1)
-              .code(statusCode)
-              .message(statusCode == 200 ? "OK" : "Blocked")
-              .body(body)
-              .build();
+          return response(chain.request(), statusCode, html);
         };
-    return new OkHttpClient.Builder().addInterceptor(interceptor).build();
+    return new OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .addInterceptor(interceptor)
+        .build();
+  }
+
+  private static Response response(okhttp3.Request request, int statusCode, String html) {
+    ResponseBody body = ResponseBody.create(html, MediaType.get("text/html"));
+    return new Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(statusCode)
+        .message(statusCode == 200 ? "OK" : "Blocked")
+        .body(body)
+        .build();
+  }
+
+  private static Response redirect(okhttp3.Request request, String location) {
+    return new Response.Builder()
+        .request(request)
+        .protocol(Protocol.HTTP_1_1)
+        .code(302)
+        .message("Found")
+        .header("Location", location)
+        .body(ResponseBody.create("", MediaType.get("text/html")))
+        .build();
   }
 
   private static RateLimiter noWaitRateLimiter() {

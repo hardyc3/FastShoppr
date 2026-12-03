@@ -48,6 +48,14 @@ public class OrganizeListWorker extends Worker {
     NotificationHelper notifications = deps.notificationHelper();
     OrganizingProgressStore progressStore = deps.progressStore();
 
+    if (!OrganizingRetryPolicy.shouldRetry(getRunAttemptCount())) {
+      // Bound retries so a persistent failure cannot keep an ongoing notification forever.
+      OrganizingRetryCleanup.resetUnfinishedItems(itemRepo, listId, clock);
+      notifications.cancel(listId);
+      progressStore.clear(listId);
+      return Result.failure();
+    }
+
     try {
       List<ListItem> all = itemRepo.getByList(listId);
       List<ListItem> eligible = new ArrayList<>();
@@ -55,26 +63,9 @@ public class OrganizeListWorker extends Worker {
         if (item == null || item.isDeleted()) continue;
         if (item.getLookupSource() == LookupSource.MANUAL) continue; // never overwrite manual
         LookupStatus s = item.getLookupStatus();
-        if (s == LookupStatus.PENDING
-            || s == LookupStatus.QUEUED
+        if (s == LookupStatus.QUEUED
+            || s == LookupStatus.PENDING
             || s == LookupStatus.IN_PROGRESS) {
-          eligible.add(item);
-        }
-        if (s == LookupStatus.ERROR
-            || s == LookupStatus.NOT_FOUND
-            || s == LookupStatus.NEEDS_REVIEW) {
-          // retry only if we want; for now include if user pressed retry (already set to QUEUED)
-          if (s == LookupStatus.QUEUED) eligible.add(item);
-        }
-      }
-      // Recompute eligible from latest: include queued only
-      eligible.clear();
-      for (ListItem item : all) {
-        if (item == null || item.isDeleted()) continue;
-        if (item.getLookupSource() == LookupSource.MANUAL) continue;
-        if (item.getLookupStatus() == LookupStatus.QUEUED
-            || item.getLookupStatus() == LookupStatus.PENDING
-            || item.getLookupStatus() == LookupStatus.IN_PROGRESS) {
           eligible.add(item);
         }
       }
@@ -108,7 +99,13 @@ public class OrganizeListWorker extends Worker {
       int total = eligible.size();
       int done = 0;
       progressStore.update(
-          new OrganizingProgressStore.Progress(listId, done, total, "Starting…", true, false));
+          new OrganizingProgressStore.Progress(
+              listId,
+              done,
+              total,
+              getApplicationContext().getString(R.string.lookup_run_started),
+              true,
+              false));
       notifications.notifyProgress(
           listId,
           getApplicationContext().getString(R.string.notification_organizing_title),
@@ -142,7 +139,7 @@ public class OrganizeListWorker extends Worker {
         done++;
         String status =
             blocked
-                ? "Stopped (blocked)"
+                ? getApplicationContext().getString(R.string.lookup_run_stopped_blocked)
                 : getApplicationContext()
                     .getString(R.string.notification_organizing_progress, done, total);
         progressStore.update(
@@ -192,7 +189,12 @@ public class OrganizeListWorker extends Worker {
             }
             progressStore.update(
                 new OrganizingProgressStore.Progress(
-                    listId, done, total, "Walmart lookup running…", true, true));
+                    listId,
+                    done,
+                    total,
+                    getApplicationContext().getString(R.string.lookup_walmart_running),
+                    true,
+                    true));
           } catch (Exception e) {
             // FGS start failed: leave Walmart items queued and show in-app message
             progressStore.update(
