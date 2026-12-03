@@ -421,16 +421,21 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
 
   private static boolean sameItem(ListItem left, ListItem right) {
     return left.getId().equals(right.getId())
+        && left.getStoreId().equals(right.getStoreId())
         && left.getRawText().equals(right.getRawText())
         && left.getDisplayName().equals(right.getDisplayName())
+        && Objects.equals(left.getQuantity(), right.getQuantity())
+        && Objects.equals(left.getTargetDate(), right.getTargetDate())
         && Objects.equals(left.getMatchedProductName(), right.getMatchedProductName())
         && Objects.equals(left.getMatchedProductUrl(), right.getMatchedProductUrl())
+        && Objects.equals(left.getMatchCandidatesJson(), right.getMatchCandidatesJson())
         && Objects.equals(left.getAisle(), right.getAisle())
         && Objects.equals(left.getBay(), right.getBay())
         && Objects.equals(left.getMatchConfidence(), right.getMatchConfidence())
         && left.getLookupStatus() == right.getLookupStatus()
         && left.getLookupSource() == right.getLookupSource()
         && Objects.equals(left.getLookupError(), right.getLookupError())
+        && left.getSource() == right.getSource()
         && left.isChecked() == right.isChecked()
         && left.getSortPosition() == right.getSortPosition();
   }

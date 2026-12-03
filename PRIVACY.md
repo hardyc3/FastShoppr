@@ -22,10 +22,11 @@ FastShoppr has no backend, analytics SDK, advertising SDK, cloud sync, or paid
 AI service.
 
 When you organize a list, the app sends a search query containing item text to
-the public website of the store you selected (Walmart or Home Depot) so it can
-find an aisle. This is the same public page lookup a browser would perform. The
-app identifies itself in the HTTP user agent, respects retailer access controls,
-and stops with a clear error on a block or bot challenge.
+the public website of the store you selected (Walmart or Smiths) so it can find
+an aisle. For Smiths, the query is sent to smithsfoodanddrug.com. This is the
+same public page lookup a browser would perform. The app identifies itself in
+the HTTP user agent, respects retailer access controls, and stops with a clear
+error on a block or bot challenge.
 
 To set a branch, open **Settings → Store branches → Pick branch**. FastShoppr
 opens the selected brand's public store-locator page in an in-app WebView. You
@@ -45,6 +46,9 @@ For Walmart lookups, retailer session cookies and local storage may stay on your
 device between lookups so the chosen store context is retained. Use **Delete all
 data** in Settings to clear them. This is the documented exception to clearing
 WebView data after every lookup (D-032).
+
+Retailer locator pages opened to pick a branch may also set cookies; those stay
+until you use **Forget store** or **Delete all data**.
 
 Optional on-device AI cleanup runs only while the app is open. It uses the
 on-device model when available; if it is unavailable, FastShoppr uses local

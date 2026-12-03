@@ -10,8 +10,8 @@ The MVP includes:
 - Multiple shopping lists with one shopping date per list.
 - Typed item entry, handwriting capture, and photo OCR.
 - Optional on-device AI name cleanup with explicit user confirmation.
-- Walmart WebView lookup and Home Depot HTTP lookup, with manual aisle entry
-  always available.
+- Walmart WebView lookup and Smiths HTTP lookup, with manual aisle entry always
+  available.
 - Branch picking in Settings by opening each retailer's public store locator in
   a WebView, with the saved branch shown on the Organize screen for verification.
 - Aisle grouping, deterministic aisle sorting, and a sort-direction toggle.

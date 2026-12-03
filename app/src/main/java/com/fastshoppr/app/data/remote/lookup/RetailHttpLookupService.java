@@ -15,6 +15,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import javax.inject.Named;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -37,7 +38,7 @@ public final class RetailHttpLookupService implements StoreLookupService {
 
   public RetailHttpLookupService(
       OkHttpClient client,
-      ExecutorService executor,
+      @Named("lookup") ExecutorService executor,
       RateLimiter rateLimiter,
       LookupConfig config,
       RetailSiteConfig site) {
@@ -108,24 +109,61 @@ public final class RetailHttpLookupService implements StoreLookupService {
   }
 
   private Page fetch(String url) {
-    Request request = new Request.Builder().url(url).get().build();
-    try (Response response = client.newCall(request).execute()) {
-      if (response.code() == 403 || response.code() == 429) {
-        return Page.failed(
-            new StoreLookupResult.Blocked(
-                site.brand.getDisplayName() + " access blocked (HTTP " + response.code() + ")."));
+    HttpUrl current = HttpUrl.parse(url);
+    if (current == null) {
+      return Page.failed(new StoreLookupResult.Error(new AppError.UnknownError("Invalid URL")));
+    }
+    HttpUrl origin = current;
+    for (int hop = 0; hop <= HttpRedirectPolicy.MAX_REDIRECTS; hop++) {
+      if (hop > 0) {
+        // Redirect hops are real requests too, so they consume a rate-limit slot.
+        rateLimiter.acquire(site.brand);
       }
-      if (!response.isSuccessful() || response.body() == null) {
+      Request request = new Request.Builder().url(current).get().build();
+      try (Response response = client.newCall(request).execute()) {
+        if (isRedirect(response.code())) {
+          HttpUrl next = resolveRedirect(current, response.header("Location"));
+          if (!HttpRedirectPolicy.isAllowed(origin, next)) {
+            return Page.failed(
+                new StoreLookupResult.Error(new AppError.NetworkUnavailable("Blocked redirect")));
+          }
+          current = next;
+          continue;
+        }
+        if (response.code() == 403 || response.code() == 429) {
+          return Page.failed(
+              new StoreLookupResult.Blocked(
+                  site.brand.getDisplayName() + " access blocked (HTTP " + response.code() + ")."));
+        }
+        if (!response.isSuccessful() || response.body() == null) {
+          return Page.failed(
+              new StoreLookupResult.Error(
+                  new AppError.NetworkUnavailable("HTTP " + response.code())));
+        }
+        return Page.success(response.body().string());
+      } catch (IOException e) {
         return Page.failed(
-            new StoreLookupResult.Error(
-                new AppError.NetworkUnavailable("HTTP " + response.code())));
+            new StoreLookupResult.Error(new AppError.NetworkUnavailable("Network unavailable")));
+      } catch (Exception e) {
+        return Page.failed(new StoreLookupResult.Error(new AppError.UnknownError("Lookup failed")));
       }
-      return Page.success(response.body().string());
-    } catch (IOException e) {
-      return Page.failed(
-          new StoreLookupResult.Error(new AppError.NetworkUnavailable(e.getMessage())));
-    } catch (Exception e) {
-      return Page.failed(new StoreLookupResult.Error(new AppError.UnknownError(e.getMessage())));
+    }
+    return Page.failed(
+        new StoreLookupResult.Error(new AppError.NetworkUnavailable("Too many redirects")));
+  }
+
+  private static boolean isRedirect(int code) {
+    return code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+  }
+
+  private static HttpUrl resolveRedirect(HttpUrl current, String location) {
+    if (location == null || location.isBlank()) {
+      return null;
+    }
+    try {
+      return current.resolve(location);
+    } catch (IllegalArgumentException invalid) {
+      return null;
     }
   }
 

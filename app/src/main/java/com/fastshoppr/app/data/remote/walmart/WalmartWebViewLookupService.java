@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.inject.Inject;
+import javax.inject.Named;
 import javax.inject.Singleton;
 
 /**
@@ -60,7 +61,7 @@ public class WalmartWebViewLookupService implements StoreLookupService {
 
   @Inject
   public WalmartWebViewLookupService(
-      @ApplicationContext Context appContext, ExecutorService executor) {
+      @ApplicationContext Context appContext, @Named("lookup") ExecutorService executor) {
     this.appContext = appContext.getApplicationContext();
     this.executor = executor;
   }
@@ -125,12 +126,12 @@ public class WalmartWebViewLookupService implements StoreLookupService {
             webView.stopLoading();
             webView.loadUrl("about:blank");
             webView.clearHistory();
-            webView.clearCache(true);
             webView.clearFormData();
             webView.removeAllViews();
             webView.destroy();
-            // Cookies are intentionally kept so a user-picked store context (D-022) survives
-            // between lookups. "Forget store" wipes them through the shared
+            // Cookies and the HTTP cache are intentionally kept so a user-picked store context
+            // (D-032) survives between lookups and repeated assets are not re-downloaded.
+            // "Forget store" wipes cookies/DOM storage through the shared
             // ForgetSelectedStoreUseCase -> WebViewStateClearer path.
           } catch (Exception ignored) {
             // best-effort teardown

@@ -19,6 +19,7 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
+import com.fastshoppr.app.domain.time.Clock;
 import dagger.hilt.android.AndroidEntryPoint;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,7 @@ public class WalmartLookupForegroundService extends Service {
   @Inject NotificationHelper notificationHelper;
   @Inject OrganizingProgressStore progressStore;
   @Inject ExecutorService executor;
+  @Inject Clock clock;
 
   private final AtomicBoolean cancelled = new AtomicBoolean(false);
   private final AtomicBoolean stopped = new AtomicBoolean(false);
@@ -139,7 +141,7 @@ public class WalmartLookupForegroundService extends Service {
                 com.fastshoppr.app.domain.model.ListItem.builderFrom(cur)
                     .lookupStatus(LookupStatus.IN_PROGRESS)
                     .lookupError(null)
-                    .updatedAt(System.currentTimeMillis())
+                    .updatedAt(clock.nowMillis())
                     .build();
             itemRepository.update(ip);
           } catch (Exception ignored) {
@@ -186,7 +188,7 @@ public class WalmartLookupForegroundService extends Service {
       return;
     }
     try {
-      long now = System.currentTimeMillis();
+      long now = clock.nowMillis();
       List<ListItem> latest = itemRepository.getByList(listId);
       for (ListItem item : latest) {
         if (item == null || item.isDeleted()) continue;

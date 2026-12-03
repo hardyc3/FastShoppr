@@ -15,6 +15,7 @@ import com.fastshoppr.app.data.repository.SettingsRepositoryImpl;
 import com.fastshoppr.app.data.repository.ShoppingListRepositoryImpl;
 import com.fastshoppr.app.data.repository.StoreRepositoryImpl;
 import com.fastshoppr.app.data.repository.UserDataRepositoryImpl;
+import com.fastshoppr.app.domain.port.OrganizingWorkCanceller;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
@@ -25,6 +26,7 @@ import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.repository.UserDataRepository;
+import com.fastshoppr.app.work.OrganizingScheduler;
 import dagger.Binds;
 import dagger.Module;
 import dagger.hilt.InstallIn;
@@ -77,4 +79,8 @@ public abstract class RepositoryModule {
   @Singleton
   abstract SelectedStoreRepository bindSelectedStoreRepository(
       SelectedStoreRepositoryImpl implementation);
+
+  @Binds
+  @Singleton
+  abstract OrganizingWorkCanceller bindOrganizingWorkCanceller(OrganizingScheduler implementation);
 }
