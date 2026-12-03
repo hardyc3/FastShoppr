@@ -29,7 +29,9 @@ public final class NetworkModule {
         .callTimeout(15, TimeUnit.SECONDS)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
-        .followRedirects(true)
+        // Lookup callers follow redirects explicitly after validating the Location target.
+        .followRedirects(false)
+        .followSslRedirects(false)
         .addInterceptor(chain -> chain.proceed(withDefaultHeaders(chain.request())))
         .build();
   }

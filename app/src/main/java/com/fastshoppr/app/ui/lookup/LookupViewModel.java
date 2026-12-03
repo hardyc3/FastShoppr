@@ -79,6 +79,7 @@ public final class LookupViewModel extends ViewModel {
   private boolean rationaleAcknowledged;
   private boolean lastPermissionGranted;
   private boolean lastShouldShowRationale;
+  private long lastContextLoadMs;
 
   @Inject
   public LookupViewModel(
@@ -117,7 +118,18 @@ public final class LookupViewModel extends ViewModel {
 
   private void onProgressMap(Map<String, OrganizingProgressStore.Progress> map) {
     progress.setValue(map == null ? null : map.get(listId));
-    // refresh counts/details as work progresses
+    OrganizingProgressStore.Progress current = progress.getValue();
+    // While a run advances item by item, refresh counts/details at most once per second; the
+    // terminal update always refreshes. This avoids an O(items^2) reload on every progress tick.
+    if (current != null && current.running) {
+      long now = System.currentTimeMillis();
+      if (now - lastContextLoadMs < 1000L) {
+        return;
+      }
+      lastContextLoadMs = now;
+    } else {
+      lastContextLoadMs = 0L;
+    }
     loadContext();
   }
 
@@ -220,8 +232,9 @@ public final class LookupViewModel extends ViewModel {
             StringBuilder details = new StringBuilder();
             Map<String, int[]> byStore = new LinkedHashMap<>();
             Map<String, String> storeNames = new LinkedHashMap<>();
+            Map<String, Store> storeCache = new LinkedHashMap<>();
             for (ListItem item : items) {
-              Store store = resolveStoreForItem(item);
+              Store store = resolveStoreForItem(item, storeCache);
               if (store != null) {
                 presentBrands.add(store.getBrand());
                 if (context.isEmpty()) {
@@ -319,10 +332,15 @@ public final class LookupViewModel extends ViewModel {
     return result.toString();
   }
 
-  private Store resolveStoreForItem(ListItem item) {
+  private Store resolveStoreForItem(ListItem item, Map<String, Store> storeCache) {
     try {
       if (item != null && item.getStoreId() != null) {
-        return storeRepository.getById(item.getStoreId());
+        if (storeCache.containsKey(item.getStoreId())) {
+          return storeCache.get(item.getStoreId());
+        }
+        Store store = storeRepository.getById(item.getStoreId());
+        storeCache.put(item.getStoreId(), store);
+        return store;
       }
     } catch (Exception ignored) {
     }

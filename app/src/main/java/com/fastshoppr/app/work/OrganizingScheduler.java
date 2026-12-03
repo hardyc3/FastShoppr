@@ -20,6 +20,7 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 import com.fastshoppr.app.data.local.dao.ListItemDao;
 import com.fastshoppr.app.domain.model.LookupStatus;
+import com.fastshoppr.app.domain.port.OrganizingWorkCanceller;
 import com.fastshoppr.app.domain.time.Clock;
 import dagger.hilt.android.qualifiers.ApplicationContext;
 import java.util.List;
@@ -29,7 +30,7 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 @Singleton
-public final class OrganizingScheduler {
+public final class OrganizingScheduler implements OrganizingWorkCanceller {
 
   private final Context context;
   private final ListItemDao listItemDao;
@@ -110,6 +111,7 @@ public final class OrganizingScheduler {
         });
   }
 
+  @Override
   public void cancel(String listId) {
     if (listId == null) {
       return;

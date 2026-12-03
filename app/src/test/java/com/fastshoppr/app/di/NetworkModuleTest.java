@@ -6,8 +6,12 @@
 package com.fastshoppr.app.di;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.fastshoppr.app.data.remote.lookup.HttpRedirectPolicy;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import org.junit.Test;
 
@@ -34,5 +38,33 @@ public final class NetworkModuleTest {
     Request result = NetworkModule.withDefaultHeaders(request);
 
     assertTrue(result.header("User-Agent").contains("FastShoppr"));
+  }
+
+  @Test
+  public void clientDoesNotFollowRedirectsImplicitly() {
+    OkHttpClient client = NetworkModule.provideOkHttpClient();
+
+    assertFalse(client.followRedirects());
+    assertFalse(client.followSslRedirects());
+  }
+
+  @Test
+  public void allowsHttpsRedirectsWithinRetailerHostFamily() {
+    HttpUrl start = HttpUrl.parse("https://www.smithsfoodanddrug.com/search?query=milk");
+    assertTrue(HttpRedirectPolicy.isAllowed(start, start));
+    assertTrue(
+        HttpRedirectPolicy.isAllowed(start, HttpUrl.parse("https://smithsfoodanddrug.com/p/milk")));
+    assertTrue(
+        HttpRedirectPolicy.isAllowed(
+            start, HttpUrl.parse("https://www.smithsfoodanddrug.com/p/milk")));
+  }
+
+  @Test
+  public void rejectsHttpAndCrossHostRedirects() {
+    HttpUrl start = HttpUrl.parse("https://www.smithsfoodanddrug.com/search?query=milk");
+    assertFalse(
+        HttpRedirectPolicy.isAllowed(
+            start, HttpUrl.parse("http://www.smithsfoodanddrug.com/p/milk")));
+    assertFalse(HttpRedirectPolicy.isAllowed(start, HttpUrl.parse("https://evil.example/p/milk")));
   }
 }
