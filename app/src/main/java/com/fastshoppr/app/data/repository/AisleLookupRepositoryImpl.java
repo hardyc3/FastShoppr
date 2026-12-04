@@ -326,15 +326,14 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         long waitMs = Math.max(1L, deadline - clock.nowMillis());
         last = service.lookup(request).get(waitMs, TimeUnit.MILLISECONDS);
       } catch (ExecutionException e) {
-        Throwable cause = e.getCause() == null ? e : e.getCause();
-        last = new StoreLookupResult.Error(new AppError.NetworkUnavailable(cause.getMessage()));
+        last = new StoreLookupResult.Error(new AppError.NetworkUnavailable("Lookup failed"));
       } catch (TimeoutException e) {
         last = new StoreLookupResult.Error(new AppError.NetworkUnavailable("Lookup timed out."));
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         return new StoreLookupResult.Error(new AppError.UnknownError("Lookup interrupted."));
       } catch (RuntimeException e) {
-        last = new StoreLookupResult.Error(new AppError.UnknownError(e.getMessage()));
+        last = new StoreLookupResult.Error(new AppError.UnknownError("Lookup failed"));
       }
 
       if (last instanceof StoreLookupResult.Blocked) {

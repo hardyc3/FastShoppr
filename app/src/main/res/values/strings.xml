@@ -269,6 +269,8 @@
     <string name="lookup_status_error">Lookup: error</string>
     <string name="lookup_progress_title">Looking up aisles</string>
     <string name="lookup_run_started">Starting lookup…</string>
+    <string name="lookup_run_stopped_blocked">Stopped (blocked)</string>
+    <string name="lookup_walmart_running">Walmart lookup running…</string>
     <string name="lookup_candidates_title">Choose a match</string>
     <string name="lookup_candidate_unknown">Unknown product</string>
     <string name="lookup_no_store">No store selected for this item.</string>

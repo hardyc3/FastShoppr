@@ -2,6 +2,7 @@
 .gradle/
 build/
 */build/
+gradle/gradle-daemon-jvm.properties
 local.properties
 captures/
 .externalNativeBuild/
@@ -57,8 +58,8 @@ ehthumbs.db
 Thumbs.db
 
 # Throwaway Phase 0 scratch workspaces (not part of the repo)
-#FastShoppr-spike/
-#phase0-spike/
+FastShoppr-spike/
+phase0-spike/
 
 # Local browser profiles and captured browser state
 chrome-cdp/

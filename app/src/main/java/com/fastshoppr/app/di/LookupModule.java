@@ -18,6 +18,7 @@ import dagger.hilt.InstallIn;
 import dagger.hilt.components.SingletonComponent;
 import dagger.multibindings.IntoSet;
 import java.util.concurrent.ExecutorService;
+import javax.inject.Named;
 import javax.inject.Singleton;
 import okhttp3.OkHttpClient;
 
@@ -33,7 +34,10 @@ public abstract class LookupModule {
   @Singleton
   @IntoSet
   static StoreLookupService provideSmithsLookupService(
-      OkHttpClient client, ExecutorService executor, RateLimiter rateLimiter, LookupConfig config) {
+      OkHttpClient client,
+      @Named("lookup") ExecutorService executor,
+      RateLimiter rateLimiter,
+      LookupConfig config) {
     return new RetailHttpLookupService(
         client, executor, rateLimiter, config, RetailSiteConfig.SMITHS);
   }
