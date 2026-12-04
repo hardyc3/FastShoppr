@@ -14,15 +14,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.net.Uri;
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.SavedStateHandle;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.model.CaptureSession;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.model.RecognizedLine;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
 import com.fastshoppr.app.domain.repository.ImageTextRecognitionRepository;
 import com.fastshoppr.app.domain.time.Clock;
@@ -55,7 +56,7 @@ public final class CameraCaptureViewModelTest {
 
   @Mock private CaptureRepository captureRepository;
   @Mock private ImageTextRecognitionRepository textRecognitionRepository;
-  @Mock private CaptureImageStore imageStore;
+  @Mock private CaptureImageStorage imageStore;
 
   private final List<CameraCaptureViewModel.CameraUiEvent> events = new ArrayList<>();
   private final IdGenerator idGenerator = new FixedIdGenerator();
@@ -71,7 +72,7 @@ public final class CameraCaptureViewModelTest {
   public void setUp() throws Exception {
     events.clear();
     when(captureRepository.encodeRecognizedLines(any())).thenReturn("[\"lines\"]");
-    when(imageStore.copyToCache(any())).thenReturn(new File("cache", "picked.jpg"));
+    when(imageStore.copyToCache((Uri) null)).thenReturn(new File("cache", "picked.jpg"));
     viewModel = createViewModel();
     viewModel.getEvents().observeForever(event -> record(event.getContentIfNotHandled()));
   }

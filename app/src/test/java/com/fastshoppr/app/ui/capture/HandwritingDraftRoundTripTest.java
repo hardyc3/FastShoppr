@@ -14,7 +14,6 @@ import static org.mockito.Mockito.mock;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.SavedStateHandle;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.data.capture.CapturedLinesCodec;
 import com.fastshoppr.app.domain.ai.ItemNameCleanerCoordinator;
 import com.fastshoppr.app.domain.ai.NoOpItemNameCleaner;
@@ -31,6 +30,7 @@ import com.fastshoppr.app.domain.model.RecognizedLine;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
 import com.fastshoppr.app.domain.repository.InkRecognitionRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
@@ -186,7 +186,7 @@ public final class HandwritingDraftRoundTripTest {
             captureRepository,
             reviewRepositories.storeRepository,
             reviewRepositories.listRepository,
-            mock(CaptureImageStore.class),
+            mock(CaptureImageStorage.class),
             mock(SaveReviewedItemsUseCase.class),
             settingsRepository,
             new ItemNameCleanerCoordinator(
@@ -229,7 +229,8 @@ public final class HandwritingDraftRoundTripTest {
             deleteAllData,
             forgetStore,
             getStores,
-            ink);
+            ink,
+            new com.fastshoppr.app.testing.DirectExecutorService());
 
     List<Boolean> results = new ArrayList<>();
     viewModel

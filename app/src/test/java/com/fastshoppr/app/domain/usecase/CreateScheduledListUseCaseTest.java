@@ -23,6 +23,7 @@ import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.ShoppingSchedule;
 import com.fastshoppr.app.domain.notification.ListCreationNotifier;
 import com.fastshoppr.app.domain.notification.NotificationPermissionStatus;
+import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ScheduleRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
@@ -48,12 +49,15 @@ public final class CreateScheduledListUseCaseTest {
   private final AdvanceScheduleUseCase advanceScheduleUseCase = mock(AdvanceScheduleUseCase.class);
   private final FixedClock clock =
       new FixedClock(Instant.parse("2026-11-24T12:00:00Z").toEpochMilli());
+  private final DefaultListNameProvider defaultNames = mock(DefaultListNameProvider.class);
   private final List<ShoppingList> notifications = new ArrayList<>();
 
   private CreateScheduledListUseCase useCase;
 
   @Before
   public void setUp() {
+    when(defaultNames.scheduledListName(any(LocalDate.class)))
+        .thenAnswer(invocation -> "Shopping list " + invocation.getArgument(0));
     NotificationPermissionStatus permission = () -> true;
     ListCreationNotifier notifier =
         list -> {
@@ -70,7 +74,8 @@ public final class CreateScheduledListUseCaseTest {
             clock,
             new DirectExecutorService(),
             permission,
-            notifier);
+            notifier,
+            defaultNames);
     when(settingsRepository.areNotificationsEnabled()).thenReturn(true);
     when(listRepository.getOrCreate(any(), anyString(), anyString(), anyBoolean()))
         .thenAnswer(
@@ -134,7 +139,8 @@ public final class CreateScheduledListUseCaseTest {
             clock,
             new DirectExecutorService(),
             () -> false,
-            list -> true);
+            list -> true,
+            defaultNames);
 
     CreateScheduledListUseCase.Result result = useCase.runIfDue().join();
 

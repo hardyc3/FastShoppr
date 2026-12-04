@@ -3,8 +3,9 @@
  *
  * Copyright (c) 2026 FastShoppr contributors.
  */
-package com.fastshoppr.app.work;
+package com.fastshoppr.app.data.permission;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
@@ -15,17 +16,17 @@ import androidx.core.content.ContextCompat;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.port.PermissionStatus;
 import dagger.hilt.android.qualifiers.ApplicationContext;
-import java.util.concurrent.atomic.AtomicReference;
+import java.lang.ref.WeakReference;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
-/** Android-backed permission readout behind the domain port. */
+/** Android-backed permission readout; holds activities only through weak references. */
 @Singleton
 public final class AndroidPermissionStatus implements PermissionStatus {
 
   private final Context context;
-  private final AtomicReference<Activity> resumedActivity = new AtomicReference<>();
-  private final AtomicReference<Activity> lastKnownActivity = new AtomicReference<>();
+  private volatile WeakReference<Activity> resumedActivity = new WeakReference<>(null);
+  private volatile WeakReference<Activity> lastKnownActivity = new WeakReference<>(null);
 
   @Inject
   public AndroidPermissionStatus(@ApplicationContext Context context) {
@@ -35,28 +36,28 @@ public final class AndroidPermissionStatus implements PermissionStatus {
         new Application.ActivityLifecycleCallbacks() {
           @Override
           public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
-            lastKnownActivity.set(activity);
+            lastKnownActivity = new WeakReference<>(activity);
           }
 
           @Override
           public void onActivityStarted(Activity activity) {
-            lastKnownActivity.set(activity);
+            lastKnownActivity = new WeakReference<>(activity);
           }
 
           @Override
           public void onActivityResumed(Activity activity) {
-            resumedActivity.set(activity);
-            lastKnownActivity.set(activity);
+            resumedActivity = new WeakReference<>(activity);
+            lastKnownActivity = new WeakReference<>(activity);
           }
 
           @Override
           public void onActivityPaused(Activity activity) {
-            resumedActivity.compareAndSet(activity, null);
+            clearIfSame(resumedActivity, activity);
           }
 
           @Override
           public void onActivityStopped(Activity activity) {
-            resumedActivity.compareAndSet(activity, null);
+            clearIfSame(resumedActivity, activity);
           }
 
           @Override
@@ -64,8 +65,8 @@ public final class AndroidPermissionStatus implements PermissionStatus {
 
           @Override
           public void onActivityDestroyed(Activity activity) {
-            resumedActivity.compareAndSet(activity, null);
-            lastKnownActivity.compareAndSet(activity, null);
+            clearIfSame(resumedActivity, activity);
+            clearIfSame(lastKnownActivity, activity);
           }
         });
   }
@@ -73,8 +74,7 @@ public final class AndroidPermissionStatus implements PermissionStatus {
   @Override
   public boolean isGranted(PlatformPermission permission) {
     try {
-      return ContextCompat.checkSelfPermission(
-              context, AndroidPermissionNames.platformName(permission))
+      return ContextCompat.checkSelfPermission(context, platformName(permission))
           == PackageManager.PERMISSION_GRANTED;
     } catch (RuntimeException error) {
       return false;
@@ -92,9 +92,22 @@ public final class AndroidPermissionStatus implements PermissionStatus {
     }
     try {
       return ActivityCompat.shouldShowRequestPermissionRationale(
-          activity, AndroidPermissionNames.platformName(permission));
+          activity, platformName(permission));
     } catch (RuntimeException error) {
       return false;
     }
+  }
+
+  private static void clearIfSame(WeakReference<Activity> reference, Activity activity) {
+    if (reference.get() == activity) {
+      reference.clear();
+    }
+  }
+
+  private static String platformName(PlatformPermission permission) {
+    return switch (permission) {
+      case CAMERA -> Manifest.permission.CAMERA;
+      case POST_NOTIFICATIONS -> Manifest.permission.POST_NOTIFICATIONS;
+    };
   }
 }

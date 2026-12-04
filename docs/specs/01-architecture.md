@@ -211,10 +211,10 @@ Define repository interfaces in `domain/repository/`:
 Define integration interfaces:
 
 - `StoreLookupService`
-- `HandwritingRecognizer`
-- `ImageTextRecognizer`
+- `InkRecognitionRepository`
+- `ImageTextRecognitionRepository`
 - `ItemNameCleaner`
-- `DatePhraseParser`
+- `DatePhraseParser` as a concrete domain parsing collaborator
 
 Fakes live in test source sets. Production implementations are bound with Hilt.
 

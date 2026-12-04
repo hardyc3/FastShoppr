@@ -6,29 +6,31 @@
 package com.fastshoppr.app.ui.lookup;
 
 import androidx.lifecycle.LiveData;
-import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.NearbyStore;
+import com.fastshoppr.app.domain.model.OrganizingCounts;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.model.StoreLocatorPages;
 import com.fastshoppr.app.domain.notification.NotificationPermissionStatus;
+import com.fastshoppr.app.domain.observation.Registration;
 import com.fastshoppr.app.domain.port.PermissionRequester;
 import com.fastshoppr.app.domain.port.PermissionStatus;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
+import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.RequestPermissionUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
-import com.fastshoppr.app.work.OrganizingCounts;
 import com.fastshoppr.app.work.OrganizingProgressStore;
 import com.fastshoppr.app.work.OrganizingScheduler;
 import dagger.hilt.android.lifecycle.HiltViewModel;
@@ -63,13 +65,14 @@ public final class LookupViewModel extends ViewModel {
   private final PermissionRequester permissionRequester;
   private final RequestPermissionUseCase permissionResolver;
   private final SavedStateHandle savedStateHandle;
+  private final Clock clock;
 
   private final MutableLiveData<String> storeContext = new MutableLiveData<>("");
   private final MutableLiveData<StoreBrand> missingBranch = new MutableLiveData<>(null);
   private final MutableLiveData<Boolean> branchesReady = new MutableLiveData<>(true);
   private final MutableLiveData<Boolean> branchCheckDone = new MutableLiveData<>(false);
-  private final MediatorLiveData<OrganizingProgressStore.Progress> progress =
-      new MediatorLiveData<>();
+  private final MutableLiveData<OrganizingProgress> progress = new MutableLiveData<>();
+  private final Registration progressRegistration;
   private final MutableLiveData<OrganizingCounts> counts = new MutableLiveData<>();
   private final MutableLiveData<String> perStoreDetails = new MutableLiveData<>("");
   private final MutableLiveData<SingleEvent<PermissionAction>> permissionActions =
@@ -95,6 +98,7 @@ public final class LookupViewModel extends ViewModel {
       PermissionStatus permissionStatus,
       PermissionRequester permissionRequester,
       RequestPermissionUseCase permissionResolver,
+      Clock clock,
       SavedStateHandle savedStateHandle) {
     this.itemRepository = itemRepository;
     this.storeRepository = storeRepository;
@@ -108,21 +112,22 @@ public final class LookupViewModel extends ViewModel {
     this.permissionStatus = permissionStatus;
     this.permissionRequester = permissionRequester;
     this.permissionResolver = permissionResolver;
+    this.clock = clock;
     this.savedStateHandle = savedStateHandle;
     this.listId = Objects.requireNonNull(savedStateHandle.get(NavArguments.LIST_ID));
     permissionPreviouslyRequested =
         Boolean.TRUE.equals(savedStateHandle.get(KEY_PERMISSION_PREVIOUSLY_REQUESTED));
     rationaleAcknowledged = Boolean.TRUE.equals(savedStateHandle.get(KEY_RATIONALE_ACKNOWLEDGED));
-    progress.addSource(progressStore.observe(), this::onProgressMap);
+    progressRegistration = progressStore.observe(listId).subscribe(this::onProgress);
   }
 
-  private void onProgressMap(Map<String, OrganizingProgressStore.Progress> map) {
-    progress.setValue(map == null ? null : map.get(listId));
-    OrganizingProgressStore.Progress current = progress.getValue();
+  private void onProgress(OrganizingProgress value) {
+    progress.setValue(value);
+    OrganizingProgress current = progress.getValue();
     // While a run advances item by item, refresh counts/details at most once per second; the
     // terminal update always refreshes. This avoids an O(items^2) reload on every progress tick.
     if (current != null && current.running) {
-      long now = System.currentTimeMillis();
+      long now = clock.nowMillis();
       if (now - lastContextLoadMs < 1000L) {
         return;
       }
@@ -153,7 +158,7 @@ public final class LookupViewModel extends ViewModel {
     return branchCheckDone;
   }
 
-  public LiveData<OrganizingProgressStore.Progress> getProgress() {
+  public LiveData<OrganizingProgress> getProgress() {
     return progress;
   }
 
@@ -167,6 +172,11 @@ public final class LookupViewModel extends ViewModel {
 
   public LiveData<SingleEvent<PermissionAction>> getPermissionActions() {
     return permissionActions;
+  }
+
+  @Override
+  protected void onCleared() {
+    progressRegistration.close();
   }
 
   /** Reads notification permission through the domain port before starting organization. */
@@ -215,7 +225,7 @@ public final class LookupViewModel extends ViewModel {
   }
 
   public boolean isRunning() {
-    OrganizingProgressStore.Progress p = progress.getValue();
+    OrganizingProgress p = progress.getValue();
     return p != null && p.running;
   }
 

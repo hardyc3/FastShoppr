@@ -25,7 +25,9 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.model.StoreLocatorPages;
 import com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
+import com.fastshoppr.app.domain.usecase.ParseBranchPageUseCase;
 import com.fastshoppr.app.domain.usecase.SaveSelectedStoreUseCase;
+import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.google.gson.Gson;
@@ -63,12 +65,13 @@ public final class BranchPickerViewModelTest {
     savedState.set(NavArguments.BRAND, StoreBrand.WALMART.name());
     viewModel =
         new BranchPickerViewModel(
-            extractor,
+            new ParseBranchPageUseCase(extractor),
             saveSelectedStore,
             forgetSelectedStore,
             getSelectedStores,
             mock(IdGenerator.class),
             Runnable::run,
+            new DirectExecutorService(),
             savedState);
     viewModel.getEvents().observeForever(events);
   }

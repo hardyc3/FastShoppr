@@ -8,6 +8,7 @@ package com.fastshoppr.app.data.capture;
 import android.content.Context;
 import android.net.Uri;
 import androidx.annotation.Nullable;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import dagger.hilt.android.qualifiers.ApplicationContext;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,7 +23,7 @@ import javax.inject.Singleton;
  * after the review screen is saved or discarded.
  */
 @Singleton
-public final class CaptureImageStore {
+public final class CaptureImageStore implements CaptureImageStorage {
 
   static final String DIRECTORY_NAME = "captures";
 
@@ -40,12 +41,14 @@ public final class CaptureImageStore {
   }
 
   /** Creates an empty JPEG file for CameraX output. */
+  @Override
   public File newImageFile() throws IOException {
     ensureDirectory();
     return File.createTempFile("capture_", ".jpg", capturesDir);
   }
 
   /** Copies a picked image into app-private cache and returns the cached copy. */
+  @Override
   public File copyToCache(Uri source) throws IOException {
     if (source == null) {
       throw new IOException("source uri must not be null");
@@ -73,7 +76,16 @@ public final class CaptureImageStore {
     return target;
   }
 
+  @Override
+  public String copyToCache(String sourceUri) throws IOException {
+    if (sourceUri == null || sourceUri.isBlank()) {
+      throw new IOException("source uri must not be null");
+    }
+    return copyToCache(Uri.parse(sourceUri)).getAbsolutePath();
+  }
+
   /** Deletes a cached capture image. Paths outside the captures directory are ignored. */
+  @Override
   public void delete(@Nullable String path) {
     if (path == null || path.isBlank()) {
       return;
@@ -94,6 +106,7 @@ public final class CaptureImageStore {
   }
 
   /** Deletes every cached capture image. Used by the "Delete all data" action. */
+  @Override
   public void deleteAll() {
     File[] files = capturesDir.listFiles();
     if (files == null) {
@@ -107,6 +120,7 @@ public final class CaptureImageStore {
     }
   }
 
+  @Override
   public boolean exists(@Nullable String path) {
     if (path == null || path.isBlank()) {
       return false;

@@ -16,6 +16,7 @@ import com.fastshoppr.app.data.repository.mappers.ShoppingListMapper;
 import com.fastshoppr.app.domain.error.NotFoundException;
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.observation.Observable;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
@@ -90,6 +91,17 @@ public final class ListItemRepositoryImpl implements ListItemRepository {
   }
 
   @Override
+  public List<ListItem> getByListAndLookupStatuses(String listId, List<LookupStatus> statuses) {
+    if (statuses == null || statuses.isEmpty()) {
+      return List.of();
+    }
+    List<String> names = statuses.stream().map(Enum::name).toList();
+    return itemDao.getByListAndLookupStatuses(listId, names).stream()
+        .map(ListItemMapper::toDomain)
+        .toList();
+  }
+
+  @Override
   public int nextSortPosition(String listId, String storeId) {
     Integer max = itemDao.getMaxSortPosition(listId, storeId);
     return max == null ? 0 : max + 1;
@@ -112,6 +124,16 @@ public final class ListItemRepositoryImpl implements ListItemRepository {
     if (itemDao.setChecked(id, checked, clock.nowMillis()) == 0) {
       throw new NotFoundException("Item not found: " + id);
     }
+  }
+
+  @Override
+  public int setLookupStatuses(
+      String listId, List<LookupStatus> fromStatuses, LookupStatus toStatus, long updatedAt) {
+    if (fromStatuses == null || fromStatuses.isEmpty() || toStatus == null) {
+      return 0;
+    }
+    List<String> names = fromStatuses.stream().map(Enum::name).toList();
+    return itemDao.setLookupStatusForList(listId, names, toStatus.name(), updatedAt);
   }
 
   @Override
