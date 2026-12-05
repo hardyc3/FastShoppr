@@ -16,6 +16,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentLookupBinding;
+import com.fastshoppr.app.domain.model.OrganizingCounts;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.model.StoreBrand;
@@ -23,8 +25,6 @@ import com.fastshoppr.app.ui.common.AppSettingsOpener;
 import com.fastshoppr.app.ui.common.PermissionLauncherBinder;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
-import com.fastshoppr.app.work.OrganizingCounts;
-import com.fastshoppr.app.work.OrganizingProgressStore;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import dagger.hilt.android.AndroidEntryPoint;
 import java.util.EnumSet;
@@ -177,7 +177,7 @@ public final class LookupFragment extends Fragment {
     }
   }
 
-  private void renderProgress(OrganizingProgressStore.Progress progress) {
+  private void renderProgress(OrganizingProgress progress) {
     boolean running = progress != null && progress.running;
     binding.lookupStartButton.setEnabled(!running);
     binding.lookupCancelButton.setEnabled(running);
@@ -209,7 +209,17 @@ public final class LookupFragment extends Fragment {
     if (details == null || details.isBlank()) {
       OrganizingCounts c = viewModel.getCounts().getValue();
       binding.lookupLog.setText(
-          c == null ? "" : getString(R.string.lookup_completed_counts, c.summary()));
+          c == null
+              ? ""
+              : getString(
+                  R.string.lookup_completed_counts,
+                  getString(
+                      R.string.organizing_counts_summary,
+                      c.found,
+                      c.needsReview,
+                      c.notFound,
+                      c.errors,
+                      c.pending)));
       return;
     }
     binding.lookupLog.setText(details);

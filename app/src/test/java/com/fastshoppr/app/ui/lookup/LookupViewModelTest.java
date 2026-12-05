@@ -31,6 +31,7 @@ import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.RequestPermissionUseCase;
 import com.fastshoppr.app.testing.FakePermissionPorts;
+import com.fastshoppr.app.testing.FixedClock;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.fastshoppr.app.work.OrganizingProgressStore;
 import com.fastshoppr.app.work.OrganizingScheduler;
@@ -98,6 +99,7 @@ public final class LookupViewModelTest {
             permissionStatus,
             permissionRequester,
             new RequestPermissionUseCase(),
+            new FixedClock(0L),
             new SavedStateHandle(Map.of(NavArguments.LIST_ID, "list-1")));
   }
 

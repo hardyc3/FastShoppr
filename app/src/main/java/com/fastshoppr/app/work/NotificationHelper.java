@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import com.fastshoppr.app.MainActivity;
 import com.fastshoppr.app.R;
+import com.fastshoppr.app.domain.model.OrganizingCounts;
 import dagger.hilt.android.qualifiers.ApplicationContext;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -53,6 +54,19 @@ public final class NotificationHelper {
     }
     int h = listId.hashCode();
     return 0x4F520000 ^ (h & 0x0000FFFF);
+  }
+
+  public String formatCounts(OrganizingCounts counts) {
+    if (counts == null) {
+      return "";
+    }
+    return context.getString(
+        R.string.organizing_counts_summary,
+        counts.found,
+        counts.needsReview,
+        counts.notFound,
+        counts.errors,
+        counts.pending);
   }
 
   public Notification buildProgress(
@@ -97,6 +111,29 @@ public final class NotificationHelper {
     } catch (SecurityException ignored) {
       // permission denied
     }
+  }
+
+  public void notifyTerminal(String listId, String title, String body) {
+    try {
+      NotificationManagerCompat.from(context)
+          .notify(notificationId(listId), buildTerminal(listId, title, body));
+    } catch (SecurityException ignored) {
+      // permission denied
+    }
+  }
+
+  Notification buildTerminal(String listId, String title, String body) {
+    ensureChannel();
+    return new NotificationCompat.Builder(context, OrganizingContracts.CHANNEL_ORGANIZING)
+        .setSmallIcon(R.drawable.ic_stat_fastshoppr)
+        .setContentTitle(title)
+        .setContentText(body)
+        .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+        .setAutoCancel(true)
+        .setOngoing(false)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setContentIntent(contentIntent(listId))
+        .build();
   }
 
   Notification buildCompletion(String listId, String summary) {

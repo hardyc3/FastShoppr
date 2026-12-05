@@ -26,6 +26,7 @@ import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.usecase.DeleteAllDataUseCase;
 import com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
+import com.fastshoppr.app.testing.DirectExecutorService;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -62,7 +63,8 @@ public final class SettingsViewModelTest {
         cleanerCoordinator,
         deleteAllDataUseCase,
         forgetSelectedStore,
-        getSelectedStores);
+        getSelectedStores,
+        new DirectExecutorService());
   }
 
   @Test

@@ -163,7 +163,7 @@ public class AisleLookupRepositoryImplTest {
     assertTrue(outcome.blocked);
     assertEquals(1, walmartService.calls.get());
     assertEquals(LookupStatus.ERROR, outcome.item.getLookupStatus());
-    assertTrue(outcome.item.getLookupError().contains("Blocked"));
+    assertTrue(outcome.item.getLookupError().startsWith("BLOCKED"));
   }
 
   @Test
@@ -460,7 +460,7 @@ public class AisleLookupRepositoryImplTest {
     assertEquals(1, smithsService.calls.get());
     assertTrue(outcome.result instanceof StoreLookupResult.NotFound);
     assertEquals(LookupStatus.NOT_FOUND, outcome.item.getLookupStatus());
-    assertEquals("No public aisle shown.", outcome.item.getLookupError());
+    assertEquals("NOT_FOUND|No public aisle shown.", outcome.item.getLookupError());
     assertEquals("milk", outcome.item.getRawText());
     assertEquals("milk", outcome.item.getDisplayName());
   }
@@ -727,6 +727,28 @@ public class AisleLookupRepositoryImplTest {
 
     @Override
     public void setChecked(String id, boolean checked) {}
+
+    @Override
+    public List<ListItem> getByListAndLookupStatuses(String listId, List<LookupStatus> statuses) {
+      return items.values().stream()
+          .filter(item -> statuses.contains(item.getLookupStatus()))
+          .toList();
+    }
+
+    @Override
+    public int setLookupStatuses(
+        String listId, List<LookupStatus> fromStatuses, LookupStatus toStatus, long updatedAt) {
+      int count = 0;
+      for (ListItem item : new ArrayList<>(items.values())) {
+        if (item.getListId().equals(listId) && fromStatuses.contains(item.getLookupStatus())) {
+          items.put(
+              item.getId(),
+              ListItem.builderFrom(item).lookupStatus(toStatus).updatedAt(updatedAt).build());
+          count++;
+        }
+      }
+      return count;
+    }
 
     @Override
     public void softDelete(String id) {}

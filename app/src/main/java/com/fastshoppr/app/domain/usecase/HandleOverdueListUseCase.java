@@ -7,6 +7,7 @@ package com.fastshoppr.app.domain.usecase;
 
 import com.fastshoppr.app.domain.date.LocalDateTimes;
 import com.fastshoppr.app.domain.model.ShoppingList;
+import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.time.Clock;
@@ -27,17 +28,20 @@ public final class HandleOverdueListUseCase {
   private final ListItemRepository itemRepository;
   private final Clock clock;
   private final ExecutorService executor;
+  private final DefaultListNameProvider defaultListNames;
 
   @Inject
   public HandleOverdueListUseCase(
       ShoppingListRepository listRepository,
       ListItemRepository itemRepository,
       Clock clock,
-      ExecutorService executor) {
+      ExecutorService executor,
+      DefaultListNameProvider defaultListNames) {
     this.listRepository = listRepository;
     this.itemRepository = itemRepository;
     this.clock = clock;
     this.executor = executor;
+    this.defaultListNames = defaultListNames;
   }
 
   public CompletableFuture<Void> apply(
@@ -58,7 +62,10 @@ public final class HandleOverdueListUseCase {
             } else if (createDateOrNull != null) {
               target =
                   listRepository.getOrCreate(
-                      createDateOrNull, "Shopping list " + createDateOrNull, null, false);
+                      createDateOrNull,
+                      defaultListNames.scheduledListName(createDateOrNull),
+                      null,
+                      false);
             } else {
               throw new IllegalArgumentException("target required");
             }

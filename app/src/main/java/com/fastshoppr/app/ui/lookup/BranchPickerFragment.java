@@ -23,8 +23,8 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import com.fastshoppr.app.R;
-import com.fastshoppr.app.data.remote.storelocator.BranchPageExtractor;
 import com.fastshoppr.app.databinding.FragmentBranchPickerBinding;
+import com.fastshoppr.app.domain.lookup.BranchPageScript;
 import com.fastshoppr.app.domain.model.BranchPage;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.model.StoreLocatorPages;
@@ -133,7 +133,7 @@ public final class BranchPickerFragment extends Fragment {
             if (url == null || !StoreLocatorPages.isAllowedNavigation(currentBrand, url)) {
               return;
             }
-            view.evaluateJavascript(BranchPageExtractor.SCRIPT, value -> lastPageJson = value);
+            view.evaluateJavascript(BranchPageScript.SCRIPT, value -> lastPageJson = value);
           }
 
           @Override
@@ -160,7 +160,7 @@ public final class BranchPickerFragment extends Fragment {
   private void requestPreview() {
     if (lastPageJson == null) {
       binding.branchPickerWebView.evaluateJavascript(
-          BranchPageExtractor.SCRIPT, value -> viewModel.previewCurrentPage(value));
+          BranchPageScript.SCRIPT, value -> viewModel.previewCurrentPage(value));
       return;
     }
     viewModel.previewCurrentPage(lastPageJson);

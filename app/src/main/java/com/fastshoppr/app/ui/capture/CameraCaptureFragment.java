@@ -23,10 +23,10 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import com.fastshoppr.app.R;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.databinding.FragmentCameraCaptureBinding;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.ui.common.AppSettingsOpener;
 import com.fastshoppr.app.ui.common.PermissionLauncherBinder;
 import com.fastshoppr.app.ui.common.SingleEvent;
@@ -50,7 +50,7 @@ public final class CameraCaptureFragment extends Fragment {
   private boolean permissionDenied;
   private ActivityResultLauncher<String> galleryLauncher;
 
-  @Inject CaptureImageStore imageStore;
+  @Inject CaptureImageStorage imageStore;
   @Inject PermissionLauncherBinder permissionRequester;
 
   private ProcessCameraProvider cameraProvider;

@@ -167,19 +167,25 @@ public final class SettingsFragment extends Fragment {
       options.addView(option);
       brandByOption.put(option.getId(), brands.get(index));
     }
-    new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(R.string.settings_store_forget_title)
-        .setView(dialogView)
-        .setNegativeButton(R.string.cancel, null)
-        .setPositiveButton(
-            R.string.settings_store_remove,
-            (dialog, which) -> {
-              StoreBrand brand = brandByOption.get(options.getCheckedRadioButtonId());
-              if (brand != null) {
-                viewModel.forgetStore(brand);
-              }
-            })
-        .show();
+    androidx.appcompat.app.AlertDialog dialog =
+        new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.settings_store_forget_title)
+            .setView(dialogView)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(
+                R.string.settings_store_remove,
+                (selectedDialog, which) -> {
+                  StoreBrand brand = brandByOption.get(options.getCheckedRadioButtonId());
+                  if (brand != null) {
+                    viewModel.forgetStore(brand);
+                  }
+                })
+            .show();
+    if (!brands.isEmpty()) {
+      int firstId = options.getChildAt(0).getId();
+      options.check(firstId);
+    }
+    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
   }
 
   private void confirmDeleteAllData() {

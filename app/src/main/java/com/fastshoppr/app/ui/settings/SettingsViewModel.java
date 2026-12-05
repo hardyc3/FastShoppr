@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import javax.inject.Inject;
 
 @HiltViewModel
@@ -115,6 +116,7 @@ public final class SettingsViewModel extends ViewModel {
   private final ForgetSelectedStoreUseCase forgetSelectedStore;
   private final GetSelectedStoresUseCase getSelectedStores;
   private final InkRecognitionRepository inkRecognitionRepository;
+  private final ExecutorService executor;
 
   private final MutableLiveData<SettingsUiState> state = new MutableLiveData<>();
   private final MutableLiveData<SingleEvent<Boolean>> deleteEvent = new MutableLiveData<>();
@@ -136,13 +138,15 @@ public final class SettingsViewModel extends ViewModel {
       DeleteAllDataUseCase deleteAllDataUseCase,
       ForgetSelectedStoreUseCase forgetSelectedStore,
       GetSelectedStoresUseCase getSelectedStores,
-      InkRecognitionRepository inkRecognitionRepository) {
+      InkRecognitionRepository inkRecognitionRepository,
+      ExecutorService executor) {
     this.settingsRepository = settingsRepository;
     this.cleanerCoordinator = cleanerCoordinator;
     this.deleteAllDataUseCase = deleteAllDataUseCase;
     this.forgetSelectedStore = forgetSelectedStore;
     this.getSelectedStores = getSelectedStores;
     this.inkRecognitionRepository = inkRecognitionRepository;
+    this.executor = executor;
     this.aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
     refreshStoreState();
     state.setValue(currentState());
@@ -154,14 +158,16 @@ public final class SettingsViewModel extends ViewModel {
       ItemNameCleanerCoordinator cleanerCoordinator,
       DeleteAllDataUseCase deleteAllDataUseCase,
       ForgetSelectedStoreUseCase forgetSelectedStore,
-      GetSelectedStoresUseCase getSelectedStores) {
+      GetSelectedStoresUseCase getSelectedStores,
+      ExecutorService executor) {
     this(
         settingsRepository,
         cleanerCoordinator,
         deleteAllDataUseCase,
         forgetSelectedStore,
         getSelectedStores,
-        NO_OP_INK_REPOSITORY);
+        NO_OP_INK_REPOSITORY,
+        executor);
   }
 
   public LiveData<SettingsUiState> getState() {
@@ -294,7 +300,11 @@ public final class SettingsViewModel extends ViewModel {
   }
 
   private void refreshStoreState() {
-    selectedStores = getSelectedStores.execute();
+    executor.execute(
+        () -> {
+          selectedStores = getSelectedStores.execute();
+          publish();
+        });
   }
 
   private AiStatus mapAvailability(AiAvailability availability, Throwable error) {

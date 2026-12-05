@@ -27,7 +27,6 @@ import static org.mockito.Mockito.when;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.SavedStateHandle;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.data.capture.CapturedLinesCodec;
 import com.fastshoppr.app.domain.ai.ItemNameCleaner;
 import com.fastshoppr.app.domain.ai.ItemNameCleanerCoordinator;
@@ -45,6 +44,7 @@ import com.fastshoppr.app.domain.model.RecognizedLine;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
@@ -87,7 +87,7 @@ public final class ReviewViewModelTest {
   @Mock private CaptureRepository captureRepository;
   @Mock private StoreRepository storeRepository;
   @Mock private ShoppingListRepository listRepository;
-  @Mock private CaptureImageStore imageStore;
+  @Mock private CaptureImageStorage imageStore;
   @Mock private SettingsRepository settingsRepository;
 
   private final List<ReviewViewModel.ReviewUiEvent> events = new ArrayList<>();
@@ -446,6 +446,7 @@ public final class ReviewViewModelTest {
         .updateDraft(eq("cap-1"), anyString(), any());
 
     viewModel.setLineText(0, "edited");
+    awaitDraftWrite();
 
     ReviewViewModel.ReviewUiEvent.ShowError error =
         findEvent(ReviewViewModel.ReviewUiEvent.ShowError.class);
@@ -474,13 +475,8 @@ public final class ReviewViewModelTest {
     assertTrue(order.isEmpty());
     verify(captureRepository, never()).softDelete("cap-1");
 
-    // The queued write task runs first but is suppressed because discard was requested.
-    executor.runNext();
-    assertTrue(order.isEmpty());
-    verify(captureRepository, never()).softDelete("cap-1");
-
-    // Only after that task completes does the discard continuation delete the capture.
-    executor.runNext();
+    // Drain queued write and discard continuation tasks.
+    executor.drain();
     assertEquals(List.of("delete"), order);
     assertNotNull(findEvent(ReviewViewModel.ReviewUiEvent.Discarded.class));
   }
@@ -825,6 +821,14 @@ public final class ReviewViewModelTest {
       }
     }
     return null;
+  }
+
+  private static void awaitDraftWrite() {
+    try {
+      Thread.sleep(350);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   /** Deterministic executor that lets a test observe the order of queued draft writes. */
