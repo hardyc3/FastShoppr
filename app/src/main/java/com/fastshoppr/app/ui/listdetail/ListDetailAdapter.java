@@ -27,6 +27,7 @@ import com.fastshoppr.app.databinding.ItemAttentionHeaderBinding;
 import com.fastshoppr.app.databinding.ItemListItemRowBinding;
 import com.fastshoppr.app.databinding.ItemStoreSectionHeaderBinding;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupErrorCode;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.Store;
@@ -245,7 +246,9 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
       // Show stale indicator subtly in status/error area; blocked/errors in error color.
       if (error != null && !error.trim().isEmpty()) {
         binding.itemLookupError.setText(
-            stale ? context.getString(R.string.a11y_cached_error, error) : error);
+            stale
+                ? context.getString(R.string.a11y_cached_error, lookupErrorText(context, error))
+                : lookupErrorText(context, error));
         binding.itemLookupError.setVisibility(View.VISIBLE);
         binding.itemLookupError.setTextColor(
             stale
@@ -266,6 +269,31 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
       binding.itemNotRight.setVisibility(showNotRight ? View.VISIBLE : View.GONE);
     }
 
+    private static String lookupErrorText(Context context, String stored) {
+      LookupErrorCode code = LookupErrorCode.parse(stored);
+      if (code == null) {
+        return stored;
+      }
+      int res =
+          switch (code) {
+            case BLOCKED -> R.string.lookup_error_blocked;
+            case NETWORK_UNAVAILABLE -> R.string.lookup_error_network_unavailable;
+            case RATE_LIMITED -> R.string.lookup_error_rate_limited;
+            case STORE_GONE -> R.string.lookup_error_store_gone;
+            case LOOKUP_NOT_AVAILABLE -> R.string.lookup_error_not_available;
+            case MULTIPLE_MATCHES -> R.string.lookup_error_multiple_matches;
+            case LOW_CONFIDENCE -> R.string.lookup_error_low_confidence;
+            case STALE_CACHE -> R.string.lookup_error_stale_cache;
+            case PARSER_FAILED -> R.string.lookup_error_parser_failed;
+            case NOT_FOUND -> R.string.lookup_error_not_found;
+            case LOOKUP_FAILED -> R.string.lookup_error_failed;
+            case MANUAL_AISLE_REQUIRED -> R.string.lookup_error_manual_aisle_required;
+          };
+      String text = context.getString(res);
+      String detail = LookupErrorCode.detailOf(stored);
+      return detail == null ? text : text + " " + detail;
+    }
+
     private static String lookupStatusText(Context context, LookupStatus status) {
       return switch (status) {
         case PENDING -> context.getString(R.string.lookup_status_pending);
@@ -281,6 +309,9 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
     private void showItemMenu(View anchor, ListItem item) {
       PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
       popup.inflate(R.menu.menu_item_actions);
+      if (item.getLookupSource() == LookupSource.MANUAL) {
+        popup.getMenu().findItem(R.id.action_refresh_lookup).setVisible(false);
+      }
       popup.setOnMenuItemClickListener(
           menuItem -> {
             int itemId = menuItem.getItemId();

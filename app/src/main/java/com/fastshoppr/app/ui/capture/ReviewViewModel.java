@@ -9,7 +9,6 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.domain.ai.CleanupOutcome;
 import com.fastshoppr.app.domain.ai.ItemNameCleanerCoordinator;
 import com.fastshoppr.app.domain.concurrent.MainThreadExecutor;
@@ -26,6 +25,7 @@ import com.fastshoppr.app.domain.model.RecognizedLine;
 import com.fastshoppr.app.domain.model.ReviewedItem;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
@@ -296,7 +296,7 @@ public final class ReviewViewModel extends ViewModel {
   private final CaptureRepository captureRepository;
   private final StoreRepository storeRepository;
   private final ShoppingListRepository listRepository;
-  private final CaptureImageStore imageStore;
+  private final CaptureImageStorage imageStore;
   private final SaveReviewedItemsUseCase saveReviewedItemsUseCase;
   private final SettingsRepository settingsRepository;
   private final ItemNameCleanerCoordinator cleanerCoordinator;
@@ -325,6 +325,7 @@ public final class ReviewViewModel extends ViewModel {
   private boolean loaded;
   private int loadGeneration;
   private CompletableFuture<Void> draftWrites = CompletableFuture.completedFuture(null);
+  private long draftGeneration;
   private volatile boolean draftDiscarded;
   private boolean aiCleanupEnabled;
   private boolean screenStarted;
@@ -340,7 +341,7 @@ public final class ReviewViewModel extends ViewModel {
       CaptureRepository captureRepository,
       StoreRepository storeRepository,
       ShoppingListRepository listRepository,
-      CaptureImageStore imageStore,
+      CaptureImageStorage imageStore,
       SaveReviewedItemsUseCase saveReviewedItemsUseCase,
       SettingsRepository settingsRepository,
       ItemNameCleanerCoordinator cleanerCoordinator,
@@ -492,6 +493,7 @@ public final class ReviewViewModel extends ViewModel {
 
   /** Reloads the persisted draft after returning from the writing screen. */
   public void reloadCapture() {
+    persistDraftNow();
     pendingDraftWrites()
         .whenComplete(
             (ignored, error) ->
@@ -538,7 +540,7 @@ public final class ReviewViewModel extends ViewModel {
             defaultStoreId(),
             defaultTargetDate()));
     recountSelection();
-    persistDraft();
+    persistDraftNow();
     postEvent(new ReviewUiEvent.LinesChanged());
   }
 
@@ -731,6 +733,7 @@ public final class ReviewViewModel extends ViewModel {
   }
 
   public void onScreenStopped() {
+    persistDraftNow();
     screenStarted = false;
     cancelCleanup();
     cleanerCoordinator.close();
@@ -963,6 +966,7 @@ public final class ReviewViewModel extends ViewModel {
       postEvent(new ReviewUiEvent.ShowError(UiError.NO_LINES_SELECTED));
       return;
     }
+    persistDraftNow();
     for (ReviewLine line : toSave) {
       if (line.getText().trim().length() > MAX_TEXT_LENGTH) {
         postEvent(new ReviewUiEvent.ShowError(UiError.RAW_TEXT_TOO_LONG));
@@ -1015,6 +1019,8 @@ public final class ReviewViewModel extends ViewModel {
 
   public void discard() {
     CaptureSession session = currentCapture;
+    draftGeneration++;
+    persistDraftNow();
     draftDiscarded = true;
     pendingDraftWrites()
         .whenCompleteAsync(
@@ -1107,6 +1113,36 @@ public final class ReviewViewModel extends ViewModel {
         || NavArguments.PLACEHOLDER_CAPTURE_ID.equals(currentCapture.getId())) {
       return;
     }
+    long generation = ++draftGeneration;
+    List<CapturedLine> snapshot = toCapturedLines();
+    String captureId = currentCapture.getId();
+    CompletableFuture.runAsync(
+        () -> {
+          try {
+            Thread.sleep(250);
+          } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return;
+          }
+          if (generation == draftGeneration && !draftDiscarded) {
+            queueDraftSnapshot(snapshot, captureId)
+                .exceptionally(
+                    error -> {
+                      postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
+                      return null;
+                    });
+          }
+        },
+        executor);
+  }
+
+  private void persistDraftNow() {
+    if (draftDiscarded
+        || currentCapture == null
+        || NavArguments.PLACEHOLDER_CAPTURE_ID.equals(currentCapture.getId())) {
+      return;
+    }
+    draftGeneration++;
     queueDraftSnapshot(toCapturedLines(), currentCapture.getId())
         .exceptionally(
             error -> {
@@ -1186,6 +1222,7 @@ public final class ReviewViewModel extends ViewModel {
 
   @Override
   protected void onCleared() {
+    persistDraftNow();
     cancelCleanup();
     cleanerCoordinator.close();
   }

@@ -17,6 +17,7 @@ import com.fastshoppr.app.domain.lookup.StoreLookupService;
 import com.fastshoppr.app.domain.model.AisleCache;
 import com.fastshoppr.app.domain.model.ItemLocation;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupErrorCode;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.Store;
@@ -142,7 +143,20 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     }
 
     if (lookupSupport.forBrand(store.getBrand()).mode == StoreLookupSupport.Mode.MANUAL_ONLY) {
-      return LookupOutcome.unchanged(item, null);
+      ListItem updated =
+          updateItem(
+              item,
+              LookupStatus.PENDING,
+              null,
+              LookupErrorCode.MANUAL_AISLE_REQUIRED.store(null),
+              null,
+              null,
+              null,
+              null,
+              null,
+              now);
+      itemRepository.update(updated);
+      return LookupOutcome.unchanged(updated, null);
     }
 
     StoreLookupService service = services.get(store.getBrand());
@@ -152,7 +166,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
               item,
               LookupStatus.ERROR,
               item.getLookupSource(),
-              "Lookup not available for this store; enter aisle manually.",
+              LookupErrorCode.LOOKUP_NOT_AVAILABLE.store(null),
               null,
               null,
               null,
@@ -201,8 +215,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
           ListItem.builderFrom(item)
               .lookupStatus(LookupStatus.NEEDS_REVIEW)
               .lookupSource(null)
-              .lookupError(
-                  "Multiple matches found. Choose the right product or enter aisle manually.")
+              .lookupError(LookupErrorCode.MULTIPLE_MATCHES.store(null))
               .matchCandidatesJson(LookupCandidatesCodec.encode(multiple.getCandidates()))
               .updatedAt(now)
               .build();
@@ -216,7 +229,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
               item,
               LookupStatus.NOT_FOUND,
               null,
-              safeMessage(notFound.getReason(), "No in-store aisle found."),
+              LookupErrorCode.NOT_FOUND.store(safeMessage(notFound.getReason(), null)),
               null,
               null,
               null,
@@ -228,7 +241,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     }
 
     if (result instanceof StoreLookupResult.Blocked blocked) {
-      String msg = "Blocked: " + safeMessage(blocked.getReason(), "Store access blocked.");
+      String msg = LookupErrorCode.BLOCKED.store(safeMessage(blocked.getReason(), null));
       ListItem updated =
           updateItem(item, LookupStatus.ERROR, null, msg, null, null, null, null, null, now);
       itemRepository.update(updated);
@@ -272,7 +285,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
             item,
             LookupStatus.ERROR,
             item.getLookupSource(),
-            "Store no longer exists; choose a store and try again.",
+            LookupErrorCode.STORE_GONE.store(null),
             null,
             null,
             null,
@@ -387,8 +400,8 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     LookupStatus status = lowConfidence ? LookupStatus.NEEDS_REVIEW : LookupStatus.FOUND;
     String error =
         lowConfidence
-            ? "Low confidence match. Confirm the aisle or choose another product."
-            : stale ? "Showing saved aisle (may be outdated)." : null;
+            ? LookupErrorCode.LOW_CONFIDENCE.store(null)
+            : stale ? LookupErrorCode.STALE_CACHE.store(null) : null;
     return ListItem.builderFrom(item)
         .aisle(cache.getAisle())
         .matchCandidatesJson(null)
@@ -406,8 +419,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
   private ListItem applyFound(ListItem item, StoreLookupResult.Found found, long now) {
     boolean lowConfidence = found.getConfidence() != null && found.getConfidence() < 0.6f;
     LookupStatus status = lowConfidence ? LookupStatus.NEEDS_REVIEW : LookupStatus.FOUND;
-    String error =
-        lowConfidence ? "Low confidence match. Confirm the aisle or choose another product." : null;
+    String error = lowConfidence ? LookupErrorCode.LOW_CONFIDENCE.store(null) : null;
     ItemLocation loc = ItemLocation.of(found.getAisle(), found.getBay());
     return ListItem.builderFrom(item)
         .aisle(loc.aisle())
@@ -504,16 +516,16 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
 
   private static String messageForError(AppError error) {
     if (error instanceof AppError.NetworkUnavailable) {
-      return "Network unavailable. Try again when connected.";
+      return LookupErrorCode.NETWORK_UNAVAILABLE.store(null);
     }
     if (error instanceof AppError.RateLimited) {
-      return "Rate limited. Try again later.";
+      return LookupErrorCode.RATE_LIMITED.store(null);
     }
     if (error instanceof AppError.AccessBlocked) {
-      return "Blocked: Store access blocked.";
+      return LookupErrorCode.BLOCKED.store(null);
     }
     if (error instanceof AppError.ParserFailed) {
-      return "Could not read store page. Enter aisle manually.";
+      return LookupErrorCode.PARSER_FAILED.store(null);
     }
     if (error instanceof AppError.LookupNotFound n) {
       return safeMessage(n.message(), "No aisle found for this item.");

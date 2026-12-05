@@ -7,7 +7,9 @@ package com.fastshoppr.app.di;
 
 import android.content.Context;
 import androidx.core.content.ContextCompat;
+import com.fastshoppr.app.data.concurrent.AndroidMainThreadScheduler;
 import com.fastshoppr.app.domain.concurrent.MainThreadExecutor;
+import com.fastshoppr.app.domain.concurrent.MainThreadScheduler;
 import dagger.Module;
 import dagger.Provides;
 import dagger.hilt.InstallIn;
@@ -27,5 +29,11 @@ public final class MainThreadModule {
   static MainThreadExecutor provideMainThreadExecutor(@ApplicationContext Context context) {
     Executor mainExecutor = ContextCompat.getMainExecutor(context);
     return mainExecutor::execute;
+  }
+
+  @Provides
+  @Singleton
+  static MainThreadScheduler provideMainThreadScheduler() {
+    return new AndroidMainThreadScheduler();
   }
 }

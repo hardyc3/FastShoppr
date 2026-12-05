@@ -63,8 +63,8 @@ public final class UpdateItemUseCase {
           if (storeChanged) {
             // an aisle resolved for another store's layout is meaningless; reset lookup state
             updated
-                .aisle(location.aisle())
-                .bay(location.bay())
+                .aisle(null)
+                .bay(null)
                 .matchedProductName(null)
                 .matchedProductUrl(null)
                 .matchConfidence(null)

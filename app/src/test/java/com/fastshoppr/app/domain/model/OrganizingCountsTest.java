@@ -3,13 +3,10 @@
  *
  * Copyright (c) 2026 FastShoppr contributors.
  */
-package com.fastshoppr.app.work;
+package com.fastshoppr.app.domain.model;
 
 import static org.junit.Assert.assertEquals;
 
-import com.fastshoppr.app.domain.model.ItemSource;
-import com.fastshoppr.app.domain.model.ListItem;
-import com.fastshoppr.app.domain.model.LookupStatus;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.Test;
@@ -17,7 +14,7 @@ import org.junit.Test;
 public final class OrganizingCountsTest {
 
   @Test
-  public void countsStatusesAndSummarizes() {
+  public void countsStatuses() {
     OrganizingCounts counts =
         OrganizingCounts.from(
             List.of(
@@ -35,7 +32,6 @@ public final class OrganizingCountsTest {
     assertEquals(1, counts.notFound);
     assertEquals(1, counts.errors);
     assertEquals(3, counts.pending);
-    assertEquals("Found 2, needs review 1, not found 1, errors 1", counts.summary());
   }
 
   @Test
@@ -44,7 +40,8 @@ public final class OrganizingCountsTest {
     assertEquals(0, empty.found);
     assertEquals(0, empty.pending);
     OrganizingCounts nil = OrganizingCounts.from(null);
-    assertEquals("Found 0, needs review 0, not found 0, errors 0", nil.summary());
+    assertEquals(0, nil.found);
+    assertEquals(0, nil.pending);
   }
 
   private static ListItem item(String id, LookupStatus status) {

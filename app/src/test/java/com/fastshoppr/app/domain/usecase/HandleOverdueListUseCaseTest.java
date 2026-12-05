@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fastshoppr.app.domain.model.ShoppingList;
+import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.testing.DirectExecutorService;
@@ -20,13 +21,23 @@ import org.junit.Test;
 
 public final class HandleOverdueListUseCaseTest {
 
+  private static DefaultListNameProvider defaultNames(LocalDate date, String name) {
+    DefaultListNameProvider provider = mock(DefaultListNameProvider.class);
+    when(provider.scheduledListName(date)).thenReturn(name);
+    return provider;
+  }
+
   @Test
   public void missedArchivesPastList() throws Exception {
     ShoppingListRepository listRepo = mock(ShoppingListRepository.class);
     ListItemRepository itemRepo = mock(ListItemRepository.class);
     HandleOverdueListUseCase useCase =
         new HandleOverdueListUseCase(
-            listRepo, itemRepo, new FixedClock(0), new DirectExecutorService());
+            listRepo,
+            itemRepo,
+            new FixedClock(0),
+            new DirectExecutorService(),
+            mock(DefaultListNameProvider.class));
 
     useCase.apply(HandleOverdueListUseCase.Action.MISSED, "past", null, null).get();
 
@@ -42,7 +53,11 @@ public final class HandleOverdueListUseCaseTest {
     when(listRepo.getById("t1")).thenReturn(target);
     HandleOverdueListUseCase useCase =
         new HandleOverdueListUseCase(
-            listRepo, itemRepo, new FixedClock(0), new DirectExecutorService());
+            listRepo,
+            itemRepo,
+            new FixedClock(0),
+            new DirectExecutorService(),
+            mock(DefaultListNameProvider.class));
 
     useCase.apply(HandleOverdueListUseCase.Action.MOVE_UNCHECKED, "past", "t1", null).get();
 
@@ -68,7 +83,11 @@ public final class HandleOverdueListUseCaseTest {
         .thenReturn(created);
     HandleOverdueListUseCase useCase =
         new HandleOverdueListUseCase(
-            listRepo, itemRepo, new FixedClock(0), new DirectExecutorService());
+            listRepo,
+            itemRepo,
+            new FixedClock(0),
+            new DirectExecutorService(),
+            defaultNames(LocalDate.of(2026, 11, 11), "Shopping list 2026-11-11"));
 
     useCase
         .apply(

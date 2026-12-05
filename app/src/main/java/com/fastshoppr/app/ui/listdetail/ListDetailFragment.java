@@ -28,6 +28,7 @@ import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.DialogSetAisleBinding;
 import com.fastshoppr.app.databinding.FragmentListDetailBinding;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.SortDirection;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.usecase.ReviewLookupCandidatesUseCase;
@@ -391,6 +392,12 @@ public final class ListDetailFragment extends Fragment
 
   @Override
   public void onItemRefreshLookup(ListItem item) {
+    if (item.getLookupSource() == LookupSource.MANUAL) {
+      Snackbar.make(
+              binding.getRoot(), R.string.lookup_manual_refresh_disabled, Snackbar.LENGTH_SHORT)
+          .show();
+      return;
+    }
     viewModel.refreshLookup(item.getId());
     Snackbar.make(binding.getRoot(), R.string.lookup_run_started, Snackbar.LENGTH_SHORT).show();
   }
@@ -399,11 +406,16 @@ public final class ListDetailFragment extends Fragment
     DialogSetAisleBinding dialogBinding = DialogSetAisleBinding.inflate(getLayoutInflater());
     dialogBinding.dialogAisleInput.setText(item.getAisle());
     dialogBinding.dialogBayInput.setText(item.getBay());
-    new MaterialAlertDialogBuilder(requireContext())
-        .setTitle(R.string.set_aisle_title)
-        .setView(dialogBinding.getRoot())
-        .setNegativeButton(android.R.string.cancel, null)
-        .setNeutralButton(R.string.refresh_lookup, (d, w) -> viewModel.refreshLookup(item.getId()))
+    MaterialAlertDialogBuilder builder =
+        new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.set_aisle_title)
+            .setView(dialogBinding.getRoot())
+            .setNegativeButton(android.R.string.cancel, null);
+    if (item.getLookupSource() != LookupSource.MANUAL) {
+      builder.setNeutralButton(
+          R.string.refresh_lookup, (d, w) -> viewModel.refreshLookup(item.getId()));
+    }
+    builder
         .setPositiveButton(
             R.string.save,
             (dialog, which) ->

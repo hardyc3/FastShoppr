@@ -3,12 +3,11 @@
  *
  * Copyright (c) 2026 FastShoppr contributors.
  */
-package com.fastshoppr.app.work;
+package com.fastshoppr.app.domain.model;
 
-import com.fastshoppr.app.domain.model.ListItem;
-import com.fastshoppr.app.domain.model.LookupStatus;
 import java.util.List;
 
+/** Counts of lookup outcomes for a list. Formatting/localization belongs to the UI layer. */
 public final class OrganizingCounts {
 
   public final int found;
@@ -47,16 +46,5 @@ public final class OrganizingCounts {
       }
     }
     return new OrganizingCounts(found, needsReview, notFound, errors, pending);
-  }
-
-  public String summary() {
-    return "Found "
-        + found
-        + ", needs review "
-        + needsReview
-        + ", not found "
-        + notFound
-        + ", errors "
-        + errors;
   }
 }

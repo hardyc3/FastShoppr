@@ -43,6 +43,11 @@ public final class ReviewLookupCandidatesUseCase {
     if (item.getLookupStatus() == LookupStatus.NEEDS_REVIEW) {
       for (StoreLookupResult.Found candidate :
           LookupCandidatesCodec.decode(item.getMatchCandidatesJson())) {
+        if (candidate == null
+            || (candidate.getAisle() == null || candidate.getAisle().isBlank())
+                && (candidate.getBay() == null || candidate.getBay().isBlank())) {
+          continue;
+        }
         decoded.add(new LabeledCandidate(item.getId(), candidate, label(candidate, labels)));
       }
     }

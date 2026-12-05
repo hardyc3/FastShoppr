@@ -165,6 +165,7 @@
     <string name="list_archive_failed">Could not archive list.</string>
     <string name="list_create_failed">Could not create list.</string>
     <string name="list_name_default">Shopping list</string>
+    <string name="list_name_scheduled">Shopping list %1$s</string>
 
     <string name="store_selector">Store: %1$s</string>
     <string name="select_store">Select store</string>
@@ -271,14 +272,13 @@
     <string name="lookup_run_started">Starting lookup…</string>
     <string name="lookup_run_stopped_blocked">Stopped (blocked)</string>
     <string name="lookup_walmart_running">Walmart lookup running…</string>
+    <string name="lookup_manual_refresh_disabled">This aisle was entered manually. Clear it to look up again.</string>
     <string name="lookup_candidates_title">Choose a match</string>
     <string name="lookup_candidate_unknown">Unknown product</string>
     <string name="lookup_no_store">No store selected for this item.</string>
     <string name="lookup_store_context">Store: %1$s</string>
     <string name="organize_saved_branches">Saved branches:</string>
     <string name="organize_saved_branch">%1$s: %2$s</string>
-    <string name="store_verification_needed_title">Store verification needed</string>
-    <string name="store_verification_needed_message">Please pick your branch for this store so the app can look up item aisles. The branch is saved for future organize attempts.</string>
     <string name="ok">OK</string>
 
     <string name="notification_channel_organizing_name">Organizing</string>
@@ -288,16 +288,32 @@
     <string name="notification_organizing_progress">Checking items… %1$d of %2$d</string>
     <string name="notification_organizing_done_title">List organized</string>
     <string name="notification_organizing_done_body">%1$s</string>
+    <string name="notification_organizing_failed_title">Lookup failed</string>
+    <string name="notification_organizing_blocked_title">Lookup blocked</string>
+    <string name="lookup_retry_exhausted">Lookup stopped after repeated failures. Open the list and retry failed items.</string>
+    <string name="lookup_run_blocked_guidance">Store access was blocked. Remaining items are pending; retry later or enter aisles manually.</string>
     <string name="notification_cancel">Cancel</string>
     <string name="lookup_cancel">Cancel organizing</string>
     <string name="lookup_retry_failed">Retry failed</string>
     <string name="lookup_walmart_queued_foreground">Walmart items are queued. Allow notifications for background organizing, or keep the app open to continue.</string>
-    <string name="lookup_walmart_queued_permission">Notification permission is off. Walmart items are queued until the app is in the foreground.</string>
+    <!-- Notification permission copy is intentionally defined only where runtime behavior uses it. -->
     <string name="lookup_permission_rationale">Allow notifications to organize Walmart items in the background and see progress.</string>
     <string name="schedule_permission_rationale">Allow notifications to remind you about recurring shopping lists and show schedule updates.</string>
-    <string name="lookup_permission_denied_message">Notifications are off. Walmart lookups will run when the app is open.</string>
     <string name="lookup_completed_counts">Organizing finished: %1$s</string>
+    <string name="organizing_counts_summary">Found %1$d, needs review %2$d, not found %3$d, errors %4$d, pending %5$d</string>
     <string name="lookup_error_label">Lookup error</string>
+    <string name="lookup_error_blocked">Store access blocked.</string>
+    <string name="lookup_error_network_unavailable">Network unavailable. Try again when connected.</string>
+    <string name="lookup_error_rate_limited">Rate limited. Try again later.</string>
+    <string name="lookup_error_store_gone">Store no longer exists. Choose a store and try again.</string>
+    <string name="lookup_error_not_available">Lookup not available for this store. Enter aisle manually.</string>
+    <string name="lookup_error_multiple_matches">Multiple matches found. Choose the right product or enter aisle manually.</string>
+    <string name="lookup_error_low_confidence">Low confidence match. Confirm the aisle or choose another product.</string>
+    <string name="lookup_error_stale_cache">Showing saved aisle. It may be outdated.</string>
+    <string name="lookup_error_parser_failed">Could not read store page. Enter aisle manually.</string>
+    <string name="lookup_error_not_found">No in-store aisle found.</string>
+    <string name="lookup_error_failed">Lookup failed.</string>
+    <string name="lookup_error_manual_aisle_required">Enter aisle manually.</string>
 
     <!-- Schedule -->
     <string name="schedule_title">Shopping schedule</string>
