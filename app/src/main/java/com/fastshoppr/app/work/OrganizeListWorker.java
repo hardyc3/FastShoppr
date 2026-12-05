@@ -18,6 +18,8 @@ import com.fastshoppr.app.R;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
+import com.fastshoppr.app.domain.model.OrganizingCounts;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
@@ -51,8 +53,11 @@ public class OrganizeListWorker extends Worker {
     if (!OrganizingRetryPolicy.shouldRetry(getRunAttemptCount())) {
       // Bound retries so a persistent failure cannot keep an ongoing notification forever.
       OrganizingRetryCleanup.resetUnfinishedItems(itemRepo, listId, clock);
-      notifications.cancel(listId);
-      progressStore.clear(listId);
+      String title =
+          getApplicationContext().getString(R.string.notification_organizing_failed_title);
+      String body = getApplicationContext().getString(R.string.lookup_retry_exhausted);
+      notifications.notifyTerminal(listId, title, body);
+      progressStore.update(new OrganizingProgress(listId, 0, 0, body, false, false));
       return Result.failure();
     }
 
@@ -73,7 +78,7 @@ public class OrganizeListWorker extends Worker {
       if (eligible.isEmpty()) {
         List<ListItem> latest = itemRepo.getByList(listId);
         OrganizingCounts counts = OrganizingCounts.from(latest);
-        notifications.notifyCompletion(listId, counts.summary());
+        notifications.notifyCompletion(listId, notifications.formatCounts(counts));
         progressStore.clear(listId);
         return Result.success();
       }
@@ -99,7 +104,7 @@ public class OrganizeListWorker extends Worker {
       int total = eligible.size();
       int done = 0;
       progressStore.update(
-          new OrganizingProgressStore.Progress(
+          new OrganizingProgress(
               listId,
               done,
               total,
@@ -142,8 +147,7 @@ public class OrganizeListWorker extends Worker {
                 ? getApplicationContext().getString(R.string.lookup_run_stopped_blocked)
                 : getApplicationContext()
                     .getString(R.string.notification_organizing_progress, done, total);
-        progressStore.update(
-            new OrganizingProgressStore.Progress(listId, done, total, status, true, false));
+        progressStore.update(new OrganizingProgress(listId, done, total, status, true, false));
         notifications.notifyProgress(
             listId,
             getApplicationContext().getString(R.string.notification_organizing_title),
@@ -169,7 +173,7 @@ public class OrganizeListWorker extends Worker {
         if (!permOk) {
           // queue for foreground; keep Walmart items queued and inform user in-app via progress
           progressStore.update(
-              new OrganizingProgressStore.Progress(
+              new OrganizingProgress(
                   listId,
                   done,
                   total,
@@ -178,6 +182,28 @@ public class OrganizeListWorker extends Worker {
                   true));
           notifications.cancel(listId);
           // Schedule? no: items remain QUEUED until user opens app/organizes with permission.
+        } else if (blocked) {
+          for (ListItem item : itemRepo.getByList(listId)) {
+            if (item == null || item.isDeleted() || item.getLookupSource() == LookupSource.MANUAL) {
+              continue;
+            }
+            LookupStatus status = item.getLookupStatus();
+            if (status == LookupStatus.PENDING
+                || status == LookupStatus.QUEUED
+                || status == LookupStatus.IN_PROGRESS) {
+              itemRepo.update(
+                  ListItem.builderFrom(item)
+                      .lookupStatus(LookupStatus.PENDING)
+                      .lookupError(null)
+                      .updatedAt(clock.nowMillis())
+                      .build());
+            }
+          }
+          String title =
+              getApplicationContext().getString(R.string.notification_organizing_blocked_title);
+          String body = getApplicationContext().getString(R.string.lookup_run_blocked_guidance);
+          notifications.notifyTerminal(listId, title, body);
+          progressStore.update(new OrganizingProgress(listId, done, total, body, false, false));
         } else {
           try {
             Intent svc = new Intent(getApplicationContext(), WalmartLookupForegroundService.class);
@@ -188,7 +214,7 @@ public class OrganizeListWorker extends Worker {
               getApplicationContext().startService(svc);
             }
             progressStore.update(
-                new OrganizingProgressStore.Progress(
+                new OrganizingProgress(
                     listId,
                     done,
                     total,
@@ -198,7 +224,7 @@ public class OrganizeListWorker extends Worker {
           } catch (Exception e) {
             // FGS start failed: leave Walmart items queued and show in-app message
             progressStore.update(
-                new OrganizingProgressStore.Progress(
+                new OrganizingProgress(
                     listId,
                     done,
                     total,
@@ -212,10 +238,10 @@ public class OrganizeListWorker extends Worker {
         // finish if no walmart work delegated to service
         List<ListItem> latest = itemRepo.getByList(listId);
         OrganizingCounts counts = OrganizingCounts.from(latest);
-        notifications.notifyCompletion(listId, counts.summary());
+        notifications.notifyCompletion(listId, notifications.formatCounts(counts));
         progressStore.update(
-            new OrganizingProgressStore.Progress(
-                listId, total, total, counts.summary(), false, false));
+            new OrganizingProgress(
+                listId, total, total, notifications.formatCounts(counts), false, false));
         progressStore.clear(listId);
       }
 
@@ -233,7 +259,7 @@ public class OrganizeListWorker extends Worker {
             break;
           }
         }
-        if (hasPending && (walmartItems.isEmpty() || blocked)) {
+        if (hasPending && !blocked && walmartItems.isEmpty()) {
           deps.scheduler().scheduleAfterSave(listId);
         }
       } catch (Exception ignored) {

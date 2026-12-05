@@ -11,6 +11,7 @@ import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
+import com.fastshoppr.app.domain.port.ScheduleCheckTrigger;
 import com.fastshoppr.app.domain.usecase.CleanUpExpiredDataUseCase;
 import com.fastshoppr.app.domain.usecase.CreateScheduledListUseCase;
 import dagger.hilt.android.qualifiers.ApplicationContext;
@@ -20,7 +21,7 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 @Singleton
-public final class ScheduleWorkerScheduler {
+public final class ScheduleWorkerScheduler implements ScheduleCheckTrigger {
 
   private final Context context;
   private final CreateScheduledListUseCase createScheduledListUseCase;
@@ -54,6 +55,7 @@ public final class ScheduleWorkerScheduler {
             maintenance);
   }
 
+  @Override
   public void checkOnAppOpen() {
     // Run inline on background executor so behavior is correct even if periodic work delayed.
     executor.execute(

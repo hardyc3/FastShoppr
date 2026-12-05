@@ -10,13 +10,13 @@ import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.ShoppingSchedule;
 import com.fastshoppr.app.domain.notification.ListCreationNotifier;
 import com.fastshoppr.app.domain.notification.NotificationPermissionStatus;
+import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ScheduleRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import javax.inject.Inject;
@@ -34,6 +34,7 @@ public final class CreateScheduledListUseCase {
   private final ExecutorService executor;
   private final NotificationPermissionStatus notificationPermissionStatus;
   private final ListCreationNotifier listCreationNotifier;
+  private final DefaultListNameProvider defaultListNames;
 
   @Inject
   public CreateScheduledListUseCase(
@@ -45,7 +46,8 @@ public final class CreateScheduledListUseCase {
       Clock clock,
       ExecutorService executor,
       NotificationPermissionStatus notificationPermissionStatus,
-      ListCreationNotifier listCreationNotifier) {
+      ListCreationNotifier listCreationNotifier,
+      DefaultListNameProvider defaultListNames) {
     this.scheduleRepository = scheduleRepository;
     this.listRepository = listRepository;
     this.storeRepository = storeRepository;
@@ -55,6 +57,7 @@ public final class CreateScheduledListUseCase {
     this.executor = executor;
     this.notificationPermissionStatus = notificationPermissionStatus;
     this.listCreationNotifier = listCreationNotifier;
+    this.defaultListNames = defaultListNames;
   }
 
   public CompletableFuture<Result> runIfDue() {
@@ -69,8 +72,7 @@ public final class CreateScheduledListUseCase {
             return new Result(false, null, false);
           }
           LocalDate dueDate = schedule.getNextShoppingDate();
-          String dateLabel = dueDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
-          String name = "Shopping list " + dateLabel;
+          String name = defaultListNames.scheduledListName(dueDate);
           ShoppingList existing = listRepository.findNearestActiveOnOrAfter(dueDate);
           boolean createdNew = existing == null || !existing.getShoppingDate().equals(dueDate);
           ShoppingList list = listRepository.getOrCreate(dueDate, name, schedule.getId(), true);

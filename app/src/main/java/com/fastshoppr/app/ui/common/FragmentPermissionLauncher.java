@@ -3,14 +3,14 @@
  *
  * Copyright (c) 2026 FastShoppr contributors.
  */
-package com.fastshoppr.app.work;
+package com.fastshoppr.app.ui.common;
 
+import android.Manifest;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.fragment.app.Fragment;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.port.PermissionRequester;
-import com.fastshoppr.app.ui.common.PermissionLauncherBinder;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -19,16 +19,19 @@ import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
-/** Binds one launcher per Fragment, while ViewModels issue the actual request. */
+/**
+ * UI-owned permission launcher adapter. It binds one launcher per Fragment while ViewModels issue
+ * the actual request through the domain port.
+ */
 @Singleton
-public final class AndroidPermissionRequester
+public final class FragmentPermissionLauncher
     implements PermissionRequester, PermissionLauncherBinder {
 
   private final Map<PlatformPermission, List<Binding>> bindings =
       new EnumMap<>(PlatformPermission.class);
 
   @Inject
-  public AndroidPermissionRequester() {}
+  public FragmentPermissionLauncher() {}
 
   @Override
   public void bind(PlatformPermission permission, Fragment fragment) {
@@ -56,7 +59,7 @@ public final class AndroidPermissionRequester
       throw new IllegalStateException("No launcher bound for " + permission);
     }
     binding.callback = result;
-    binding.launcher.launch(AndroidPermissionNames.platformName(permission));
+    binding.launcher.launch(platformName(permission));
   }
 
   private void consumeResult(PlatformPermission permission, Fragment fragment, boolean granted) {
@@ -108,6 +111,13 @@ public final class AndroidPermissionRequester
       }
     }
     return candidates.get(candidates.size() - 1);
+  }
+
+  private static String platformName(PlatformPermission permission) {
+    return switch (permission) {
+      case CAMERA -> Manifest.permission.CAMERA;
+      case POST_NOTIFICATIONS -> Manifest.permission.POST_NOTIFICATIONS;
+    };
   }
 
   private static final class Binding {

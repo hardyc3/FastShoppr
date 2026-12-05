@@ -130,7 +130,13 @@ public final class ItemEditFragment extends Fragment {
         requireContext(),
         state.getStores(),
         state.getSelectedStoreId(),
-        store -> viewModel.selectStore(store.getId()));
+        store -> {
+          if (!store.getId().equals(state.getSelectedStoreId())) {
+            binding.aisleInput.setText("");
+            binding.bayInput.setText("");
+          }
+          viewModel.selectStore(store.getId());
+        });
   }
 
   private void showDatePicker() {

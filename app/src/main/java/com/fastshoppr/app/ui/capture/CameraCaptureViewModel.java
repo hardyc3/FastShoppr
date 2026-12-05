@@ -10,13 +10,13 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.model.CaptureSession;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.model.RecognizedLine;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.port.PermissionRequester;
 import com.fastshoppr.app.domain.port.PermissionStatus;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
@@ -60,7 +60,7 @@ public final class CameraCaptureViewModel extends ViewModel {
 
   private final CaptureRepository captureRepository;
   private final ImageTextRecognitionRepository textRecognitionRepository;
-  private final CaptureImageStore imageStore;
+  private final CaptureImageStorage imageStore;
   private final IdGenerator idGenerator;
   private final Clock clock;
   private final ExecutorService executor;
@@ -87,7 +87,7 @@ public final class CameraCaptureViewModel extends ViewModel {
   public CameraCaptureViewModel(
       CaptureRepository captureRepository,
       ImageTextRecognitionRepository textRecognitionRepository,
-      CaptureImageStore imageStore,
+      CaptureImageStorage imageStore,
       IdGenerator idGenerator,
       Clock clock,
       ExecutorService executor,

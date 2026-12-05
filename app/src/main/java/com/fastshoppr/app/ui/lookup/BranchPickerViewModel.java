@@ -9,7 +9,6 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
-import com.fastshoppr.app.data.remote.storelocator.BranchPageExtractor;
 import com.fastshoppr.app.domain.concurrent.MainThreadExecutor;
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.model.BranchPage;
@@ -19,10 +18,12 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.model.StoreLocatorPages;
 import com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
+import com.fastshoppr.app.domain.usecase.ParseBranchPageUseCase;
 import com.fastshoppr.app.domain.usecase.SaveSelectedStoreUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import dagger.hilt.android.lifecycle.HiltViewModel;
+import java.util.concurrent.ExecutorService;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 
@@ -77,12 +78,13 @@ public final class BranchPickerViewModel extends ViewModel {
     }
   }
 
-  private final BranchPageExtractor extractor;
+  private final ParseBranchPageUseCase parseBranchPage;
   private final SaveSelectedStoreUseCase saveSelectedStore;
   private final ForgetSelectedStoreUseCase forgetSelectedStore;
   private final GetSelectedStoresUseCase getSelectedStores;
   private final IdGenerator idGenerator;
   private final MainThreadExecutor mainThread;
+  private final ExecutorService executor;
   private final MutableLiveData<PickerState> state = new MutableLiveData<>();
   private final MutableLiveData<SingleEvent<PickerEvent>> events = new MutableLiveData<>();
 
@@ -91,19 +93,21 @@ public final class BranchPickerViewModel extends ViewModel {
 
   @Inject
   public BranchPickerViewModel(
-      BranchPageExtractor extractor,
+      ParseBranchPageUseCase parseBranchPage,
       SaveSelectedStoreUseCase saveSelectedStore,
       ForgetSelectedStoreUseCase forgetSelectedStore,
       GetSelectedStoresUseCase getSelectedStores,
       IdGenerator idGenerator,
       MainThreadExecutor mainThread,
+      ExecutorService executor,
       SavedStateHandle savedStateHandle) {
-    this.extractor = extractor;
+    this.parseBranchPage = parseBranchPage;
     this.saveSelectedStore = saveSelectedStore;
     this.forgetSelectedStore = forgetSelectedStore;
     this.getSelectedStores = getSelectedStores;
     this.idGenerator = idGenerator;
     this.mainThread = mainThread;
+    this.executor = executor;
     String requested = savedStateHandle.get(NavArguments.BRAND);
     this.brand = parseBrand(requested);
     publish();
@@ -135,7 +139,7 @@ public final class BranchPickerViewModel extends ViewModel {
     pendingPageJson = null;
     final BranchPage page;
     try {
-      page = extractor.parse(jsValue);
+      page = parseBranchPage.parse(jsValue);
     } catch (RuntimeException invalid) {
       postEvent(new PickerEvent.ShowMessage(PickerMessage.EXTRACTION_FAILED));
       return;
@@ -158,7 +162,7 @@ public final class BranchPickerViewModel extends ViewModel {
       postEvent(new PickerEvent.ShowMessage(PickerMessage.EXTRACTION_FAILED));
       return;
     }
-    BranchPage page = extractor.parse(pendingPageJson);
+    BranchPage page = parseBranchPage.parse(pendingPageJson);
     int fingerprint = (page.name() + "|" + page.addressLine()).hashCode();
     NearbyStore store =
         new NearbyStore(
@@ -230,9 +234,20 @@ public final class BranchPickerViewModel extends ViewModel {
   }
 
   private void publish() {
-    state.setValue(
-        new PickerState(
-            brand, StoreLocatorPages.locatorUrl(brand), getSelectedStores.execute(brand)));
+    StoreBrand current = brand;
+    String locatorUrl = StoreLocatorPages.locatorUrl(current);
+    state.setValue(new PickerState(current, locatorUrl, null));
+    // Reading saved stores touches SharedPreferences, so keep it off the main thread.
+    executor.execute(
+        () -> {
+          NearbyStore selected = getSelectedStores.execute(current);
+          mainThread.execute(
+              () -> {
+                if (brand == current) {
+                  state.setValue(new PickerState(current, locatorUrl, selected));
+                }
+              });
+        });
   }
 
   private void postEvent(PickerEvent event) {

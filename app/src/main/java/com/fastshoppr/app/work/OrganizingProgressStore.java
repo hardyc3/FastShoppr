@@ -6,12 +6,13 @@
 package com.fastshoppr.app.work;
 
 import androidx.annotation.Nullable;
-import androidx.lifecycle.LiveData;
-import androidx.lifecycle.MutableLiveData;
-import java.util.Collections;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
+import com.fastshoppr.app.domain.observation.Observable;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
@@ -19,39 +20,20 @@ import javax.inject.Singleton;
 @Singleton
 public final class OrganizingProgressStore {
 
-  public static final class Progress {
-    public final String listId;
-    public final int done;
-    public final int total;
-    public final String status;
-    public final boolean running;
-    public final boolean walmartNeedsForeground;
-
-    public Progress(
-        String listId,
-        int done,
-        int total,
-        String status,
-        boolean running,
-        boolean walmartNeedsForeground) {
-      this.listId = listId;
-      this.done = done;
-      this.total = total;
-      this.status = status;
-      this.running = running;
-      this.walmartNeedsForeground = walmartNeedsForeground;
-    }
-  }
-
-  private final MutableLiveData<Map<String, Progress>> live = new MutableLiveData<>(Map.of());
-  private final Map<String, Progress> map = new LinkedHashMap<>();
+  private final Map<String, OrganizingProgress> map = new LinkedHashMap<>();
+  private final CopyOnWriteArrayList<Subscription> subscriptions = new CopyOnWriteArrayList<>();
   private final AtomicBoolean suppressCompletion = new AtomicBoolean(false);
 
   @Inject
   public OrganizingProgressStore() {}
 
-  public LiveData<Map<String, Progress>> observe() {
-    return live;
+  public Observable<OrganizingProgress> observe(String listId) {
+    return observer -> {
+      Subscription subscription = new Subscription(listId, observer);
+      subscriptions.add(subscription);
+      observer.accept(current(listId));
+      return () -> subscriptions.remove(subscription);
+    };
   }
 
   /**
@@ -67,16 +49,16 @@ public final class OrganizingProgressStore {
   }
 
   @Nullable
-  public synchronized Progress get(String listId) {
+  public synchronized OrganizingProgress get(String listId) {
     return map.get(listId);
   }
 
-  public synchronized void update(Progress progress) {
+  public synchronized void update(OrganizingProgress progress) {
     if (progress == null || progress.listId == null) {
       return;
     }
     map.put(progress.listId, progress);
-    live.postValue(Collections.unmodifiableMap(new LinkedHashMap<>(map)));
+    notifySubscribers(progress.listId);
   }
 
   public synchronized void clear(String listId) {
@@ -84,11 +66,41 @@ public final class OrganizingProgressStore {
       return;
     }
     map.remove(listId);
-    live.postValue(Collections.unmodifiableMap(new LinkedHashMap<>(map)));
+    notifySubscribers(listId);
   }
 
   public synchronized void clearAll() {
     map.clear();
-    live.postValue(Collections.unmodifiableMap(new LinkedHashMap<>(map)));
+    for (String listId : ListIds.of(subscriptions)) {
+      notifySubscribers(listId);
+    }
+  }
+
+  @Nullable
+  private synchronized OrganizingProgress current(String listId) {
+    return listId == null ? null : map.get(listId);
+  }
+
+  private void notifySubscribers(String listId) {
+    OrganizingProgress value = map.get(listId);
+    for (Subscription subscription : subscriptions) {
+      if (subscription.listId.equals(listId)) {
+        subscription.observer.accept(value);
+      }
+    }
+  }
+
+  private record Subscription(String listId, Consumer<OrganizingProgress> observer) {}
+
+  private static final class ListIds {
+    private static java.util.Set<String> of(CopyOnWriteArrayList<Subscription> subscriptions) {
+      java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+      for (Subscription subscription : subscriptions) {
+        ids.add(subscription.listId);
+      }
+      return ids;
+    }
+
+    private ListIds() {}
   }
 }

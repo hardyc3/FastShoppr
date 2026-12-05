@@ -14,6 +14,8 @@ import com.fastshoppr.app.R;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
+import com.fastshoppr.app.domain.model.OrganizingCounts;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
@@ -80,7 +82,7 @@ public class WalmartLookupForegroundService extends Service {
     } catch (Exception e) {
       // cannot start foreground service (restrictions); leave items queued
       progressStore.update(
-          new OrganizingProgressStore.Progress(
+          new OrganizingProgress(
               listId, 0, 0, getString(R.string.lookup_walmart_queued_foreground), false, true));
       stopSelf();
       return START_NOT_STICKY;
@@ -208,10 +210,10 @@ public class WalmartLookupForegroundService extends Service {
       }
       List<ListItem> after = itemRepository.getByList(listId);
       OrganizingCounts counts = OrganizingCounts.from(after);
-      notificationHelper.notifyCompletion(listId, counts.summary());
+      String summary = notificationHelper.formatCounts(counts);
+      notificationHelper.notifyCompletion(listId, summary);
       progressStore.update(
-          new OrganizingProgressStore.Progress(
-              listId, after.size(), after.size(), counts.summary(), false, false));
+          new OrganizingProgress(listId, after.size(), after.size(), summary, false, false));
       progressStore.clear(listId);
     } catch (Exception ignored) {
       notificationHelper.cancel(listId);
@@ -222,8 +224,7 @@ public class WalmartLookupForegroundService extends Service {
   private void updateProgress(String listId, int done, int total) {
     String status =
         getString(R.string.notification_organizing_progress, Math.max(0, done), Math.max(1, total));
-    progressStore.update(
-        new OrganizingProgressStore.Progress(listId, done, total, status, true, false));
+    progressStore.update(new OrganizingProgress(listId, done, total, status, true, false));
     try {
       startForeground(
           notificationHelper.notificationId(listId),
@@ -245,10 +246,10 @@ public class WalmartLookupForegroundService extends Service {
     try {
       List<ListItem> latest = itemRepository.getByList(listId);
       OrganizingCounts counts = OrganizingCounts.from(latest);
-      notificationHelper.notifyCompletion(listId, counts.summary());
+      String summary = notificationHelper.formatCounts(counts);
+      notificationHelper.notifyCompletion(listId, summary);
       progressStore.update(
-          new OrganizingProgressStore.Progress(
-              listId, latest.size(), latest.size(), counts.summary(), false, false));
+          new OrganizingProgress(listId, latest.size(), latest.size(), summary, false, false));
       progressStore.clear(listId);
     } catch (Exception ignored) {
       notificationHelper.cancel(listId);

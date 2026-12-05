@@ -5,12 +5,11 @@
  */
 package com.fastshoppr.app.ui.listdetail;
 
-import android.os.Handler;
-import android.os.Looper;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
+import com.fastshoppr.app.domain.concurrent.MainThreadScheduler;
 import com.fastshoppr.app.domain.date.LocalDateTimes;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.model.ItemSource;
@@ -21,6 +20,7 @@ import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.model.StoreLocatorPages;
 import com.fastshoppr.app.domain.observation.Registration;
+import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
@@ -92,7 +92,8 @@ public final class ListDetailViewModel extends ViewModel {
   private final OrganizingScheduler organizingScheduler;
   private final ListDetailRowsBuilder rowsBuilder;
   private final SavedStateHandle savedStateHandle;
-  private final Handler mainHandler = new Handler(Looper.getMainLooper());
+  private final MainThreadScheduler mainThread;
+  private final DefaultListNameProvider defaultListNames;
 
   private final String listId;
   private final Registration listRegistration;
@@ -138,6 +139,8 @@ public final class ListDetailViewModel extends ViewModel {
       ReviewLookupCandidatesUseCase reviewLookupCandidates,
       OrganizingScheduler organizingScheduler,
       SortItemsUseCase sortItemsUseCase,
+      MainThreadScheduler mainThread,
+      DefaultListNameProvider defaultListNames,
       SavedStateHandle savedStateHandle) {
     this.listRepository = listRepository;
     this.itemRepository = itemRepository;
@@ -157,6 +160,8 @@ public final class ListDetailViewModel extends ViewModel {
     this.applyLookupCandidateUseCase = applyLookupCandidateUseCase;
     this.reviewLookupCandidates = reviewLookupCandidates;
     this.organizingScheduler = organizingScheduler;
+    this.mainThread = mainThread;
+    this.defaultListNames = defaultListNames;
     this.rowsBuilder = new ListDetailRowsBuilder(sortItemsUseCase);
     this.savedStateHandle = savedStateHandle;
     this.listId = Objects.requireNonNull(savedStateHandle.get(NavArguments.LIST_ID));
@@ -186,6 +191,8 @@ public final class ListDetailViewModel extends ViewModel {
       ApplyLookupCandidateUseCase applyLookupCandidateUseCase,
       OrganizingScheduler organizingScheduler,
       SortItemsUseCase sortItemsUseCase,
+      MainThreadScheduler mainThread,
+      DefaultListNameProvider defaultListNames,
       SavedStateHandle savedStateHandle) {
     this(
         listRepository,
@@ -207,6 +214,8 @@ public final class ListDetailViewModel extends ViewModel {
         new ReviewLookupCandidatesUseCase(),
         organizingScheduler,
         sortItemsUseCase,
+        mainThread,
+        defaultListNames,
         savedStateHandle);
   }
 
@@ -341,7 +350,10 @@ public final class ListDetailViewModel extends ViewModel {
     String itemText = removePhrase ? itemTextWithoutPhrase : originalText;
     String finalText = itemText == null ? originalText : itemText.trim();
     if (finalText.isEmpty()) finalText = originalText;
-    String listName = (list != null && list.getName() != null) ? list.getName() : "Shopping list";
+    String listName =
+        (list != null && list.getName() != null)
+            ? list.getName()
+            : defaultListNames.defaultListName();
     final LocalDate date = targetListDate;
     final String existingId = existingTargetListId;
     final String finalStoreId = storeId;
@@ -364,7 +376,7 @@ public final class ListDetailViewModel extends ViewModel {
                         return;
                       }
                       settingsRepository.setLastUsedStoreId(finalStoreId);
-                      mainHandler.post(
+                      mainThread.post(
                           () -> {
                             savedStateHandle.remove(draftKey(finalStoreId));
                             addGeneration++;
@@ -391,7 +403,7 @@ public final class ListDetailViewModel extends ViewModel {
               if (organizingScheduler != null) {
                 organizingScheduler.scheduleAfterSave(listId);
               }
-              mainHandler.post(
+              mainThread.post(
                   () -> {
                     savedStateHandle.remove(draftKey(storeId));
                     addGeneration++;
@@ -619,7 +631,7 @@ public final class ListDetailViewModel extends ViewModel {
         () -> {
           try {
             storeRepository.save(store);
-            mainHandler.post(
+            mainThread.post(
                 () -> {
                   pendingStoreId = store.getId();
                   pendingStore = store;
@@ -636,7 +648,7 @@ public final class ListDetailViewModel extends ViewModel {
     if (store == null) {
       return;
     }
-    mainHandler.post(
+    mainThread.post(
         () -> {
           pendingStoreId = store.getId();
           pendingStore = store;
@@ -681,6 +693,6 @@ public final class ListDetailViewModel extends ViewModel {
     listRegistration.close();
     itemsRegistration.close();
     storesRegistration.close();
-    mainHandler.removeCallbacksAndMessages(null);
+    mainThread.removeAll();
   }
 }

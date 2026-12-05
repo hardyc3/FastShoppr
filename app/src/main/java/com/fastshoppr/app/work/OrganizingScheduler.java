@@ -18,22 +18,34 @@ import androidx.work.ExistingWorkPolicy;
 import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
-import com.fastshoppr.app.data.local.dao.ListItemDao;
+import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupStatus;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
+import com.fastshoppr.app.domain.model.ShoppingList;
+import com.fastshoppr.app.domain.model.Store;
+import com.fastshoppr.app.domain.model.StoreBrand;
+import com.fastshoppr.app.domain.observation.Observable;
+import com.fastshoppr.app.domain.port.OrganizingRuntime;
 import com.fastshoppr.app.domain.port.OrganizingWorkCanceller;
+import com.fastshoppr.app.domain.repository.ListItemRepository;
+import com.fastshoppr.app.domain.repository.ShoppingListRepository;
+import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import dagger.hilt.android.qualifiers.ApplicationContext;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import javax.inject.Inject;
+import javax.inject.Provider;
 import javax.inject.Singleton;
 
 @Singleton
-public final class OrganizingScheduler implements OrganizingWorkCanceller {
+public final class OrganizingScheduler implements OrganizingWorkCanceller, OrganizingRuntime {
 
   private final Context context;
-  private final ListItemDao listItemDao;
+  private final ListItemRepository itemRepository;
+  private final Provider<ShoppingListRepository> listRepositoryProvider;
+  private final StoreRepository storeRepository;
   private final Clock clock;
   private final ExecutorService executor;
   private final NotificationHelper notificationHelper;
@@ -42,38 +54,42 @@ public final class OrganizingScheduler implements OrganizingWorkCanceller {
   @Inject
   public OrganizingScheduler(
       @ApplicationContext Context context,
-      ListItemDao listItemDao,
+      ListItemRepository itemRepository,
+      Provider<ShoppingListRepository> listRepositoryProvider,
+      StoreRepository storeRepository,
       Clock clock,
       ExecutorService executor,
       NotificationHelper notificationHelper,
       OrganizingProgressStore progressStore) {
     this.context = context;
-    this.listItemDao = listItemDao;
+    this.itemRepository = itemRepository;
+    this.listRepositoryProvider = listRepositoryProvider;
+    this.storeRepository = storeRepository;
     this.clock = clock;
     this.executor = executor;
     this.notificationHelper = notificationHelper;
     this.progressStore = progressStore;
   }
 
+  @Override
   public void scheduleAfterSave(String listId) {
     enqueue(listId, false, ExistingWorkPolicy.KEEP);
   }
 
+  @Override
   public void organizeNow(String listId) {
     enqueue(listId, false, ExistingWorkPolicy.REPLACE);
   }
 
+  @Override
   public void retryFailed(String listId) {
     executor.execute(
         () -> {
           long now = clock.nowMillis();
-          listItemDao.setLookupStatusForList(
+          itemRepository.setLookupStatuses(
               listId,
-              List.of(
-                  LookupStatus.ERROR.name(),
-                  LookupStatus.NOT_FOUND.name(),
-                  LookupStatus.NEEDS_REVIEW.name()),
-              LookupStatus.QUEUED.name(),
+              List.of(LookupStatus.ERROR, LookupStatus.NOT_FOUND, LookupStatus.NEEDS_REVIEW),
+              LookupStatus.QUEUED,
               now);
           enqueue(listId, false, ExistingWorkPolicy.REPLACE);
         });
@@ -87,10 +103,10 @@ public final class OrganizingScheduler implements OrganizingWorkCanceller {
         () -> {
           long now = clock.nowMillis();
           // reset interrupted in-progress items so process death doesn't lose them
-          listItemDao.setLookupStatusForList(
-              listId, List.of(LookupStatus.IN_PROGRESS.name()), LookupStatus.QUEUED.name(), now);
-          listItemDao.setLookupStatusForList(
-              listId, List.of(LookupStatus.PENDING.name()), LookupStatus.QUEUED.name(), now);
+          itemRepository.setLookupStatuses(
+              listId, List.of(LookupStatus.IN_PROGRESS), LookupStatus.QUEUED, now);
+          itemRepository.setLookupStatuses(
+              listId, List.of(LookupStatus.PENDING), LookupStatus.QUEUED, now);
 
           Constraints constraints =
               new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
@@ -129,21 +145,75 @@ public final class OrganizingScheduler implements OrganizingWorkCanceller {
         () -> {
           try {
             long now = clock.nowMillis();
-            listItemDao.setLookupStatusForList(
+            itemRepository.setLookupStatuses(
                 listId,
-                List.of(LookupStatus.IN_PROGRESS.name(), LookupStatus.QUEUED.name()),
-                LookupStatus.PENDING.name(),
+                List.of(LookupStatus.IN_PROGRESS, LookupStatus.QUEUED),
+                LookupStatus.PENDING,
                 now);
           } catch (Exception ignored) {
           }
         });
   }
 
+  @Override
   public boolean canPostNotifications() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
       return true;
     }
     return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
         == PackageManager.PERMISSION_GRANTED;
+  }
+
+  @Override
+  public Observable<OrganizingProgress> observeProgress(String listId) {
+    return progressStore.observe(listId);
+  }
+
+  @Override
+  public void resumeQueuedWalmartLookups() {
+    executor.execute(
+        () -> {
+          try {
+            for (ShoppingList list : listRepositoryProvider.get().getActive()) {
+              if (list == null || list.getId() == null) {
+                continue;
+              }
+              if (hasQueuedWalmartItems(list.getId())) {
+                startWalmartService(list.getId());
+              }
+            }
+          } catch (Exception ignored) {
+            // Resume is best effort; the lookup screen still offers a manual retry.
+          }
+        });
+  }
+
+  private boolean hasQueuedWalmartItems(String listId) {
+    for (ListItem item :
+        itemRepository.getByListAndLookupStatuses(listId, List.of(LookupStatus.QUEUED))) {
+      try {
+        Store store = item.getStoreId() == null ? null : storeRepository.getById(item.getStoreId());
+        if (store != null && store.getBrand() == StoreBrand.WALMART) {
+          return true;
+        }
+      } catch (Exception ignored) {
+        // Missing store: leave the item untouched.
+      }
+    }
+    return false;
+  }
+
+  private void startWalmartService(String listId) {
+    try {
+      Intent service = new Intent(context, WalmartLookupForegroundService.class);
+      service.putExtra(OrganizingContracts.EXTRA_LIST_ID, listId);
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context.startForegroundService(service);
+      } else {
+        context.startService(service);
+      }
+    } catch (Exception ignored) {
+      // If the platform blocks the start, the lookup screen still reports queued items.
+    }
   }
 }
