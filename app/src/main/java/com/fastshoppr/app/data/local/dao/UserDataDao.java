@@ -24,6 +24,7 @@ public interface UserDataDao {
     deleteShoppingLists();
     deleteSchedules();
     deleteAisleCache();
+    deleteAisleSigns();
     deleteStores();
     for (StoreEntity store : seedStores) {
       insertStore(store);
@@ -44,6 +45,9 @@ public interface UserDataDao {
 
   @Query("DELETE FROM aisle_cache")
   void deleteAisleCache();
+
+  @Query("DELETE FROM aisle_signs")
+  void deleteAisleSigns();
 
   @Query("DELETE FROM stores")
   void deleteStores();

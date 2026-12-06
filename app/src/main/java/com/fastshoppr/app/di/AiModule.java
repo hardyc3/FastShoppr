@@ -5,7 +5,14 @@
  */
 package com.fastshoppr.app.di;
 
+import com.fastshoppr.app.data.remote.ai.AisleSignGenAiClient;
+import com.fastshoppr.app.data.remote.ai.GeminiNanoAisleSignMatcher;
 import com.fastshoppr.app.data.remote.ai.GeminiNanoItemNameCleaner;
+import com.fastshoppr.app.data.remote.ai.MlKitAisleSignGenAiClient;
+import com.fastshoppr.app.domain.ai.AisleSignMatcher;
+import com.fastshoppr.app.domain.ai.AisleSignOutputValidator;
+import com.fastshoppr.app.domain.ai.AisleSignPromptBuilder;
+import com.fastshoppr.app.domain.ai.DeterministicAisleSignMatcher;
 import com.fastshoppr.app.domain.ai.ItemNameCleaner;
 import com.fastshoppr.app.domain.ai.ItemNameCleanerCoordinator;
 import com.fastshoppr.app.domain.ai.ItemNameOutputValidator;
@@ -27,10 +34,36 @@ public abstract class AiModule {
   @Singleton
   abstract ItemNameCleaner bindItemNameCleaner(GeminiNanoItemNameCleaner implementation);
 
+  @Binds
+  @Singleton
+  abstract AisleSignMatcher bindAisleSignMatcher(GeminiNanoAisleSignMatcher implementation);
+
+  @Binds
+  @Singleton
+  abstract AisleSignGenAiClient bindAisleSignGenAiClient(MlKitAisleSignGenAiClient implementation);
+
   @Provides
   @Singleton
   static ItemNameOutputValidator provideItemNameOutputValidator(Gson gson) {
     return new ItemNameOutputValidator(gson);
+  }
+
+  @Provides
+  @Singleton
+  static AisleSignPromptBuilder provideAisleSignPromptBuilder(Gson gson) {
+    return new AisleSignPromptBuilder(gson);
+  }
+
+  @Provides
+  @Singleton
+  static AisleSignOutputValidator provideAisleSignOutputValidator(Gson gson) {
+    return new AisleSignOutputValidator(gson);
+  }
+
+  @Provides
+  @Singleton
+  static DeterministicAisleSignMatcher provideDeterministicAisleSignMatcher() {
+    return new DeterministicAisleSignMatcher();
   }
 
   @Provides

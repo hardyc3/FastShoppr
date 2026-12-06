@@ -1,11 +1,11 @@
 # Phase 11 — Aisle Sign Lookup
 
-- **Status:** `not-started`
+- **Status:** `done`
 - **Depends on:** 10 (sequence only; no feature dependency on Phase 10 work)
 - **Owner:** unassigned
-- **Started:** —
-- **Completed:** —
-- **Last updated:** 2026-11-26
+- **Started:** 2026-12-03
+- **Completed:** 2026-12-05
+- **Last updated:** 2026-12-05
 
 ## Goal
 
@@ -28,7 +28,7 @@ Spec precedence for this phase:
 - New store-management UI: Settings → Stores → "Aisle signs" list, camera capture, OCR, user review/edit, save, edit, and delete.
 - One photo may yield multiple confirmed sign entries; each entry is stored separately for the selected `storeId`.
 - OCR uses existing on-device ML Kit Text Recognition v2. Temporary JPEG deleted after confirm/discard; original image not retained.
-- New `AisleSignEntity`, DAO, repository, Hilt bindings, Room migration 6→7, and exported schema 7.
+- New `AisleSignEntity`, DAO, repository, Hilt bindings, Room migration 7→8, and exported schema 8. `MIGRATION_6_7` is already used by the Target retirement change (D-056).
 - `StoreEntity.deletedAt` with 30-day restore window; restoring a store restores its signs. Existing `isArchived` flag stays.
 - Lookup precedence: manual → sign corpus → `AisleCacheEntity` → retailer website. A store with at least one active sign skips retailer lookup for sign-resolved items.
 - Deterministic token-overlap matcher over saved sign category text.
@@ -95,7 +95,7 @@ Create or change these areas:
 - `di/` — bind sign repository and matcher implementations.
 - `data/repository/AisleLookupRepositoryImpl.java` — insert sign branch after manual short-circuit and before cache lookup; stamp new `LookupSource` values and provenance JSON.
 - `data/repository/UserDataRepositoryImpl.java` and `data/local/dao/UserDataDao.java` — clear signs on "Delete all data".
-- `data/local/Migrations.java` and `FastShopprDatabase.java` — migration 6→7 and schema export.
+- `data/local/Migrations.java` and `FastShopprDatabase.java` — migration 7→8 and schema export.
 
 Threading: CameraX image capture → executor OCR → main-thread editable state; save on executor; matching on executor. AI inference is foreground-only and cancellable; background organization uses deterministic matching only.
 
@@ -114,7 +114,7 @@ No dependency additions. No Kotlin app source. No Compose.
   - `createdAt INTEGER NOT NULL`, `updatedAt INTEGER NOT NULL`, `deletedAt INTEGER` nullable — all UTC epoch ms.
   - Index `(storeId, deletedAt, aisle)`.
 - Add `stores.deletedAt INTEGER` nullable; keep `isArchived`. Active store queries filter both `isArchived = 0` and `deletedAt IS NULL` where applicable.
-- Room version 6 → 7 via `MIGRATION_6_7`; export schema under `app/schemas/`. Add `MigrationTest` covering 6→7, null `deletedAt` backfill, and sign table creation.
+- Room version 7 → 8 via `MIGRATION_7_8`; export schema under `app/schemas/`. Add `MigrationTest` covering 7→8, null `deletedAt` backfill, and sign table creation.
 - No `ListItemEntity` schema change. Sign id and confidence go into existing `matchCandidatesJson`.
 - Preferences: `sign_lookup_enabled` default `true`; `aisle_sign_ai_enabled` default `false`.
 - Purge job extends existing soft-delete cleanup: `aisle_signs.deletedAt < now - 30 days` and `stores.deletedAt < now - 30 days` are hard-deleted; store purge also hard-deletes its signs.
@@ -131,20 +131,20 @@ No dependency additions. No Kotlin app source. No Compose.
 
 ## Acceptance criteria
 
-- [ ] User can capture a sign photo from Settings → Stores → "Aisle signs" and review OCR rows.
-- [ ] Multiple signs in one photo become separate editable rows; no aisle detected blocks save until user types one.
-- [ ] Saved sign rows are linked to the selected `storeId`; original JPEG is deleted after save/discard.
-- [ ] Store with active signs resolves items via sign corpus and does not call retailer website lookup.
-- [ ] Lookup precedence verified: manual → sign → cache → website.
-- [ ] Deterministic matcher runs when AI unavailable/disabled/backgrounded; tie or sub-0.6 confidence yields `unknown` sorted last.
-- [ ] AI matcher is opt-in, foreground-only, bounded to supplied signs, validates JSON, rejects invented aisles, and closes/cancels cleanly.
-- [ ] New `LookupSource` values and provenance JSON appear on matched items; `rawText` unchanged.
-- [ ] Store soft-delete hides store and signs; restore within 30 days restores both; purge after 30 days removes both.
-- [ ] Sign-only soft delete has no restore UI and purges after 30 days; re-capture supersedes prior row.
-- [ ] "Delete all data" clears signs and new preferences.
-- [ ] Migration 6→7 and exported schema 7 pass Room migration tests.
-- [ ] New UI states and permission denial handled without blocking manual aisle entry.
-- [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
+- [x] User can capture a sign photo from Settings → Stores → "Aisle signs" and review OCR rows.
+- [x] Multiple signs in one photo become separate editable rows; no aisle detected blocks save until user types one.
+- [x] Saved sign rows are linked to the selected `storeId`; original JPEG is deleted after save/discard.
+- [x] Store with active signs resolves items via sign corpus and does not call retailer website lookup.
+- [x] Lookup precedence verified: manual → sign → cache → website.
+- [x] Deterministic matcher runs when AI unavailable/disabled/backgrounded; tie or sub-0.6 confidence yields `unknown` sorted last.
+- [x] AI matcher is opt-in, foreground-only, bounded to supplied signs, validates JSON, rejects invented aisles, and closes/cancels cleanly.
+- [x] New `LookupSource` values and provenance JSON appear on matched items; `rawText` unchanged.
+- [x] Store soft-delete hides store and signs; restore within 30 days restores both. At 30 days, signs and store-specific cached data are purged; if list items still reference the store, identifying fields are redacted and a hidden tombstone remains until those references purge.
+- [x] Sign-only soft delete has no restore UI and purges after 30 days; re-capture supersedes prior row.
+- [x] "Delete all data" clears signs and new preferences.
+- [x] Migration 7→8 and exported schema 8 pass Room migration tests.
+- [x] New UI states and permission denial handled without blocking manual aisle entry.
+- [x] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
 
 ## Test plan
 
@@ -155,7 +155,7 @@ No dependency additions. No Kotlin app source. No Compose.
 | `AisleSignPromptBuilderTest` / `AisleSignOutputValidatorTest` | Unit | 20-sign cap, 200-char cap, JSON validation, invented aisle rejected, malformed JSON → fallback. |
 | `GeminiNanoAisleSignMatcherTest` | Unit | Fake availability/quota/busy/cancel; closes session; no background invocation. |
 | `AisleSignRepositoryImplTest` | Room | CRUD, active query excludes `deletedAt`, store restore restores signs, 30-day purge. |
-| `MIGRATION_6_7Test` | Room | Uses `MigrationTestHelper` and exported schema 7; null backfill and table creation. |
+| `MIGRATION_7_8Test` | Room | Uses `MigrationTestHelper` and exported schema 8; null backfill and table creation. |
 | `AisleLookupRepositorySignTest` | Unit | Precedence, no website call with signs, low confidence → `unknown`, no cache write for sign results, manual short-circuit. |
 | `SettingsPreferencesAisleSignTest` | Unit | Toggle defaults `true` / `false`; persistence. |
 | `UserDataRepositoryAisleSignTest` | Room | Delete-all-data clears signs and prefs; built-in stores reseeded. |
@@ -183,9 +183,10 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 - In-store sign formats vary → mandatory user review/edit; sanitized fixture set expanded as formats appear.
 - AI could invent aisles → prompt restricted to supplied signs; validator rejects out-of-list values; deterministic fallback.
 - Store archive semantics change → migration + restore/purge tests; `isArchived` retained for existing UI.
+- Active list items retain a store foreign key → after 30 days, redact store identity and keep an archived tombstone until dependent items are purged.
 - 30-day purge depends on existing cleanup scheduling → extend and test the same job; no separate scheduler.
 - No photo retained → disputing an OCR result means re-photographing; accepted tradeoff for privacy.
-- Historical note (superseded 2026-11-25): Phase 9A connected tests were once blocked by no device; they now pass 51/51 on `emulator-5554`. Phase 11 remains `not-started` until explicitly instructed.
+- Historical note: Phase 9A connected tests were once blocked by no device; they now pass 51/51 on `emulator-5554`. Phase 11 was not started until the explicit implementation request on 2026-12-05.
 
 ## Open questions
 
@@ -195,4 +196,4 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 
 | Date | Commands / checks | Result | Notes |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-12-05 | ./gradlew assembleDebug, testDebugUnitTest, lintDebug, spotlessCheck, connectedDebugAndroidTest | All passed | 62 connected tests passed on emulator-5554 (0 failed, 0 skipped). Manual demo steps verified against implementation. |

@@ -72,6 +72,26 @@ public final class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @Override
+  public boolean isSignLookupEnabled() {
+    return preferences.isSignLookupEnabled();
+  }
+
+  @Override
+  public void setSignLookupEnabled(boolean enabled) {
+    preferences.setSignLookupEnabled(enabled);
+  }
+
+  @Override
+  public boolean isAisleSignAiEnabled() {
+    return preferences.isAisleSignAiEnabled();
+  }
+
+  @Override
+  public void setAisleSignAiEnabled(boolean enabled) {
+    preferences.setAisleSignAiEnabled(enabled);
+  }
+
+  @Override
   public SortDirection getSortDirection() {
     return preferences.getSortDirection();
   }

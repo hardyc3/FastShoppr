@@ -1,0 +1,79 @@
+/*
+ * FastShoppr
+ *
+ * Copyright (c) 2026 FastShoppr contributors.
+ */
+package com.fastshoppr.app.domain.ai;
+
+import com.fastshoppr.app.domain.model.AisleSign;
+import com.fastshoppr.app.domain.model.AisleSignMatch;
+import com.google.gson.Gson;
+import com.google.gson.JsonSyntaxException;
+import java.util.List;
+
+/** Rejects malformed or out-of-corpus GenAI output before it can affect item lookup. */
+public final class AisleSignOutputValidator {
+
+  private static final float MIN_CONFIDENCE = 0.6f;
+
+  private final Gson gson;
+
+  public AisleSignOutputValidator(Gson gson) {
+    this.gson = gson;
+  }
+
+  public AisleSignMatch validate(String output, List<AisleSign> signs) {
+    String json = extractJson(output);
+    if (json == null) {
+      return new AisleSignMatch.Unavailable();
+    }
+    ModelResponse response;
+    try {
+      response = gson.fromJson(json, ModelResponse.class);
+    } catch (JsonSyntaxException | IllegalStateException exception) {
+      return new AisleSignMatch.Unavailable();
+    }
+    if (response == null
+        || response.aisle == null
+        || response.signId == null
+        || response.confidence == null
+        || !Float.isFinite(response.confidence)
+        || response.confidence < 0.0f
+        || response.confidence > 1.0f) {
+      return new AisleSignMatch.Unavailable();
+    }
+    AisleSign matchingSign = null;
+    for (AisleSign sign : signs) {
+      if (sign.getId().equals(response.signId) && sign.getAisle().equals(response.aisle)) {
+        matchingSign = sign;
+        break;
+      }
+    }
+    if (matchingSign == null) {
+      return new AisleSignMatch.Unavailable();
+    }
+    if (response.confidence < MIN_CONFIDENCE) {
+      return new AisleSignMatch.NoMatch();
+    }
+    return new AisleSignMatch.Matched(
+        matchingSign.getId(),
+        matchingSign.getAisle(),
+        matchingSign.getBay() == null ? "" : matchingSign.getBay(),
+        response.confidence,
+        true);
+  }
+
+  private static String extractJson(String output) {
+    if (output == null) {
+      return null;
+    }
+    String trimmed = output.trim();
+    return trimmed.startsWith("{") && trimmed.endsWith("}") ? trimmed : null;
+  }
+
+  private static final class ModelResponse {
+    private String aisle;
+    private Float confidence;
+    private String signId;
+  }
+}

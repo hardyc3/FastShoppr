@@ -140,6 +140,30 @@
         <action
             android:id="@+id/action_settings_to_schedule"
             app:destination="@id/schedule" />
+        <action
+            android:id="@+id/action_settings_to_aisle_signs"
+            app:destination="@id/aisle_signs" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/aisle_signs"
+        android:name="com.fastshoppr.app.ui.settings.AisleSignsFragment"
+        android:label="@string/aisle_signs_title">
+        <argument
+            android:name="storeId"
+            app:argType="string" />
+        <action
+            android:id="@+id/action_aisle_signs_to_capture"
+            app:destination="@id/aisle_sign_capture" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/aisle_sign_capture"
+        android:name="com.fastshoppr.app.ui.settings.AisleSignCaptureFragment"
+        android:label="@string/aisle_sign_capture_title">
+        <argument
+            android:name="storeId"
+            app:argType="string" />
     </fragment>
 
     <fragment

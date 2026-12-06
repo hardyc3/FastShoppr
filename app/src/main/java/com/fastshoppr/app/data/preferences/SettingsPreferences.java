@@ -18,6 +18,8 @@ public final class SettingsPreferences {
   private static final String KEY_NOTIFICATIONS_ENABLED = "notifications_enabled";
   private static final String KEY_BACKGROUND_ORGANIZING_ENABLED = "background_organizing_enabled";
   private static final String KEY_AI_CLEANUP_ENABLED = "ai_cleanup_enabled";
+  private static final String KEY_SIGN_LOOKUP_ENABLED = "sign_lookup_enabled";
+  private static final String KEY_AISLE_SIGN_AI_ENABLED = "aisle_sign_ai_enabled";
   private static final String KEY_SORT_DIRECTION = "sort_direction";
   private static final String KEY_LAST_CALENDAR_MONTH = "last_calendar_month";
   private static final String KEY_ONBOARDING_COMPLETED = "onboarding_completed";
@@ -67,6 +69,22 @@ public final class SettingsPreferences {
 
   public void setAiCleanupEnabled(boolean enabled) {
     preferences.edit().putBoolean(KEY_AI_CLEANUP_ENABLED, enabled).apply();
+  }
+
+  public boolean isSignLookupEnabled() {
+    return preferences.getBoolean(KEY_SIGN_LOOKUP_ENABLED, true);
+  }
+
+  public void setSignLookupEnabled(boolean enabled) {
+    preferences.edit().putBoolean(KEY_SIGN_LOOKUP_ENABLED, enabled).apply();
+  }
+
+  public boolean isAisleSignAiEnabled() {
+    return preferences.getBoolean(KEY_AISLE_SIGN_AI_ENABLED, false);
+  }
+
+  public void setAisleSignAiEnabled(boolean enabled) {
+    preferences.edit().putBoolean(KEY_AISLE_SIGN_AI_ENABLED, enabled).apply();
   }
 
   public SortDirection getSortDirection() {

@@ -25,14 +25,14 @@ Spec precedence for this phase:
 - Existing invariants remain: `rawText` is never overwritten, manual aisle/bay always wins, unknown aisles sort last, all timestamps are UTC epoch milliseconds, active queries exclude soft deletes, and soft-deleted data remains restorable for 30 days before purge.
 - No pricing work is included. Former pricing phases were removed by D-057.
 - Completed phase files that still state 60 days are historical; D-058 supersedes those statements.
-- D-059 adds no brand-removal migration because the app is unpublished, so this phase's rejection table uses Room version 8 (`MIGRATION_7_8`).
+- D-059 adds no brand-removal migration because the app is unpublished. Phase 11 now uses Room version 8, so this phase's rejection table uses Room version 9 (`MIGRATION_8_9`).
 
 ## In scope
 
 - Change the single cache TTL constant from 60 days to 90 days. Keep expired entries usable offline with the existing stale indicator.
 - Write `AisleCacheEntity` rows for all successful sources: Walmart WebView, shared search-first HTTP, Phase 11 aisle-sign results, and manual aisle entry from every existing manual path.
 - Treat manual aisle rows as authoritative; automatic and sign lookups must not overwrite them until the user invalidates them or the TTL expires.
-- New `RejectedAisleResultEntity`, DAO, repository, Hilt binding, and migration 7→8 with exported schema 8.
+- New `RejectedAisleResultEntity`, DAO, repository, Hilt binding, and migration 8→9 with exported schema 9.
 - Reuse the existing inline **Not right?** action. Candidate picker gains a trailing “Mark aisle incorrect” action; the existing Set aisle dialog gains a confirmation step and an optional correct-aisle field.
 - Marking an aisle incorrect invalidates the shared cache row for `storeId + normalizedQuery`, stores a rejected-result fingerprint, and optionally writes a `MANUAL` cache row from the user's correction.
 - Rejected fingerprints gate sign, cache, and website results on every lookup, including force refresh. Manual aisle entry is never gated.
@@ -97,7 +97,7 @@ Create or change these areas:
 - `data/repository/SetItemAisleUseCase` call sites / `UpdateItemUseCase` — route all manual aisle saves through one cache-writing domain path.
 - `data/local/entity/RejectedAisleResultEntity.java`, `data/local/dao/RejectedAisleResultDao.java`, `data/repository/RejectedAisleResultRepositoryImpl.java`.
 - `di/DatabaseModule.java`, `di/RepositoryModule.java` — migrate/bind the new DAO and repository.
-- `data/local/Migrations.java`, `FastShopprDatabase.java` — migration 7→8 and exported schema 8.
+- `data/local/Migrations.java`, `FastShopprDatabase.java` — migration 8→9 and exported schema 9.
 - `domain/usecase/CleanUpExpiredDataUseCase.java` and `data/local/dao/UserDataDao.java` — purge expired rejections and clear them on delete-all.
 - `ui/listdetail/ListDetailViewModel.java`, `ListDetailFragment.java`, `ListDetailAdapter.java`, `ListDetailUiEvent.java`, `ItemActionEvent`, `ReviewLookupCandidatesUseCase.java` — candidate-picker action, correction dialog event, confirmation, and chip state.
 - `res/menu/menu_item_actions.xml`, `res/layout/item_list_item_row.xml`, `res/layout/dialog_set_aisle.xml`, `res/values/strings.xml` — labels, content descriptions, and confirmation copy. No new navigation destination.
@@ -116,7 +116,7 @@ Threading: database and fingerprint work on the existing executor; LiveData stat
   - Unique index `(storeId, normalizedQuery, fingerprint)`.
   - Index `(storeId, normalizedQuery, expiresAt, deletedAt)`.
   - Keep at most five active rows per `(storeId, normalizedQuery)`, newest by `rejectedAt`.
-- Room version 7 → 8 via `MIGRATION_7_8`; export schema under `app/schemas/`. Add `MigrationTest` covering 7→8 and table creation.
+- Room version 8 → 9 via `MIGRATION_8_9`; export schema under `app/schemas/`. Add `MigrationTest` covering 8→9 and table creation.
 - Store soft-delete sets `deletedAt` on rejection rows; restore clears it; purge after 30 days removes it. Expired rejection rows (`expiresAt < now`) purge on the existing daily cleanup job regardless of `deletedAt`.
 - No `ListItemEntity` schema change. Correction clears existing fields through `MarkAisleIncorrectUseCase`.
 - No new SharedPreferences key.
@@ -144,7 +144,7 @@ Threading: database and fingerprint work on the existing executor; LiveData stat
 - [ ] Lookup precedence is manual → sign → cache → website; rejection rows gate sign/cache/website but never manual entry.
 - [ ] Force refresh bypasses cache but still refuses to apply a rejected fingerprint; the item stays `NEEDS_REVIEW` or `NOT_FOUND` with manual entry available.
 - [ ] Sign results are suppressed by rejection rows and write cache when accepted.
-- [ ] Migration 7→8 and exported schema 8 pass Room migration tests.
+- [ ] Migration 8→9 and exported schema 9 pass Room migration tests.
 - [ ] `rawText` is unchanged by every cache, correction, and rejection path.
 - [ ] New UI states have TalkBack labels/content descriptions; manual entry remains available on every failure path.
 - [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
@@ -156,7 +156,7 @@ Threading: database and fingerprint work on the existing executor; LiveData stat
 | `AisleCacheTtlTest` | Unit | 90-day expiry via injected `Clock`; write resets expiry; stale offline fallback unchanged. |
 | `AisleResultFingerprintTest` | Unit | Stable fields, `source` excluded, null bay/product handling. |
 | `RejectedAisleResultRepositoryTest` | Room | Unique triple, five-row cap, 90-day expiry query, soft delete, store restore, purge, delete-all. |
-| `MIGRATION_7_8Test` | Room | Uses `MigrationTestHelper` and exported schema 8; verifies `rejected_lookup_results` and indexes. |
+| `MIGRATION_8_9Test` | Room | Uses `MigrationTestHelper` and exported schema 9; verifies `rejected_lookup_results` and indexes. |
 | `AisleLookupRepositoryCacheTest` | Unit | WebView/HTTP/sign/manual cache writes; manual authority; no rekey; stale cache behavior. |
 | `AisleLookupRepositoryRejectionTest` | Unit | Sign/cache/website gating, force refresh gating, manual bypass, different fingerprint accepted. |
 | `MarkAisleIncorrectUseCaseTest` | Unit | Cache invalidation, item-field cleanup, `NOT_FOUND`, rejection add/refresh, optional manual save. |
@@ -186,7 +186,7 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 - Cache writes normalize `source` to `CACHE` → fingerprint excludes `source` so cache hits and fresh website results are treated as the same rejected result.
 - Rejection rows live separately from cache rows → invalidating cache preserves suppression; delete-all and cleanup must clear both.
 - TTL change from 60 to 90 days → D-058 supersedes D-051; tests use an injected clock and assert the new value.
-- Phase 11 is still `not-started` when this phase is authored → dependency is sequence only; this file supersedes Phase 11's “no cache write for sign results” test note.
+- Historical at authoring: Phase 11 was `not-started`; dependency is sequence only. This file supersedes Phase 11's “no cache write for sign results” test note.
 - Store deletion is restricted while cache rows reference it → rejection rows use the same FK and lifecycle; archive remains the user-facing path.
 - No new network access is added → rate limits and block handling stay unchanged.
 
