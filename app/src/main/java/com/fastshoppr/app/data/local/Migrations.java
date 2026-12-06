@@ -227,5 +227,31 @@ public final class Migrations {
         }
       };
 
+  public static final Migration MIGRATION_7_8 =
+      new Migration(7, 8) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+          database.execSQL("ALTER TABLE `stores` ADD COLUMN `deletedAt` INTEGER");
+          database.execSQL(
+              "CREATE TABLE IF NOT EXISTS `aisle_signs` ("
+                  + "`id` TEXT NOT NULL, "
+                  + "`storeId` TEXT NOT NULL, "
+                  + "`rawOcrText` TEXT NOT NULL, "
+                  + "`normalizedTokensJson` TEXT NOT NULL, "
+                  + "`aisle` TEXT NOT NULL, "
+                  + "`bay` TEXT, "
+                  + "`confidence` REAL NOT NULL, "
+                  + "`createdAt` INTEGER NOT NULL, "
+                  + "`updatedAt` INTEGER NOT NULL, "
+                  + "`deletedAt` INTEGER, "
+                  + "PRIMARY KEY(`id`), "
+                  + "FOREIGN KEY(`storeId`) REFERENCES `stores`(`id`) "
+                  + "ON UPDATE NO ACTION ON DELETE RESTRICT)");
+          database.execSQL(
+              "CREATE INDEX IF NOT EXISTS `index_aisle_signs_storeId_deletedAt_aisle` "
+                  + "ON `aisle_signs` (`storeId`, `deletedAt`, `aisle`)");
+        }
+      };
+
   private Migrations() {}
 }

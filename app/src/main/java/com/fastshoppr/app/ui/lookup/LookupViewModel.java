@@ -28,6 +28,7 @@ import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
+import com.fastshoppr.app.domain.usecase.LookupItemUseCase;
 import com.fastshoppr.app.domain.usecase.RequestPermissionUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
@@ -41,6 +42,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import javax.inject.Inject;
 
@@ -66,6 +69,8 @@ public final class LookupViewModel extends ViewModel {
   private final RequestPermissionUseCase permissionResolver;
   private final SavedStateHandle savedStateHandle;
   private final Clock clock;
+  private final LookupItemUseCase lookupItemUseCase;
+  private final List<CompletableFuture<?>> foregroundSignMatches = new CopyOnWriteArrayList<>();
 
   private final MutableLiveData<String> storeContext = new MutableLiveData<>("");
   private final MutableLiveData<StoreBrand> missingBranch = new MutableLiveData<>(null);
@@ -83,6 +88,41 @@ public final class LookupViewModel extends ViewModel {
   private boolean lastPermissionGranted;
   private boolean lastShouldShowRationale;
   private long lastContextLoadMs;
+  private int signPreflightGeneration;
+  private boolean signPreflightRunning;
+
+  public LookupViewModel(
+      ListItemRepository itemRepository,
+      StoreRepository storeRepository,
+      SettingsRepository settingsRepository,
+      GetSelectedStoresUseCase getSelectedStores,
+      StoreContextFormatter storeContextFormatter,
+      OrganizingScheduler scheduler,
+      OrganizingProgressStore progressStore,
+      ExecutorService executor,
+      NotificationPermissionStatus notificationPermissionStatus,
+      PermissionStatus permissionStatus,
+      PermissionRequester permissionRequester,
+      RequestPermissionUseCase permissionResolver,
+      Clock clock,
+      SavedStateHandle savedStateHandle) {
+    this(
+        itemRepository,
+        storeRepository,
+        settingsRepository,
+        getSelectedStores,
+        storeContextFormatter,
+        scheduler,
+        progressStore,
+        executor,
+        notificationPermissionStatus,
+        permissionStatus,
+        permissionRequester,
+        permissionResolver,
+        clock,
+        savedStateHandle,
+        null);
+  }
 
   @Inject
   public LookupViewModel(
@@ -99,7 +139,8 @@ public final class LookupViewModel extends ViewModel {
       PermissionRequester permissionRequester,
       RequestPermissionUseCase permissionResolver,
       Clock clock,
-      SavedStateHandle savedStateHandle) {
+      SavedStateHandle savedStateHandle,
+      LookupItemUseCase lookupItemUseCase) {
     this.itemRepository = itemRepository;
     this.storeRepository = storeRepository;
     this.settingsRepository = settingsRepository;
@@ -114,6 +155,7 @@ public final class LookupViewModel extends ViewModel {
     this.permissionResolver = permissionResolver;
     this.clock = clock;
     this.savedStateHandle = savedStateHandle;
+    this.lookupItemUseCase = lookupItemUseCase;
     this.listId = Objects.requireNonNull(savedStateHandle.get(NavArguments.LIST_ID));
     permissionPreviouslyRequested =
         Boolean.TRUE.equals(savedStateHandle.get(KEY_PERMISSION_PREVIOUSLY_REQUESTED));
@@ -172,11 +214,6 @@ public final class LookupViewModel extends ViewModel {
 
   public LiveData<SingleEvent<PermissionAction>> getPermissionActions() {
     return permissionActions;
-  }
-
-  @Override
-  protected void onCleared() {
-    progressRegistration.close();
   }
 
   /** Reads notification permission through the domain port before starting organization. */
@@ -289,7 +326,52 @@ public final class LookupViewModel extends ViewModel {
   }
 
   public void organizeNow() {
-    scheduler.organizeNow(listId);
+    if (lookupItemUseCase == null || signPreflightRunning) {
+      if (!signPreflightRunning) {
+        scheduler.organizeNow(listId);
+      }
+      return;
+    }
+    signPreflightRunning = true;
+    int generation = ++signPreflightGeneration;
+    CompletableFuture<Void> chain =
+        CompletableFuture.supplyAsync(() -> itemRepository.getByList(listId), executor)
+            .thenCompose(
+                items -> {
+                  CompletableFuture<Void> sequential = CompletableFuture.completedFuture(null);
+                  for (ListItem item : items) {
+                    if (item == null
+                        || item.isDeleted()
+                        || item.getLookupSource()
+                            == com.fastshoppr.app.domain.model.LookupSource.MANUAL
+                        || (item.getLookupStatus() != LookupStatus.PENDING
+                            && item.getLookupStatus() != LookupStatus.QUEUED
+                            && item.getLookupStatus() != LookupStatus.IN_PROGRESS)) {
+                      continue;
+                    }
+                    sequential =
+                        sequential.thenCompose(
+                            ignored -> {
+                              CompletableFuture<Boolean> matching =
+                                  lookupItemUseCase.matchAisleSignFromForeground(item.getId());
+                              foregroundSignMatches.add(matching);
+                              return matching
+                                  .handle((matched, error) -> (Void) null)
+                                  .whenComplete(
+                                      (ignoredResult, error) ->
+                                          foregroundSignMatches.remove(matching));
+                            });
+                  }
+                  return sequential;
+                });
+    foregroundSignMatches.add(chain);
+    chain.whenComplete(
+        (ignored, error) -> {
+          signPreflightRunning = false;
+          if (generation == signPreflightGeneration) {
+            scheduler.organizeNow(listId);
+          }
+        });
   }
 
   public void retryFailed() {
@@ -297,7 +379,33 @@ public final class LookupViewModel extends ViewModel {
   }
 
   public void cancel() {
+    cancelForegroundPreflight(false);
     scheduler.cancel(listId);
+  }
+
+  /**
+   * Cancels foreground AI when the screen stops; remaining work continues in deterministic mode.
+   */
+  public void onScreenStopped() {
+    cancelForegroundPreflight(true);
+  }
+
+  private void cancelForegroundPreflight(boolean continueInBackground) {
+    if (!signPreflightRunning) {
+      return;
+    }
+    signPreflightRunning = false;
+    signPreflightGeneration++;
+    for (CompletableFuture<?> future : foregroundSignMatches) {
+      future.cancel(true);
+    }
+    foregroundSignMatches.clear();
+    if (lookupItemUseCase != null) {
+      lookupItemUseCase.cancelForegroundSignMatching();
+    }
+    if (continueInBackground) {
+      scheduler.organizeNow(listId);
+    }
   }
 
   public boolean canPostNotifications() {
@@ -370,5 +478,11 @@ public final class LookupViewModel extends ViewModel {
     } catch (Exception ignored) {
     }
     return null;
+  }
+
+  @Override
+  protected void onCleared() {
+    progressRegistration.close();
+    cancelForegroundPreflight(false);
   }
 }

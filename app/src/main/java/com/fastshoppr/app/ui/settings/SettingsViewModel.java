@@ -13,9 +13,11 @@ import com.fastshoppr.app.domain.model.AiAvailability;
 import com.fastshoppr.app.domain.model.InkData;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.RecognizedLine;
+import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.InkRecognitionRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
+import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.usecase.DeleteAllDataUseCase;
 import com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
@@ -71,21 +73,30 @@ public final class SettingsViewModel extends ViewModel {
 
   public static final class SettingsUiState {
     private final boolean aiCleanupEnabled;
+    private final boolean signLookupEnabled;
+    private final boolean aisleSignAiEnabled;
     private final AiStatus aiStatus;
     private final long downloadedBytes;
     private final Map<StoreBrand, NearbyStore> selectedStores;
+    private final List<Store> stores;
     private final InkModelDeleteStatus inkModelDeleteStatus;
 
     SettingsUiState(
         boolean aiCleanupEnabled,
+        boolean signLookupEnabled,
+        boolean aisleSignAiEnabled,
         AiStatus aiStatus,
         long downloadedBytes,
         Map<StoreBrand, NearbyStore> selectedStores,
+        List<Store> stores,
         InkModelDeleteStatus inkModelDeleteStatus) {
       this.aiCleanupEnabled = aiCleanupEnabled;
+      this.signLookupEnabled = signLookupEnabled;
+      this.aisleSignAiEnabled = aisleSignAiEnabled;
       this.aiStatus = aiStatus;
       this.downloadedBytes = downloadedBytes;
       this.selectedStores = selectedStores;
+      this.stores = stores;
       this.inkModelDeleteStatus = inkModelDeleteStatus;
     }
 
@@ -97,12 +108,24 @@ public final class SettingsViewModel extends ViewModel {
       return aiStatus;
     }
 
+    public boolean isSignLookupEnabled() {
+      return signLookupEnabled;
+    }
+
+    public boolean isAisleSignAiEnabled() {
+      return aisleSignAiEnabled;
+    }
+
     public long getDownloadedBytes() {
       return downloadedBytes;
     }
 
     public Map<StoreBrand, NearbyStore> getSelectedStores() {
       return selectedStores;
+    }
+
+    public List<Store> getStores() {
+      return stores;
     }
 
     public InkModelDeleteStatus getInkModelDeleteStatus() {
@@ -116,6 +139,7 @@ public final class SettingsViewModel extends ViewModel {
   private final ForgetSelectedStoreUseCase forgetSelectedStore;
   private final GetSelectedStoresUseCase getSelectedStores;
   private final InkRecognitionRepository inkRecognitionRepository;
+  private final StoreRepository storeRepository;
   private final ExecutorService executor;
 
   private final MutableLiveData<SettingsUiState> state = new MutableLiveData<>();
@@ -125,11 +149,70 @@ public final class SettingsViewModel extends ViewModel {
   private final MutableLiveData<SingleEvent<Boolean>> inkModelDeleteEvent = new MutableLiveData<>();
 
   private boolean aiCleanupEnabled;
+  private boolean signLookupEnabled;
+  private boolean aisleSignAiEnabled;
   private AiStatus aiStatus = AiStatus.CHECKING;
   private long downloadedBytes;
   private Map<StoreBrand, NearbyStore> selectedStores = Collections.emptyMap();
+  private List<Store> stores = List.of();
   private InkModelDeleteStatus inkModelDeleteStatus = InkModelDeleteStatus.IDLE;
   private int generation;
+
+  public SettingsViewModel(
+      SettingsRepository settingsRepository,
+      ItemNameCleanerCoordinator cleanerCoordinator,
+      DeleteAllDataUseCase deleteAllDataUseCase,
+      ForgetSelectedStoreUseCase forgetSelectedStore,
+      GetSelectedStoresUseCase getSelectedStores,
+      InkRecognitionRepository inkRecognitionRepository) {
+    this(
+        settingsRepository,
+        cleanerCoordinator,
+        deleteAllDataUseCase,
+        forgetSelectedStore,
+        getSelectedStores,
+        inkRecognitionRepository,
+        null,
+        null);
+  }
+
+  public SettingsViewModel(
+      SettingsRepository settingsRepository,
+      ItemNameCleanerCoordinator cleanerCoordinator,
+      DeleteAllDataUseCase deleteAllDataUseCase,
+      ForgetSelectedStoreUseCase forgetSelectedStore,
+      GetSelectedStoresUseCase getSelectedStores,
+      InkRecognitionRepository inkRecognitionRepository,
+      StoreRepository storeRepository) {
+    this(
+        settingsRepository,
+        cleanerCoordinator,
+        deleteAllDataUseCase,
+        forgetSelectedStore,
+        getSelectedStores,
+        inkRecognitionRepository,
+        storeRepository,
+        null);
+  }
+
+  public SettingsViewModel(
+      SettingsRepository settingsRepository,
+      ItemNameCleanerCoordinator cleanerCoordinator,
+      DeleteAllDataUseCase deleteAllDataUseCase,
+      ForgetSelectedStoreUseCase forgetSelectedStore,
+      GetSelectedStoresUseCase getSelectedStores,
+      InkRecognitionRepository inkRecognitionRepository,
+      ExecutorService executor) {
+    this(
+        settingsRepository,
+        cleanerCoordinator,
+        deleteAllDataUseCase,
+        forgetSelectedStore,
+        getSelectedStores,
+        inkRecognitionRepository,
+        null,
+        executor);
+  }
 
   @Inject
   public SettingsViewModel(
@@ -139,6 +222,7 @@ public final class SettingsViewModel extends ViewModel {
       ForgetSelectedStoreUseCase forgetSelectedStore,
       GetSelectedStoresUseCase getSelectedStores,
       InkRecognitionRepository inkRecognitionRepository,
+      StoreRepository storeRepository,
       ExecutorService executor) {
     this.settingsRepository = settingsRepository;
     this.cleanerCoordinator = cleanerCoordinator;
@@ -146,8 +230,11 @@ public final class SettingsViewModel extends ViewModel {
     this.forgetSelectedStore = forgetSelectedStore;
     this.getSelectedStores = getSelectedStores;
     this.inkRecognitionRepository = inkRecognitionRepository;
+    this.storeRepository = storeRepository;
     this.executor = executor;
     this.aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
+    this.signLookupEnabled = settingsRepository.isSignLookupEnabled();
+    this.aisleSignAiEnabled = settingsRepository.isAisleSignAiEnabled();
     refreshStoreState();
     state.setValue(currentState());
   }
@@ -167,7 +254,26 @@ public final class SettingsViewModel extends ViewModel {
         forgetSelectedStore,
         getSelectedStores,
         NO_OP_INK_REPOSITORY,
+        null,
         executor);
+  }
+
+  public SettingsViewModel(
+      SettingsRepository settingsRepository,
+      ItemNameCleanerCoordinator cleanerCoordinator,
+      DeleteAllDataUseCase deleteAllDataUseCase,
+      ForgetSelectedStoreUseCase forgetSelectedStore,
+      GetSelectedStoresUseCase getSelectedStores,
+      StoreRepository storeRepository) {
+    this(
+        settingsRepository,
+        cleanerCoordinator,
+        deleteAllDataUseCase,
+        forgetSelectedStore,
+        getSelectedStores,
+        NO_OP_INK_REPOSITORY,
+        storeRepository,
+        null);
   }
 
   public LiveData<SettingsUiState> getState() {
@@ -224,6 +330,9 @@ public final class SettingsViewModel extends ViewModel {
             (ignored, error) -> {
               deleteEvent.postValue(new SingleEvent<>(error == null));
               if (error == null) {
+                aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
+                signLookupEnabled = settingsRepository.isSignLookupEnabled();
+                aisleSignAiEnabled = settingsRepository.isAisleSignAiEnabled();
                 refreshStoreState();
                 publish();
               }
@@ -249,6 +358,18 @@ public final class SettingsViewModel extends ViewModel {
   public void setAiCleanupEnabled(boolean enabled) {
     aiCleanupEnabled = enabled;
     settingsRepository.setAiCleanupEnabled(enabled);
+    publish();
+  }
+
+  public void setSignLookupEnabled(boolean enabled) {
+    signLookupEnabled = enabled;
+    settingsRepository.setSignLookupEnabled(enabled);
+    publish();
+  }
+
+  public void setAisleSignAiEnabled(boolean enabled) {
+    aisleSignAiEnabled = enabled;
+    settingsRepository.setAisleSignAiEnabled(enabled);
     publish();
   }
 
@@ -300,11 +421,18 @@ public final class SettingsViewModel extends ViewModel {
   }
 
   private void refreshStoreState() {
-    executor.execute(
-        () -> {
-          selectedStores = getSelectedStores.execute();
-          publish();
-        });
+    selectedStores = getSelectedStores.execute();
+    if (storeRepository != null) {
+      if (executor == null) {
+        stores = List.copyOf(storeRepository.getActive());
+      } else {
+        executor.execute(
+            () -> {
+              stores = List.copyOf(storeRepository.getActive());
+              publish();
+            });
+      }
+    }
   }
 
   private AiStatus mapAvailability(AiAvailability availability, Throwable error) {
@@ -332,7 +460,14 @@ public final class SettingsViewModel extends ViewModel {
 
   private SettingsUiState currentState() {
     return new SettingsUiState(
-        aiCleanupEnabled, aiStatus, downloadedBytes, selectedStores, inkModelDeleteStatus);
+        aiCleanupEnabled,
+        signLookupEnabled,
+        aisleSignAiEnabled,
+        aiStatus,
+        downloadedBytes,
+        selectedStores,
+        stores,
+        inkModelDeleteStatus);
   }
 
   @Override

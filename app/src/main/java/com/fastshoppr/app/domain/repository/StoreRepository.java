@@ -30,5 +30,11 @@ public interface StoreRepository {
 
   void restore(String id);
 
+  void softDelete(String id);
+
+  void restoreDeleted(String id);
+
+  int purgeDeletedBefore(long cutoffMillis);
+
   void delete(String id);
 }

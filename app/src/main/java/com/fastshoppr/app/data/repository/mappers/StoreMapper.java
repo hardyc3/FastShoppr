@@ -26,6 +26,7 @@ public final class StoreMapper {
         store.isCustom(),
         store.isDefault(),
         store.isArchived(),
+        store.getDeletedAt(),
         store.getCreatedAt(),
         store.getUpdatedAt());
   }
@@ -44,6 +45,7 @@ public final class StoreMapper {
         entity.isCustom,
         entity.isDefault,
         entity.isArchived,
+        entity.deletedAt,
         entity.createdAt,
         entity.updatedAt);
   }

@@ -18,9 +18,11 @@ import androidx.navigation.Navigation;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentSettingsBinding;
 import com.fastshoppr.app.domain.model.NearbyStore;
+import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.ui.common.StoreBrandLabel;
 import com.fastshoppr.app.ui.navigation.NavArguments;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.google.android.material.snackbar.Snackbar;
@@ -58,6 +60,10 @@ public final class SettingsFragment extends Fragment {
 
     binding.switchAiCleanup.setOnCheckedChangeListener(
         (buttonView, isChecked) -> viewModel.setAiCleanupEnabled(isChecked));
+    binding.switchSignLookup.setOnCheckedChangeListener(
+        (buttonView, isChecked) -> viewModel.setSignLookupEnabled(isChecked));
+    binding.switchAisleSignAi.setOnCheckedChangeListener(
+        (buttonView, isChecked) -> viewModel.setAisleSignAiEnabled(isChecked));
     binding.btnDownloadModel.setOnClickListener(v -> viewModel.downloadModel());
     binding.btnDeleteInkModel.setOnClickListener(v -> viewModel.deleteInkModel());
     binding.btnOpenSchedule.setOnClickListener(
@@ -221,6 +227,40 @@ public final class SettingsFragment extends Fragment {
     binding.btnDeleteInkModel.setEnabled(
         state.getInkModelDeleteStatus() != SettingsViewModel.InkModelDeleteStatus.DELETING);
     binding.storeSummary.setText(formatStoreSummary(state));
+    renderSignStores(state.getStores());
+    if (binding.switchSignLookup.isChecked() != state.isSignLookupEnabled()) {
+      binding.switchSignLookup.setOnCheckedChangeListener(null);
+      binding.switchSignLookup.setChecked(state.isSignLookupEnabled());
+      binding.switchSignLookup.setOnCheckedChangeListener(
+          (buttonView, isChecked) -> viewModel.setSignLookupEnabled(isChecked));
+    }
+    if (binding.switchAisleSignAi.isChecked() != state.isAisleSignAiEnabled()) {
+      binding.switchAisleSignAi.setOnCheckedChangeListener(null);
+      binding.switchAisleSignAi.setChecked(state.isAisleSignAiEnabled());
+      binding.switchAisleSignAi.setOnCheckedChangeListener(
+          (buttonView, isChecked) -> viewModel.setAisleSignAiEnabled(isChecked));
+    }
+    binding.switchAisleSignAi.setEnabled(state.isSignLookupEnabled());
+  }
+
+  private void renderSignStores(List<Store> stores) {
+    binding.aisleSignStores.removeAllViews();
+    if (stores == null || stores.isEmpty()) {
+      binding.aisleSignStores.setContentDescription(getString(R.string.aisle_sign_no_stores));
+      return;
+    }
+    for (Store store : stores) {
+      MaterialButton button = new MaterialButton(requireContext());
+      button.setText(getString(R.string.aisle_sign_store_action, store.getName()));
+      button.setContentDescription(
+          getString(R.string.aisle_sign_store_action_accessibility, store.getName()));
+      button.setOnClickListener(
+          view ->
+              Navigation.findNavController(view)
+                  .navigate(
+                      R.id.action_settings_to_aisle_signs, NavArguments.forStore(store.getId())));
+      binding.aisleSignStores.addView(button);
+    }
   }
 
   private String formatStoreSummary(SettingsViewModel.SettingsUiState state) {

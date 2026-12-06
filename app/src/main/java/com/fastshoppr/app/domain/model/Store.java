@@ -22,6 +22,7 @@ public final class Store {
   private final boolean isCustom;
   private final boolean isDefault;
   private final boolean isArchived;
+  private final Long deletedAt;
   private final long createdAt;
   private final long updatedAt;
 
@@ -40,6 +41,40 @@ public final class Store {
       boolean isArchived,
       long createdAt,
       long updatedAt) {
+    this(
+        id,
+        brand,
+        name,
+        addressLine,
+        city,
+        state,
+        postalCode,
+        latitude,
+        longitude,
+        isCustom,
+        isDefault,
+        isArchived,
+        null,
+        createdAt,
+        updatedAt);
+  }
+
+  public Store(
+      String id,
+      StoreBrand brand,
+      String name,
+      String addressLine,
+      String city,
+      String state,
+      String postalCode,
+      Double latitude,
+      Double longitude,
+      boolean isCustom,
+      boolean isDefault,
+      boolean isArchived,
+      Long deletedAt,
+      long createdAt,
+      long updatedAt) {
     this.id = requireId(id, "store id");
     this.brand = Objects.requireNonNull(brand, "brand must not be null");
     this.name = requireText(name, "store name");
@@ -52,6 +87,10 @@ public final class Store {
     this.isCustom = isCustom;
     this.isDefault = isDefault;
     this.isArchived = isArchived;
+    if (deletedAt != null && deletedAt < 0) {
+      throw new IllegalArgumentException("deletedAt must not be negative");
+    }
+    this.deletedAt = deletedAt;
     this.createdAt = requireTimestamp(createdAt, "createdAt");
     this.updatedAt = requireTimestamp(updatedAt, "updatedAt");
   }
@@ -137,6 +176,14 @@ public final class Store {
 
   public boolean isArchived() {
     return isArchived;
+  }
+
+  public Long getDeletedAt() {
+    return deletedAt;
+  }
+
+  public boolean isDeleted() {
+    return deletedAt != null;
   }
 
   public long getCreatedAt() {

@@ -28,6 +28,11 @@ public interface AisleCacheDao {
   @Query("DELETE FROM aisle_cache WHERE storeId = :storeId")
   int deleteByStore(String storeId);
 
+  @Query(
+      "DELETE FROM aisle_cache WHERE storeId IN "
+          + "(SELECT id FROM stores WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff)")
+  int deleteByDeletedStoresBefore(long cutoff);
+
   @Query("DELETE FROM aisle_cache WHERE expiresAt < :nowMillis")
   int deleteExpired(long nowMillis);
 }
