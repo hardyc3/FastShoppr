@@ -56,6 +56,12 @@ public final class StoreRepositoryImpl implements StoreRepository {
   }
 
   @Override
+  public List<Store> getDeletedWithinRestoreWindow() {
+    long cutoff = clock.nowMillis() - RESTORE_WINDOW_MILLIS;
+    return storeDao.getDeletedSince(cutoff).stream().map(StoreMapper::toDomain).toList();
+  }
+
+  @Override
   public Store getById(String id) {
     StoreEntity entity = storeDao.getById(id);
     if (entity == null) {

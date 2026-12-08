@@ -124,7 +124,11 @@ public final class SettingsPreferences {
     preferences.edit().putString(KEY_SELECTED_STORE_PREFIX + brand.name(), json).apply();
   }
 
-  /** Removes every stored setting, restoring all defaults. */
+  /**
+   * Removes every stored setting, restoring all defaults. Used by "Delete all data". Intentionally
+   * clears all settings (a superset of the two aisle-sign keys) so delete-all-data leaves no stale
+   * sign-lookup or AI-toggle state behind.
+   */
   public void clearAll() {
     if (!preferences.edit().clear().commit()) {
       throw new IllegalStateException("Could not persist settings clear");

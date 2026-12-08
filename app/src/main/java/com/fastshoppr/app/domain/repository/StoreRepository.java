@@ -16,6 +16,8 @@ public interface StoreRepository {
 
   List<Store> getActive();
 
+  List<Store> getDeletedWithinRestoreWindow();
+
   Store getById(String id);
 
   Store findByBrand(StoreBrand brand);

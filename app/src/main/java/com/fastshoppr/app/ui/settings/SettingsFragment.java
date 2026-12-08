@@ -9,7 +9,9 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.RadioGroup;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -227,7 +229,7 @@ public final class SettingsFragment extends Fragment {
     binding.btnDeleteInkModel.setEnabled(
         state.getInkModelDeleteStatus() != SettingsViewModel.InkModelDeleteStatus.DELETING);
     binding.storeSummary.setText(formatStoreSummary(state));
-    renderSignStores(state.getStores());
+    renderSignStores(state);
     if (binding.switchSignLookup.isChecked() != state.isSignLookupEnabled()) {
       binding.switchSignLookup.setOnCheckedChangeListener(null);
       binding.switchSignLookup.setChecked(state.isSignLookupEnabled());
@@ -243,24 +245,94 @@ public final class SettingsFragment extends Fragment {
     binding.switchAisleSignAi.setEnabled(state.isSignLookupEnabled());
   }
 
-  private void renderSignStores(List<Store> stores) {
+  private void renderSignStores(SettingsViewModel.SettingsUiState state) {
     binding.aisleSignStores.removeAllViews();
-    if (stores == null || stores.isEmpty()) {
+    List<Store> stores = state.getStores();
+    List<Store> deletedStores = state.getDeletedStores();
+    if ((stores == null || stores.isEmpty())
+        && (deletedStores == null || deletedStores.isEmpty())) {
       binding.aisleSignStores.setContentDescription(getString(R.string.aisle_sign_no_stores));
       return;
     }
-    for (Store store : stores) {
-      MaterialButton button = new MaterialButton(requireContext());
-      button.setText(getString(R.string.aisle_sign_store_action, store.getName()));
-      button.setContentDescription(
-          getString(R.string.aisle_sign_store_action_accessibility, store.getName()));
-      button.setOnClickListener(
-          view ->
-              Navigation.findNavController(view)
-                  .navigate(
-                      R.id.action_settings_to_aisle_signs, NavArguments.forStore(store.getId())));
-      binding.aisleSignStores.addView(button);
+    if (stores != null && !stores.isEmpty()) {
+      for (Store store : stores) {
+        LinearLayout row = new LinearLayout(requireContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutParams(
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        int pad = getResources().getDimensionPixelSize(R.dimen.spacing_small);
+        row.setPadding(pad, pad, pad, pad);
+
+        MaterialButton button = new MaterialButton(requireContext());
+        button.setText(getString(R.string.aisle_sign_store_action, store.getName()));
+        button.setContentDescription(
+            getString(R.string.aisle_sign_store_action_accessibility, store.getName()));
+        button.setOnClickListener(
+            view ->
+                Navigation.findNavController(view)
+                    .navigate(
+                        R.id.action_settings_to_aisle_signs, NavArguments.forStore(store.getId())));
+        LinearLayout.LayoutParams btnParams =
+            new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        btnParams.setMarginEnd(pad);
+        button.setLayoutParams(btnParams);
+
+        MaterialButton deleteBtn = new MaterialButton(requireContext());
+        deleteBtn.setText(R.string.aisle_sign_store_delete);
+        deleteBtn.setContentDescription(
+            getString(R.string.aisle_sign_store_delete_accessibility, store.getName()));
+        deleteBtn.setOnClickListener(view -> showDeleteStoreDialog(store));
+        LinearLayout.LayoutParams delParams =
+            new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        deleteBtn.setLayoutParams(delParams);
+
+        row.addView(button);
+        row.addView(deleteBtn);
+        binding.aisleSignStores.addView(row);
+      }
     }
+    if (deletedStores != null && !deletedStores.isEmpty()) {
+      TextView section = new TextView(requireContext());
+      section.setText(R.string.aisle_sign_deleted_stores);
+      section.setTextAppearance(
+          requireContext(),
+          com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+      section.setPadding(0, getResources().getDimensionPixelSize(R.dimen.spacing_small), 0, 0);
+      binding.aisleSignStores.addView(section);
+
+      for (Store store : deletedStores) {
+        MaterialButton restoreBtn = new MaterialButton(requireContext());
+        restoreBtn.setText(getString(R.string.aisle_sign_store_restore, store.getName()));
+        restoreBtn.setContentDescription(
+            getString(R.string.aisle_sign_store_restore_accessibility, store.getName()));
+        restoreBtn.setOnClickListener(view -> showRestoreStoreDialog(store));
+        binding.aisleSignStores.addView(restoreBtn);
+      }
+    }
+  }
+
+  private void showDeleteStoreDialog(Store store) {
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.aisle_sign_store_delete_title)
+        .setMessage(getString(R.string.aisle_sign_store_delete_message, store.getName()))
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(
+            R.string.aisle_sign_delete_confirm,
+            (dialog, which) -> viewModel.softDeleteStore(store.getId()))
+        .show();
+  }
+
+  private void showRestoreStoreDialog(Store store) {
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.aisle_sign_store_restore_title)
+        .setMessage(getString(R.string.aisle_sign_store_restore_message, store.getName()))
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(
+            R.string.aisle_sign_restore_confirm,
+            (dialog, which) -> viewModel.restoreDeletedStore(store.getId()))
+        .show();
   }
 
   private String formatStoreSummary(SettingsViewModel.SettingsUiState state) {

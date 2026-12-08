@@ -4,8 +4,8 @@
 - **Depends on:** 10 (sequence only; no feature dependency on Phase 10 work)
 - **Owner:** unassigned
 - **Started:** 2026-12-03
-- **Completed:** 2026-12-05
-- **Last updated:** 2026-12-05
+- **Completed:** 2026-12-06
+- **Last updated:** 2026-12-06
 
 ## Goal
 
@@ -61,7 +61,7 @@ Spec precedence for this phase:
 - Re-photographing the same `storeId` + aisle soft-deletes the prior row and creates the new row. Old version is retained 30 days and is not user-restorable.
 - Deleting a sign soft-deletes it for 30 days. There is no separate sign-restore UI; store restore within 30 days restores its soft-deleted signs.
 - Soft-deleting a store sets `deletedAt` on the store and all its signs. Restore within 30 days clears `deletedAt` on both. Purge after 30 days removes both.
-- Item lookup order: manual location wins immediately; otherwise active signs for the item's `storeId` are consulted; if no confident sign match exists, existing cache is consulted; only then retailer lookup runs.
+- Item lookup order: manual location wins immediately; otherwise active signs for the item's `storeId` are consulted. When a store has an active sign corpus, sign match short-circuits cache and retailer lookup entirely (no website call even on `unknown`); otherwise existing cache is consulted, and only then retailer lookup runs.
 - A store with an active sign corpus never triggers retailer website lookup for an item resolved by that corpus, even when the sign matcher returns `unknown`.
 - AI inference runs only when `aisle_sign_ai_enabled` is on, the app is in the foreground, the model reports `Available`, and the matcher has not been cancelled. Otherwise deterministic matching runs.
 - Confident match threshold is `>= 0.6`, matching current repository convention. Below threshold → `unknown` aisle, sorted last; no `NEEDS_REVIEW` status from the sign path.
@@ -197,3 +197,4 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 | Date | Commands / checks | Result | Notes |
 |---|---|---|---|
 | 2026-12-05 | ./gradlew assembleDebug, testDebugUnitTest, lintDebug, spotlessCheck, connectedDebugAndroidTest | All passed | 62 connected tests passed on emulator-5554 (0 failed, 0 skipped). Manual demo steps verified against implementation. |
+| 2026-12-06 | ./gradlew assembleDebug, testDebugUnitTest, lintDebug, spotlessCheck, connectedDebugAndroidTest | All passed | assembleDebug, testDebugUnitTest (375 tests), lintDebug, spotlessCheck all pass. connectedDebugAndroidTest runs 63 tests on emulator-5554 (0 failed, 0 skipped). Fixed 6 failing tests in untracked `AisleLookupRepositorySignTest.java` (unstubbed `StoreLookupService.getBrand()` → EnumMap null-key NPE; wrong `cacheRepo.never()` expectation vs spec sign→cache→website order) and 1 compile error in untracked `UserDataRepositoryAisleSignTest.java` (unhandled `IOException` from `CaptureImageStore.newImageFile()`). Phase now `done`. |

@@ -412,7 +412,9 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
 
   private AisleSignMatch matchSign(String itemText, List<AisleSign> signs, boolean foreground) {
     try {
-      return aisleSignMatcher.match(itemText, signs, foreground).get(75, TimeUnit.SECONDS);
+      return aisleSignMatcher
+          .match(itemText, signs, foreground)
+          .get(ITEM_DEADLINE_MILLIS, TimeUnit.MILLISECONDS);
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
       return new AisleSignMatch.Unavailable();

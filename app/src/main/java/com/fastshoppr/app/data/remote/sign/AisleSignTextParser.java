@@ -53,11 +53,10 @@ public final class AisleSignTextParser implements AisleSignOcrParser {
   private static AisleSignCandidate parseLine(RecognizedLine line) {
     String text = line.getText();
     String cleaned = TextNormalizer.collapseWhitespace(text == null ? "" : text);
-    Matcher aisleMatcher = LABELLED_AISLE.matcher(cleaned);
-    if (!aisleMatcher.find()) {
-      aisleMatcher = LEADING_AISLE.matcher(cleaned);
-    }
-    if (aisleMatcher.find(0)) {
+    Matcher labelled = LABELLED_AISLE.matcher(cleaned);
+    Matcher leading = LEADING_AISLE.matcher(cleaned);
+    Matcher aisleMatcher = labelled.find() ? labelled : (leading.find() ? leading : null);
+    if (aisleMatcher != null) {
       String aisle = aisleMatcher.group(1).toUpperCase(java.util.Locale.US);
       String remaining =
           (cleaned.substring(0, aisleMatcher.start()) + " " + cleaned.substring(aisleMatcher.end()))

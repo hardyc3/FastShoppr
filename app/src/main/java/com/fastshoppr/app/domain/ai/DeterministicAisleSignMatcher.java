@@ -87,8 +87,7 @@ public final class DeterministicAisleSignMatcher implements AisleSignMatcher {
     if (confidence < MATCH_THRESHOLD) {
       return new AisleSignMatch.NoMatch();
     }
-    return new AisleSignMatch.Matched(
-        best.getId(), best.getAisle(), best.getBay() == null ? "" : best.getBay(), confidence);
+    return new AisleSignMatch.Matched(best.getId(), best.getAisle(), best.getBay(), confidence);
   }
 
   private static Set<String> tokenSet(String text) {

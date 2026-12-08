@@ -8,6 +8,8 @@ package com.fastshoppr.app.ui.settings;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,6 +38,7 @@ import dagger.hilt.android.AndroidEntryPoint;
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import javax.inject.Inject;
 
 @AndroidEntryPoint
@@ -53,6 +56,8 @@ public final class AisleSignCaptureFragment extends Fragment {
       java.util.List.of();
 
   @Inject CaptureImageStore imageStore;
+  @Inject ExecutorService executor;
+  private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
   @Override
   public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -240,14 +245,22 @@ public final class AisleSignCaptureFragment extends Fragment {
       showError(R.string.camera_unavailable);
       return;
     }
-    final File photo;
-    try {
-      photo = imageStore.newImageFile();
-    } catch (IOException | RuntimeException error) {
-      showError(R.string.camera_capture_failed);
-      return;
-    }
     binding.btnCapture.setEnabled(false);
+    executor.execute(
+        () -> {
+          File photo;
+          try {
+            photo = imageStore.newImageFile();
+          } catch (IOException | RuntimeException error) {
+            mainHandler.post(() -> showError(R.string.camera_capture_failed));
+            mainHandler.post(() -> binding.btnCapture.setEnabled(true));
+            return;
+          }
+          mainHandler.post(() -> startCapture(photo));
+        });
+  }
+
+  private void startCapture(File photo) {
     imageCapture.takePicture(
         new ImageCapture.OutputFileOptions.Builder(photo).build(),
         ContextCompat.getMainExecutor(requireContext()),

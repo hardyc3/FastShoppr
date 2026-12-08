@@ -68,7 +68,28 @@ public final class AisleSignOutputValidator {
       return null;
     }
     String trimmed = output.trim();
-    return trimmed.startsWith("{") && trimmed.endsWith("}") ? trimmed : null;
+    // Gson must parse the whole candidate; the brace pre-check only rejects obviously non-JSON
+    // output (no opening/closing brace). Balanced-brace extraction guards against trailing
+    // garbage or fenced code blocks reaching the strict parser.
+    int start = trimmed.indexOf('{');
+    if (start < 0 || !trimmed.endsWith("}")) {
+      return null;
+    }
+    int depth = 0;
+    int end = -1;
+    for (int i = start; i < trimmed.length(); i++) {
+      char c = trimmed.charAt(i);
+      if (c == '{') {
+        depth++;
+      } else if (c == '}') {
+        depth--;
+        if (depth == 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    return end == trimmed.length() - 1 ? trimmed.substring(start, end + 1) : null;
   }
 
   private static final class ModelResponse {

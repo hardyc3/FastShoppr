@@ -90,7 +90,8 @@ public final class MatchItemToAisleSignUseCaseTest {
     AisleSignMatch result = useCase.match("milk", "store-1", true).join();
 
     assertEquals(aiMatch, result);
-    verify(aiMatcher).close();
+    // close() is no longer called per match; it is invoked on cancel/screen stop instead.
+    verify(aiMatcher, never()).close();
   }
 
   @Test
@@ -103,6 +104,7 @@ public final class MatchItemToAisleSignUseCaseTest {
     AisleSignMatch result = useCase.match("milk", "store-1", true).join();
 
     assertTrue(result instanceof AisleSignMatch.Matched);
-    verify(aiMatcher).close();
+    // close() is no longer called per match; it is invoked on cancel/screen stop instead.
+    verify(aiMatcher, never()).close();
   }
 }

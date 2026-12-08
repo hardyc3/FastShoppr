@@ -998,6 +998,11 @@ public class AisleLookupRepositoryImplTest {
     public void restoreDeleted(String id) {}
 
     @Override
+    public List<Store> getDeletedWithinRestoreWindow() {
+      return List.of();
+    }
+
+    @Override
     public int purgeDeletedBefore(long cutoffMillis) {
       return 0;
     }
