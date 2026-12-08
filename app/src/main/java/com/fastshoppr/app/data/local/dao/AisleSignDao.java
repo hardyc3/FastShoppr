@@ -38,7 +38,7 @@ public interface AisleSignDao {
 
   @Query(
       "UPDATE aisle_signs SET deletedAt = :deletedAt, updatedAt = :deletedAt "
-          + "WHERE storeId = :storeId AND aisle = :aisle COLLATE NOCASE AND deletedAt IS NULL")
+          + "WHERE storeId = :storeId AND aisle = :aisle AND deletedAt IS NULL")
   int softDeleteByStoreAndAisle(String storeId, String aisle, long deletedAt);
 
   @Query(

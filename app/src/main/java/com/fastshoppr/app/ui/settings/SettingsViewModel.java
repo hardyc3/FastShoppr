@@ -79,6 +79,7 @@ public final class SettingsViewModel extends ViewModel {
     private final long downloadedBytes;
     private final Map<StoreBrand, NearbyStore> selectedStores;
     private final List<Store> stores;
+    private final List<Store> deletedStores;
     private final InkModelDeleteStatus inkModelDeleteStatus;
 
     SettingsUiState(
@@ -89,6 +90,7 @@ public final class SettingsViewModel extends ViewModel {
         long downloadedBytes,
         Map<StoreBrand, NearbyStore> selectedStores,
         List<Store> stores,
+        List<Store> deletedStores,
         InkModelDeleteStatus inkModelDeleteStatus) {
       this.aiCleanupEnabled = aiCleanupEnabled;
       this.signLookupEnabled = signLookupEnabled;
@@ -97,6 +99,7 @@ public final class SettingsViewModel extends ViewModel {
       this.downloadedBytes = downloadedBytes;
       this.selectedStores = selectedStores;
       this.stores = stores;
+      this.deletedStores = deletedStores;
       this.inkModelDeleteStatus = inkModelDeleteStatus;
     }
 
@@ -128,6 +131,10 @@ public final class SettingsViewModel extends ViewModel {
       return stores;
     }
 
+    public List<Store> getDeletedStores() {
+      return deletedStores;
+    }
+
     public InkModelDeleteStatus getInkModelDeleteStatus() {
       return inkModelDeleteStatus;
     }
@@ -155,6 +162,7 @@ public final class SettingsViewModel extends ViewModel {
   private long downloadedBytes;
   private Map<StoreBrand, NearbyStore> selectedStores = Collections.emptyMap();
   private List<Store> stores = List.of();
+  private List<Store> deletedStores = List.of();
   private InkModelDeleteStatus inkModelDeleteStatus = InkModelDeleteStatus.IDLE;
   private int generation;
 
@@ -420,15 +428,47 @@ public final class SettingsViewModel extends ViewModel {
             });
   }
 
+  /** Soft-deletes a store and its aisle signs. Runs off the main thread. */
+  public void softDeleteStore(String storeId) {
+    executor.execute(
+        () -> {
+          try {
+            storeRepository.softDelete(storeId);
+            refreshStoreState();
+            publish();
+            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
+          } catch (RuntimeException error) {
+            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
+          }
+        });
+  }
+
+  /** Restores a soft-deleted store and its aisle signs within the 30-day window. */
+  public void restoreDeletedStore(String storeId) {
+    executor.execute(
+        () -> {
+          try {
+            storeRepository.restoreDeleted(storeId);
+            refreshStoreState();
+            publish();
+            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
+          } catch (RuntimeException error) {
+            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
+          }
+        });
+  }
+
   private void refreshStoreState() {
     selectedStores = getSelectedStores.execute();
     if (storeRepository != null) {
       if (executor == null) {
         stores = List.copyOf(storeRepository.getActive());
+        deletedStores = List.copyOf(storeRepository.getDeletedWithinRestoreWindow());
       } else {
         executor.execute(
             () -> {
               stores = List.copyOf(storeRepository.getActive());
+              deletedStores = List.copyOf(storeRepository.getDeletedWithinRestoreWindow());
               publish();
             });
       }
@@ -467,6 +507,7 @@ public final class SettingsViewModel extends ViewModel {
         downloadedBytes,
         selectedStores,
         stores,
+        deletedStores,
         inkModelDeleteStatus);
   }
 

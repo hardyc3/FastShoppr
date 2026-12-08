@@ -33,6 +33,7 @@
         android:id="@+id/errorMessage"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
         android:padding="@dimen/screen_padding"
         android:text="@string/aisle_sign_store_unavailable"
         android:visibility="gone" />

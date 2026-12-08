@@ -33,6 +33,11 @@ public interface StoreDao {
   StoreEntity findActiveByBrand(StoreBrand brand);
 
   @Query(
+      "SELECT * FROM stores WHERE deletedAt IS NOT NULL AND deletedAt >= :cutoff "
+          + "ORDER BY name COLLATE NOCASE ASC")
+  List<StoreEntity> getDeletedSince(long cutoff);
+
+  @Query(
       "SELECT * FROM stores WHERE isDefault = 1 AND isArchived = 0 AND deletedAt IS NULL LIMIT 1")
   StoreEntity getDefault();
 

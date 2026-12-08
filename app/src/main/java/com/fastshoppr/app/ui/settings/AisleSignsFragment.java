@@ -96,9 +96,6 @@ public final class AisleSignsFragment extends Fragment {
   @Override
   public void onResume() {
     super.onResume();
-    if (viewModel != null) {
-      viewModel.load();
-    }
   }
 
   private void render(AisleSignsViewModel.UiState state) {
@@ -124,13 +121,17 @@ public final class AisleSignsFragment extends Fragment {
     content.setPadding(padding, 0, padding, 0);
     TextView raw = new TextView(requireContext());
     raw.setText(getString(R.string.aisle_sign_raw_ocr_format, sign.getRawOcrText()));
+    raw.setContentDescription(getString(R.string.aisle_sign_raw_ocr_description));
     content.addView(raw);
     EditText aisle = editField(getString(R.string.aisle_sign_aisle_required), sign.getAisle());
+    aisle.setContentDescription(getString(R.string.aisle_sign_aisle_description));
     EditText bay = editField(getString(R.string.aisle_sign_bay_optional), sign.getBay());
+    bay.setContentDescription(getString(R.string.aisle_sign_bay_description));
     EditText categories =
         editField(
             getString(R.string.aisle_sign_categories),
             String.join(" ", sign.getNormalizedTokens()));
+    categories.setContentDescription(getString(R.string.aisle_sign_categories_description));
     aisle.setId(R.id.inputAisle);
     bay.setId(R.id.inputBay);
     categories.setId(R.id.inputCategories);

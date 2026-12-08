@@ -82,8 +82,7 @@ public final class MatchItemToAisleSignUseCase {
               }
               return result;
             })
-        .exceptionally(error -> deterministicMatcher.matchNow(itemText, signs))
-        .whenComplete((match, error) -> aiMatcher.close());
+        .exceptionally(error -> deterministicMatcher.matchNow(itemText, signs));
   }
 
   public void cancel() {
