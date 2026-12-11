@@ -17,12 +17,7 @@ import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentListsBinding;
-import com.fastshoppr.app.domain.date.LocalDateTimes;
-import com.fastshoppr.app.domain.model.ShoppingList;
-import com.fastshoppr.app.domain.repository.ListItemRepository;
-import com.fastshoppr.app.domain.repository.ScheduleRepository;
-import com.fastshoppr.app.domain.repository.ShoppingListRepository;
-import com.fastshoppr.app.domain.time.Clock;
+import com.fastshoppr.app.domain.model.OverduePrompt;
 import com.fastshoppr.app.domain.usecase.HandleOverdueListUseCase;
 import com.fastshoppr.app.ui.common.DatePickerUtil;
 import com.fastshoppr.app.ui.common.SingleEvent;
@@ -33,9 +28,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import dagger.hilt.android.AndroidEntryPoint;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.concurrent.ExecutorService;
-import javax.inject.Inject;
 
 @AndroidEntryPoint
 public final class ListsFragment extends Fragment implements ShoppingListAdapter.Listener {
@@ -43,14 +35,6 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
   private FragmentListsBinding binding;
   private ListsViewModel viewModel;
   private ShoppingListAdapter adapter;
-
-  @Inject ShoppingListRepository listRepository;
-  @Inject ListItemRepository itemRepository;
-  @Inject ScheduleRepository scheduleRepository;
-  @Inject HandleOverdueListUseCase overdueUseCase;
-  @Inject OverduePromptTracker overduePromptTracker;
-  @Inject Clock clock;
-  @Inject ExecutorService executor;
 
   @Nullable
   @Override
@@ -127,6 +111,8 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
               getString(UiMessageText.stringRes(showMessage.message())),
               Snackbar.LENGTH_SHORT)
           .show();
+    } else if (content instanceof ListsUiEvent.ShowOverduePrompt showPrompt) {
+      showOverdueDialog(showPrompt.prompt());
     }
   }
 
@@ -152,102 +138,56 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
   @Override
   public void onResume() {
     super.onResume();
-    checkOverdue();
+    viewModel.checkOverdue();
   }
 
-  private void checkOverdue() {
-    if (listRepository == null || executor == null) return;
-    executor.execute(
-        () -> {
-          try {
-            LocalDate today = LocalDateTimes.today(clock);
-            List<ShoppingList> past = listRepository.getPastListsWithUncheckedItems(today);
-            for (ShoppingList pl : past) {
-              if (!overduePromptTracker.shouldPrompt(pl.getId())) continue;
-              overduePromptTracker.markPrompted(pl.getId());
-              int unchecked = 0;
-              try {
-                unchecked =
-                    (int)
-                        itemRepository.getByList(pl.getId()).stream()
-                            .filter(i -> !i.isChecked())
-                            .count();
-              } catch (Exception ignored) {
-              }
-              ShoppingList next = listRepository.findNearestActiveOnOrAfter(today);
-              java.time.LocalDate suggestedCreateDate = today.plusDays(1);
-              try {
-                com.fastshoppr.app.domain.model.ShoppingSchedule s = scheduleRepository.getActive();
-                if (s != null && s.isEnabled() && !s.getNextShoppingDate().isBefore(today)) {
-                  suggestedCreateDate = s.getNextShoppingDate();
-                }
-              } catch (Exception ignored) {
-              }
-              final int u = unchecked;
-              final ShoppingList nextList = next;
-              final java.time.LocalDate createDate = suggestedCreateDate;
-              if (!isAdded() || getView() == null) return;
-              requireActivity()
-                  .runOnUiThread(() -> showOverdueDialog(pl, u, nextList, today, createDate));
-              break; // one prompt at a time per resume
-            }
-          } catch (Exception ignored) {
-          }
-        });
-  }
-
-  private void showOverdueDialog(
-      ShoppingList past,
-      int unchecked,
-      ShoppingList next,
-      LocalDate today,
-      LocalDate suggestedCreateDate) {
-    if (!isAdded()) return;
+  private void showOverdueDialog(OverduePrompt prompt) {
+    if (!isAdded() || binding == null) {
+      return;
+    }
     String targetInfo =
-        next != null ? next.getShoppingDate().toString() : suggestedCreateDate.toString();
-    String msg =
+        prompt.nextList() != null
+            ? prompt.nextList().getShoppingDate().toString()
+            : prompt.suggestedCreateDate().toString();
+    String message =
         getResources()
                 .getQuantityString(
                     R.plurals.overdue_message,
-                    unchecked,
-                    unchecked,
-                    past.getShoppingDate().toString())
+                    prompt.uncheckedCount(),
+                    prompt.uncheckedCount(),
+                    prompt.pastList().getShoppingDate().toString())
             + "\n"
             + getString(R.string.overdue_target, targetInfo);
-    MaterialAlertDialogBuilder b =
+    MaterialAlertDialogBuilder builder =
         new MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.overdue_title)
-            .setMessage(msg)
-            .setNeutralButton(
-                R.string.overdue_keep,
-                (d, w) -> {
-                  /* keep */
-                })
+            .setMessage(message)
+            .setNeutralButton(R.string.overdue_keep, (dialog, which) -> {})
             .setNegativeButton(
                 R.string.overdue_missed,
-                (d, w) ->
-                    overdueUseCase.apply(
-                        HandleOverdueListUseCase.Action.MISSED, past.getId(), null, null));
-    if (next != null) {
-      b.setPositiveButton(
-          getString(R.string.overdue_move) + " (" + next.getShoppingDate() + ")",
-          (d, w) ->
-              overdueUseCase.apply(
+                (dialog, which) ->
+                    viewModel.resolveOverdue(
+                        prompt, HandleOverdueListUseCase.Action.MISSED, null, null));
+    if (prompt.nextList() != null) {
+      builder.setPositiveButton(
+          getString(R.string.overdue_move) + " (" + prompt.nextList().getShoppingDate() + ")",
+          (dialog, which) ->
+              viewModel.resolveOverdue(
+                  prompt,
                   HandleOverdueListUseCase.Action.MOVE_UNCHECKED,
-                  past.getId(),
-                  next.getId(),
+                  prompt.nextList().getId(),
                   null));
     } else {
-      b.setPositiveButton(
-          getString(R.string.overdue_create_next) + " (" + suggestedCreateDate + ")",
-          (d, w) ->
-              overdueUseCase.apply(
+      builder.setPositiveButton(
+          getString(R.string.overdue_create_next) + " (" + prompt.suggestedCreateDate() + ")",
+          (dialog, which) ->
+              viewModel.resolveOverdue(
+                  prompt,
                   HandleOverdueListUseCase.Action.MOVE_UNCHECKED,
-                  past.getId(),
                   null,
-                  suggestedCreateDate));
+                  prompt.suggestedCreateDate()));
     }
-    b.show();
+    builder.show();
   }
 
   @Override

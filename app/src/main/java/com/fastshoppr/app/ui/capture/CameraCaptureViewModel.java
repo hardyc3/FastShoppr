@@ -5,7 +5,6 @@
  */
 package com.fastshoppr.app.ui.capture;
 
-import android.net.Uri;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
@@ -189,12 +188,16 @@ public final class CameraCaptureViewModel extends ViewModel {
   }
 
   /** Copies a picked image into cache and runs the same recognition pipeline. */
-  public void importImage(Uri source) {
+  public void importImage(String sourceUri) {
+    if (sourceUri == null || sourceUri.isBlank()) {
+      postEvent(new CameraUiEvent.ShowError(UiError.RECOGNITION_FAILED));
+      return;
+    }
     long generation = beginRecognition();
     CompletableFuture.supplyAsync(
             () -> {
               try {
-                return imageStore.copyToCache(source).getAbsolutePath();
+                return imageStore.copyToCache(sourceUri);
               } catch (IOException exception) {
                 throw new IllegalStateException(exception);
               }

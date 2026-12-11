@@ -48,8 +48,7 @@ public final class CaptureImageStore implements CaptureImageStorage {
   }
 
   /** Copies a picked image into app-private cache and returns the cached copy. */
-  @Override
-  public File copyToCache(Uri source) throws IOException {
+  File copyToCache(Uri source) throws IOException {
     if (source == null) {
       throw new IOException("source uri must not be null");
     }
