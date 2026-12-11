@@ -18,6 +18,8 @@ public final class SettingsPreferences {
   private static final String KEY_NOTIFICATIONS_ENABLED = "notifications_enabled";
   private static final String KEY_BACKGROUND_ORGANIZING_ENABLED = "background_organizing_enabled";
   private static final String KEY_AI_CLEANUP_ENABLED = "ai_cleanup_enabled";
+  private static final String KEY_SIGN_LOOKUP_ENABLED = "sign_lookup_enabled";
+  private static final String KEY_AISLE_SIGN_AI_ENABLED = "aisle_sign_ai_enabled";
   private static final String KEY_SORT_DIRECTION = "sort_direction";
   private static final String KEY_LAST_CALENDAR_MONTH = "last_calendar_month";
   private static final String KEY_ONBOARDING_COMPLETED = "onboarding_completed";
@@ -69,6 +71,22 @@ public final class SettingsPreferences {
     preferences.edit().putBoolean(KEY_AI_CLEANUP_ENABLED, enabled).apply();
   }
 
+  public boolean isSignLookupEnabled() {
+    return preferences.getBoolean(KEY_SIGN_LOOKUP_ENABLED, true);
+  }
+
+  public void setSignLookupEnabled(boolean enabled) {
+    preferences.edit().putBoolean(KEY_SIGN_LOOKUP_ENABLED, enabled).apply();
+  }
+
+  public boolean isAisleSignAiEnabled() {
+    return preferences.getBoolean(KEY_AISLE_SIGN_AI_ENABLED, false);
+  }
+
+  public void setAisleSignAiEnabled(boolean enabled) {
+    preferences.edit().putBoolean(KEY_AISLE_SIGN_AI_ENABLED, enabled).apply();
+  }
+
   public SortDirection getSortDirection() {
     String value = preferences.getString(KEY_SORT_DIRECTION, SortDirection.ASC.name());
     try {
@@ -106,7 +124,11 @@ public final class SettingsPreferences {
     preferences.edit().putString(KEY_SELECTED_STORE_PREFIX + brand.name(), json).apply();
   }
 
-  /** Removes every stored setting, restoring all defaults. */
+  /**
+   * Removes every stored setting, restoring all defaults. Used by "Delete all data". Intentionally
+   * clears all settings (a superset of the two aisle-sign keys) so delete-all-data leaves no stale
+   * sign-lookup or AI-toggle state behind.
+   */
   public void clearAll() {
     if (!preferences.edit().clear().commit()) {
       throw new IllegalStateException("Could not persist settings clear");

@@ -41,6 +41,8 @@ public final class StoreEntity {
 
   public final boolean isArchived;
 
+  @Nullable public final Long deletedAt;
+
   public final long createdAt;
 
   public final long updatedAt;
@@ -58,6 +60,7 @@ public final class StoreEntity {
       boolean isCustom,
       boolean isDefault,
       boolean isArchived,
+      @Nullable Long deletedAt,
       long createdAt,
       long updatedAt) {
     this.id = id;
@@ -72,6 +75,7 @@ public final class StoreEntity {
     this.isCustom = isCustom;
     this.isDefault = isDefault;
     this.isArchived = isArchived;
+    this.deletedAt = deletedAt;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
   }

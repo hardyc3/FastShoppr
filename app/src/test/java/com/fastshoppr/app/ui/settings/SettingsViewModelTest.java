@@ -92,6 +92,24 @@ public final class SettingsViewModelTest {
   }
 
   @Test
+  public void signLookupAndAiTogglesPersistAndPublish() {
+    when(settingsRepository.isSignLookupEnabled()).thenReturn(true);
+    when(settingsRepository.isAisleSignAiEnabled()).thenReturn(false);
+    viewModel = newViewModel();
+
+    assertTrue(viewModel.getState().getValue().isSignLookupEnabled());
+    assertFalse(viewModel.getState().getValue().isAisleSignAiEnabled());
+
+    viewModel.setSignLookupEnabled(false);
+    viewModel.setAisleSignAiEnabled(true);
+
+    verify(settingsRepository).setSignLookupEnabled(false);
+    verify(settingsRepository).setAisleSignAiEnabled(true);
+    assertFalse(viewModel.getState().getValue().isSignLookupEnabled());
+    assertTrue(viewModel.getState().getValue().isAisleSignAiEnabled());
+  }
+
+  @Test
   public void loadMapsEveryAvailabilityState() {
     assertMapped(new AiAvailability.Available(), SettingsViewModel.AiStatus.AVAILABLE);
     assertMapped(new AiAvailability.Downloadable(), SettingsViewModel.AiStatus.DOWNLOADABLE);

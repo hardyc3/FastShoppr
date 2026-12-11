@@ -123,6 +123,14 @@ public final class LookupFragment extends Fragment {
     viewModel.loadContext();
   }
 
+  @Override
+  public void onStop() {
+    if (viewModel != null) {
+      viewModel.onScreenStopped();
+    }
+    super.onStop();
+  }
+
   private void startOrganizingWithPermission() {
     if (!Boolean.TRUE.equals(viewModel.getBranchCheckDone().getValue())) {
       viewModel.loadContext();

@@ -14,6 +14,19 @@ public interface AisleLookupRepository {
 
   LookupOutcome lookupItem(String itemId, boolean forceRefresh);
 
+  /** Foreground lookup variant may use opt-in on-device sign inference. */
+  default LookupOutcome lookupItem(String itemId, boolean forceRefresh, boolean foreground) {
+    return lookupItem(itemId, forceRefresh);
+  }
+
+  /** Applies a sign-only foreground preflight; returns true when a confirmed sign resolved it. */
+  default boolean matchAisleSign(String itemId, boolean foreground) {
+    return false;
+  }
+
+  /** Cancels any opt-in foreground sign inference owned by the current UI flow. */
+  default void cancelAisleSignMatching() {}
+
   /**
    * Applies a user-confirmed candidate selected from a {@code Multiple} result. Enforces the
    * manual-override invariant: a value the user entered manually is never overwritten.

@@ -10,6 +10,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.MutableLiveData;
@@ -20,6 +25,8 @@ import com.fastshoppr.app.domain.lookup.StoreLookupRequest;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.lookup.StoreLookupService;
 import com.fastshoppr.app.domain.model.AisleCache;
+import com.fastshoppr.app.domain.model.AisleSign;
+import com.fastshoppr.app.domain.model.AisleSignMatch;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupSource;
@@ -30,10 +37,14 @@ import com.fastshoppr.app.domain.observation.Observable;
 import com.fastshoppr.app.domain.observation.Registration;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
+import com.fastshoppr.app.domain.repository.AisleSignRepository;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
+import com.fastshoppr.app.domain.usecase.MatchItemToAisleSignUseCase;
 import com.fastshoppr.app.testing.FixedClock;
 import com.fastshoppr.app.testing.FixedIdGenerator;
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -575,6 +586,138 @@ public class AisleLookupRepositoryImplTest {
     assertEquals(LookupStatus.ERROR, outcome.item.getLookupStatus());
   }
 
+  @Test
+  public void signMatchWinsOverCacheAndPersistsProvenanceWithoutChangingRawText() {
+    AisleSign sign = aisleSign("sign-1", walmartStore.getId(), "A7", "milk");
+    prepareSignAwareRepository(
+        List.of(sign), new AisleSignMatch.Matched("sign-1", "A7", "3", 0.9f), true);
+    cacheRepo.put(
+        new AisleCache(
+            "cached-milk",
+            walmartStore.getId(),
+            "milk",
+            "B2",
+            null,
+            "Milk",
+            null,
+            0.9f,
+            LookupSource.WALMART_WEBVIEW,
+            clock.nowMillis(),
+            clock.nowMillis() + 10_000L));
+    itemRepo.insert(item("sign-win", "milk", LookupStatus.PENDING, null));
+
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("sign-win", false);
+
+    assertEquals("A7", outcome.item.getAisle());
+    assertEquals("3", outcome.item.getBay());
+    assertEquals(LookupSource.AISLE_SIGN_RULE, outcome.item.getLookupSource());
+    assertEquals("milk", outcome.item.getRawText());
+    assertEquals(0, walmartService.calls.get());
+    var provenance =
+        JsonParser.parseString(outcome.item.getMatchCandidatesJson()).getAsJsonArray().get(0);
+    assertEquals("sign-1", provenance.getAsJsonObject().get("signId").getAsString());
+    assertEquals(0.9f, provenance.getAsJsonObject().get("confidence").getAsFloat(), 0.0f);
+  }
+
+  @Test
+  public void signResultIsNotWrittenToAisleCache() {
+    AisleSign sign = aisleSign("sign-no-cache", walmartStore.getId(), "C2", "bread");
+    prepareSignAwareRepository(
+        List.of(sign), new AisleSignMatch.Matched("sign-no-cache", "C2", null, 0.9f), true);
+    itemRepo.insert(item("sign-no-cache-item", "bread", LookupStatus.PENDING, null));
+
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("sign-no-cache-item", false);
+
+    assertEquals(LookupSource.AISLE_SIGN_RULE, outcome.item.getLookupSource());
+    assertNull(cacheRepo.find(walmartStore.getId(), "bread"));
+    assertEquals(0, walmartService.calls.get());
+  }
+
+  @Test
+  public void activeSignCorpusFallsBackToCacheButNeverCallsRetailerForUnknownItem() {
+    AisleSign sign = aisleSign("sign-2", walmartStore.getId(), "A7", "milk");
+    prepareSignAwareRepository(List.of(sign), new AisleSignMatch.NoMatch(), true);
+    cacheRepo.put(
+        new AisleCache(
+            "cached-bread",
+            walmartStore.getId(),
+            "bread",
+            "B4",
+            null,
+            "Bread",
+            null,
+            0.9f,
+            LookupSource.WALMART_WEBVIEW,
+            clock.nowMillis(),
+            clock.nowMillis() + 10_000L));
+    itemRepo.insert(item("bread-cache", "bread", LookupStatus.PENDING, null));
+
+    AisleLookupRepository.LookupOutcome cacheOutcome = repo.lookupItem("bread-cache", false);
+    assertTrue(cacheOutcome.fromCache);
+    assertEquals("B4", cacheOutcome.item.getAisle());
+
+    itemRepo.insert(item("unknown-with-sign", "cereal", LookupStatus.PENDING, null));
+    AisleLookupRepository.LookupOutcome unknown = repo.lookupItem("unknown-with-sign", false);
+    assertEquals(LookupStatus.NOT_FOUND, unknown.item.getLookupStatus());
+    assertNull(unknown.item.getAisle());
+    assertEquals(0, walmartService.calls.get());
+  }
+
+  @Test
+  public void disabledSignLookupRetainsCacheThenWebsiteBehavior() {
+    AisleSign sign = aisleSign("sign-3", walmartStore.getId(), "A7", "milk");
+    prepareSignAwareRepository(
+        List.of(sign), new AisleSignMatch.Matched("sign-3", "A7", null, 0.9f), false);
+    itemRepo.insert(item("sign-disabled", "milk", LookupStatus.PENDING, null));
+
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("sign-disabled", false);
+
+    assertEquals(1, walmartService.calls.get());
+    assertEquals(LookupSource.WALMART_WEBVIEW, outcome.item.getLookupSource());
+    assertEquals("A1", outcome.item.getAisle());
+  }
+
+  @Test
+  public void aiSourceIsStoredOnlyForValidatedAiMatch() {
+    AisleSign sign = aisleSign("sign-ai", walmartStore.getId(), "12", "dairy");
+    prepareSignAwareRepository(
+        List.of(sign), new AisleSignMatch.Matched("sign-ai", "12", null, 0.8f, true), true);
+    itemRepo.insert(item("ai-sign", "dairy", LookupStatus.PENDING, null));
+
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("ai-sign", false, true);
+
+    assertEquals(LookupSource.AISLE_SIGN_AI, outcome.item.getLookupSource());
+    assertEquals(0, walmartService.calls.get());
+  }
+
+  private void prepareSignAwareRepository(
+      List<AisleSign> signs, AisleSignMatch match, boolean enabled) {
+    AisleSignRepository signRepository = mock(AisleSignRepository.class);
+    MatchItemToAisleSignUseCase matcher = mock(MatchItemToAisleSignUseCase.class);
+    when(matcher.isSignLookupEnabled()).thenReturn(enabled);
+    when(signRepository.getActiveByStore(walmartStore.getId())).thenReturn(signs);
+    when(matcher.match(anyString(), eq(signs), anyBoolean()))
+        .thenReturn(CompletableFuture.completedFuture(match));
+    repo =
+        new AisleLookupRepositoryImpl(
+            itemRepo,
+            cacheRepo,
+            storeRepo,
+            clock,
+            new FixedIdGenerator(),
+            new RateLimiter(clock),
+            new StoreLookupSupport(),
+            Set.of(walmartService),
+            signRepository,
+            matcher,
+            new Gson());
+  }
+
+  private static AisleSign aisleSign(String id, String storeId, String aisle, String category) {
+    return new AisleSign(
+        id, storeId, category, List.of(category.split("\\s+")), aisle, null, 0.9f, 1, 1, null);
+  }
+
   private Store store(StoreBrand brand, String id) {
     return new Store(
         id, brand, brand.name(), null, null, null, null, null, null, false, true, false, 0L, 0L);
@@ -847,6 +990,22 @@ public class AisleLookupRepositoryImplTest {
 
     @Override
     public void restore(String id) {}
+
+    @Override
+    public void softDelete(String id) {}
+
+    @Override
+    public void restoreDeleted(String id) {}
+
+    @Override
+    public List<Store> getDeletedWithinRestoreWindow() {
+      return List.of();
+    }
+
+    @Override
+    public int purgeDeletedBefore(long cutoffMillis) {
+      return 0;
+    }
 
     @Override
     public void delete(String id) {}

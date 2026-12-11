@@ -15,6 +15,7 @@ public final class NavArguments {
   public static final String ITEM_ID = "itemId";
   public static final String LAUNCH_GALLERY = "launchGallery";
   public static final String BRAND = "brand";
+  public static final String STORE_ID = "storeId";
 
   public static final String PLACEHOLDER_LIST_ID = "placeholder-list";
   public static final String PLACEHOLDER_CAPTURE_ID = "placeholder-capture";
@@ -54,6 +55,12 @@ public final class NavArguments {
   public static Bundle forBranch(StoreBrand brand) {
     Bundle bundle = new Bundle();
     bundle.putString(BRAND, brand.name());
+    return bundle;
+  }
+
+  public static Bundle forStore(String storeId) {
+    Bundle bundle = new Bundle();
+    bundle.putString(STORE_ID, storeId);
     return bundle;
   }
 }

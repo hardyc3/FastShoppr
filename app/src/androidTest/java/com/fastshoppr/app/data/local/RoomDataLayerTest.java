@@ -6,6 +6,7 @@
 package com.fastshoppr.app.data.local;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -28,7 +29,6 @@ import com.fastshoppr.app.data.repository.ListItemRepositoryImpl;
 import com.fastshoppr.app.data.repository.ShoppingListRepositoryImpl;
 import com.fastshoppr.app.data.repository.StoreRepositoryImpl;
 import com.fastshoppr.app.domain.error.ConflictException;
-import com.fastshoppr.app.domain.error.StoreInUseException;
 import com.fastshoppr.app.domain.model.CaptureSession;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
@@ -41,6 +41,7 @@ import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.testing.FakeClock;
 import com.google.gson.Gson;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -220,19 +221,66 @@ public final class RoomDataLayerTest {
   }
 
   @Test
-  public void storeDeleteIsBlockedWhileReferencedAndArchiveWorks() {
+  public void storeDeleteSoftDeletesReferencedStoresAndRestoreKeepsItems() {
     ShoppingList list = listRepository.getOrCreate(DATE_ONE, "First", null, false);
     ListItem item = itemRepositoryItem(list.getId(), DATE_ONE, 0);
     itemRepository.insert(item);
 
     Store walmart = storeRepository.findByBrand(StoreBrand.WALMART);
-    assertThrows(StoreInUseException.class, () -> storeRepository.delete(walmart.getId()));
+    storeRepository.delete(walmart.getId());
 
+    assertTrue(storeRepository.getById(walmart.getId()).isDeleted());
+    assertTrue(
+        storeRepository.getActive().stream()
+            .noneMatch(store -> store.getId().equals(walmart.getId())));
+
+    storeRepository.restore(walmart.getId());
+    assertFalse(storeRepository.getById(walmart.getId()).isDeleted());
+    assertEquals(1, itemRepository.getByList(list.getId()).size());
     storeRepository.archive(walmart.getId());
     assertTrue(
         storeRepository.getActive().stream()
             .noneMatch(store -> store.getId().equals(walmart.getId())));
     assertTrue(storeRepository.getById(walmart.getId()).isArchived());
+  }
+
+  @Test
+  public void expiredReferencedStoreBecomesRedactedTombstoneUntilItemsPurge() {
+    ShoppingList list = listRepository.getOrCreate(DATE_ONE, "First", null, false);
+    Store walmart = storeRepository.findByBrand(StoreBrand.WALMART);
+    storeRepository.save(
+        new Store(
+            walmart.getId(),
+            walmart.getBrand(),
+            "Walmart at 1 Main",
+            "1 Main St",
+            "Denver",
+            "CO",
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            walmart.getCreatedAt(),
+            walmart.getUpdatedAt()));
+    ListItem item = itemRepositoryItem(list.getId(), DATE_ONE, 0);
+    itemRepository.insert(item);
+    storeRepository.delete(walmart.getId());
+
+    StoreRepositoryImpl afterRetention =
+        new StoreRepositoryImpl(
+            database, storeDao, () -> FakeClock.NOW + Duration.ofDays(31).toMillis());
+    afterRetention.purgeDeletedBefore(FakeClock.NOW + 1);
+    Store tombstone = afterRetention.getById(walmart.getId());
+
+    assertTrue(tombstone.isDeleted());
+    assertTrue(tombstone.isArchived());
+    assertTrue(tombstone.isCustom());
+    assertEquals("Removed store", tombstone.getName());
+    assertNull(tombstone.getAddressLine());
+    assertEquals(walmart.getId(), itemRepository.getById(item.getId()).getStoreId());
+    assertThrows(IllegalStateException.class, () -> afterRetention.restore(walmart.getId()));
   }
 
   @Test
