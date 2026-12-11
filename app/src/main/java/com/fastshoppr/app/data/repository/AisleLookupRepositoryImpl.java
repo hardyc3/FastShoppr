@@ -15,6 +15,8 @@ import com.fastshoppr.app.domain.lookup.StoreLookupRequest;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.lookup.StoreLookupService;
 import com.fastshoppr.app.domain.model.AisleCache;
+import com.fastshoppr.app.domain.model.AisleSign;
+import com.fastshoppr.app.domain.model.AisleSignMatch;
 import com.fastshoppr.app.domain.model.ItemLocation;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupErrorCode;
@@ -25,9 +27,12 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository.LookupOutcome;
+import com.fastshoppr.app.domain.repository.AisleSignRepository;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
+import com.fastshoppr.app.domain.usecase.MatchItemToAisleSignUseCase;
+import com.google.gson.Gson;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +63,9 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
   private final RateLimiter rateLimiter;
   private final StoreLookupSupport lookupSupport;
   private final Map<StoreBrand, StoreLookupService> services;
+  private final AisleSignRepository aisleSignRepository;
+  private final MatchItemToAisleSignUseCase aisleSignMatcher;
+  private final Gson gson;
 
   @Inject
   public AisleLookupRepositoryImpl(
@@ -68,7 +76,10 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
       IdGenerator idGenerator,
       RateLimiter rateLimiter,
       StoreLookupSupport lookupSupport,
-      Set<StoreLookupService> serviceSet) {
+      Set<StoreLookupService> serviceSet,
+      AisleSignRepository aisleSignRepository,
+      MatchItemToAisleSignUseCase aisleSignMatcher,
+      Gson gson) {
     this.itemRepository = itemRepository;
     this.cacheRepository = cacheRepository;
     this.storeRepository = storeRepository;
@@ -76,10 +87,36 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     this.idGenerator = idGenerator;
     this.rateLimiter = rateLimiter;
     this.lookupSupport = lookupSupport;
+    this.aisleSignRepository = aisleSignRepository;
+    this.aisleSignMatcher = aisleSignMatcher;
+    this.gson = gson;
     this.services = new EnumMap<>(StoreBrand.class);
     for (StoreLookupService service : serviceSet) {
       services.put(service.getBrand(), service);
     }
+  }
+
+  public AisleLookupRepositoryImpl(
+      ListItemRepository itemRepository,
+      AisleCacheRepository cacheRepository,
+      StoreRepository storeRepository,
+      Clock clock,
+      IdGenerator idGenerator,
+      RateLimiter rateLimiter,
+      StoreLookupSupport lookupSupport,
+      Set<StoreLookupService> serviceSet) {
+    this(
+        itemRepository,
+        cacheRepository,
+        storeRepository,
+        clock,
+        idGenerator,
+        rateLimiter,
+        lookupSupport,
+        serviceSet,
+        null,
+        null,
+        null);
   }
 
   @Override
@@ -113,6 +150,12 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
 
   @Override
   public AisleLookupRepository.LookupOutcome lookupItem(String itemId, boolean forceRefresh) {
+    return lookupItem(itemId, forceRefresh, false);
+  }
+
+  @Override
+  public AisleLookupRepository.LookupOutcome lookupItem(
+      String itemId, boolean forceRefresh, boolean foreground) {
     ListItem item = itemRepository.getById(itemId);
     if (item == null) {
       throw new IllegalArgumentException("Item not found: " + itemId);
@@ -123,10 +166,28 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
 
     long now = clock.nowMillis();
     Store store = storeRepository.getById(item.getStoreId());
-    if (store == null) {
+    if (store == null || store.isDeleted()) {
       return unresolvedStoreOutcome(item, now);
     }
     String query = normalizeQuery(item);
+    List<AisleSign> activeSigns = List.of();
+    boolean hasSignCorpus = false;
+    if (aisleSignRepository != null
+        && aisleSignMatcher != null
+        && aisleSignMatcher.isSignLookupEnabled()) {
+      activeSigns = aisleSignRepository.getActiveByStore(store.getId());
+      hasSignCorpus = !activeSigns.isEmpty();
+      if (hasSignCorpus) {
+        AisleSignMatch signMatch = matchSign(item.getDisplayName(), activeSigns, foreground);
+        if (signMatch instanceof AisleSignMatch.Matched matched) {
+          LookupSource source =
+              matched.aiGenerated() ? LookupSource.AISLE_SIGN_AI : LookupSource.AISLE_SIGN_RULE;
+          ListItem updated = applySignMatch(item, matched, source, now);
+          itemRepository.update(updated);
+          return LookupOutcome.unchanged(updated, null);
+        }
+      }
+    }
 
     if (!forceRefresh) {
       AisleCache cached = cacheRepository.find(store.getId(), query);
@@ -140,6 +201,24 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         // caller/UI may treat as stale and optionally refresh. For an active lookup attempt,
         // we can try network and fall back to stale on network unavailability.
       }
+    }
+
+    if (hasSignCorpus) {
+      ListItem unresolved =
+          ListItem.builderFrom(item)
+              .aisle(null)
+              .bay(null)
+              .matchedProductName(null)
+              .matchedProductUrl(null)
+              .matchConfidence(null)
+              .lookupStatus(LookupStatus.NOT_FOUND)
+              .lookupSource(null)
+              .lookupError("No confirmed aisle sign matched; enter an aisle manually.")
+              .matchCandidatesJson(null)
+              .updatedAt(clock.nowMillis())
+              .build();
+      itemRepository.update(unresolved);
+      return LookupOutcome.unchanged(unresolved, new StoreLookupResult.NotFound("No sign match"));
     }
 
     if (lookupSupport.forBrand(store.getBrand()).mode == StoreLookupSupport.Mode.MANUAL_ONLY) {
@@ -182,6 +261,40 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     long deadline = now + ITEM_DEADLINE_MILLIS;
     StoreLookupResult result = performNetworkLookup(service, store, item, query, deadline);
     return applyNetworkResult(itemId, store, query, now, result);
+  }
+
+  @Override
+  public boolean matchAisleSign(String itemId, boolean foreground) {
+    if (!foreground || aisleSignRepository == null || aisleSignMatcher == null) {
+      return false;
+    }
+    ListItem item = itemRepository.getById(itemId);
+    if (item == null || item.getLookupSource() == LookupSource.MANUAL) {
+      return false;
+    }
+    Store store = storeRepository.getById(item.getStoreId());
+    if (store == null || store.isDeleted() || !aisleSignMatcher.isSignLookupEnabled()) {
+      return false;
+    }
+    List<AisleSign> activeSigns = aisleSignRepository.getActiveByStore(store.getId());
+    if (activeSigns.isEmpty()) {
+      return false;
+    }
+    AisleSignMatch match = matchSign(item.getDisplayName(), activeSigns, true);
+    if (!(match instanceof AisleSignMatch.Matched matched)) {
+      return false;
+    }
+    LookupSource source =
+        matched.aiGenerated() ? LookupSource.AISLE_SIGN_AI : LookupSource.AISLE_SIGN_RULE;
+    itemRepository.update(applySignMatch(item, matched, source, clock.nowMillis()));
+    return true;
+  }
+
+  @Override
+  public void cancelAisleSignMatching() {
+    if (aisleSignMatcher != null) {
+      aisleSignMatcher.cancel();
+    }
   }
 
   private boolean cacheMatchesBrand(AisleCache cached, Store store) {
@@ -295,6 +408,44 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     itemRepository.update(updated);
     return LookupOutcome.unchanged(
         updated, new StoreLookupResult.Error(new AppError.LookupNotFound("Unknown store")));
+  }
+
+  private AisleSignMatch matchSign(String itemText, List<AisleSign> signs, boolean foreground) {
+    try {
+      return aisleSignMatcher
+          .match(itemText, signs, foreground)
+          .get(ITEM_DEADLINE_MILLIS, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      return new AisleSignMatch.Unavailable();
+    } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+      return new AisleSignMatch.Unavailable();
+    }
+  }
+
+  private ListItem applySignMatch(
+      ListItem item, AisleSignMatch.Matched matched, LookupSource source, long now) {
+    String provenance =
+        gson == null
+            ? null
+            : gson.toJson(
+                List.of(
+                    Map.of(
+                        "signId", matched.signId(),
+                        "confidence", matched.confidence(),
+                        "aisle", matched.aisle())));
+    return ListItem.builderFrom(item)
+        .aisle(matched.aisle())
+        .bay(matched.bay())
+        .matchedProductName(null)
+        .matchedProductUrl(null)
+        .matchConfidence(matched.confidence())
+        .lookupStatus(LookupStatus.FOUND)
+        .lookupSource(source)
+        .lookupError(null)
+        .matchCandidatesJson(provenance)
+        .updatedAt(now)
+        .build();
   }
 
   private StoreLookupResult performNetworkLookup(

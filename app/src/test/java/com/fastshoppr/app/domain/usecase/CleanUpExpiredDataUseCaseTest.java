@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
+import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.testing.FixedClock;
 import java.time.Duration;
@@ -27,6 +28,7 @@ public final class CleanUpExpiredDataUseCaseTest {
     long now = 1_800_000_000_000L;
     FixedClock clock = new FixedClock(now);
     ShoppingListRepository listRepository = mock(ShoppingListRepository.class);
+    StoreRepository storeRepository = mock(StoreRepository.class);
     AisleCacheRepository cacheRepository = mock(AisleCacheRepository.class);
     long outsideWindow = now - Duration.ofDays(31).toMillis();
     long insideWindow = now - Duration.ofDays(5).toMillis();
@@ -41,7 +43,8 @@ public final class CleanUpExpiredDataUseCaseTest {
             });
 
     PurgeDeletedUseCase purge =
-        new PurgeDeletedUseCase(listRepository, clock, new DirectExecutorService());
+        new PurgeDeletedUseCase(
+            listRepository, storeRepository, clock, new DirectExecutorService());
     CleanUpExpiredDataUseCase maintenance =
         new CleanUpExpiredDataUseCase(purge, cacheRepository, clock, new DirectExecutorService());
 

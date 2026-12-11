@@ -29,6 +29,14 @@ public interface SettingsRepository {
 
   void setAiCleanupEnabled(boolean enabled);
 
+  boolean isSignLookupEnabled();
+
+  void setSignLookupEnabled(boolean enabled);
+
+  boolean isAisleSignAiEnabled();
+
+  void setAisleSignAiEnabled(boolean enabled);
+
   SortDirection getSortDirection();
 
   void setSortDirection(SortDirection direction);

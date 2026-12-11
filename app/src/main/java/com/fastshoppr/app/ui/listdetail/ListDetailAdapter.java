@@ -211,6 +211,7 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
 
       binding.itemAisleChip.setText(aisleText(binding.getRoot().getContext(), item));
       bindLookup(item);
+      bindLookupSource(item);
 
       binding.itemCheckbox.setOnCheckedChangeListener(null);
       binding.itemCheckbox.setChecked(item.isChecked());
@@ -292,6 +293,35 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
       String text = context.getString(res);
       String detail = LookupErrorCode.detailOf(stored);
       return detail == null ? text : text + " " + detail;
+    }
+
+    private void bindLookupSource(ListItem item) {
+      Context context = binding.getRoot().getContext();
+      LookupSource source = item.getLookupSource();
+      int resId;
+      switch (source) {
+        case AISLE_SIGN_AI:
+          resId = R.string.lookup_source_sign;
+          break;
+        case AISLE_SIGN_RULE:
+          resId = R.string.lookup_source_sign;
+          break;
+        case CACHE:
+          resId = R.string.lookup_source_cache;
+          break;
+        case WALMART_WEBVIEW:
+        case SMITHS_HTTP:
+          resId = R.string.lookup_source_website;
+          break;
+        case MANUAL:
+          resId = R.string.lookup_source_manual;
+          break;
+        default:
+          resId = R.string.lookup_source_unknown;
+          break;
+      }
+      binding.itemLookupSource.setText(resId);
+      binding.itemLookupSource.setVisibility(source != null ? View.VISIBLE : View.GONE);
     }
 
     private static String lookupStatusText(Context context, LookupStatus status) {

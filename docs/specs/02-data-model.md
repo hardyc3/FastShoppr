@@ -28,6 +28,7 @@ Store
   isCustom: Boolean
   isDefault: Boolean
   isArchived: Boolean
+  deletedAt: Long?
   createdAt: Long
   updatedAt: Long
 ```
@@ -37,6 +38,7 @@ Rules:
 - The two supported chain brands (Walmart and Smiths) are seeded or created on demand.
 - `isCustom` is true only for user-defined local stores (post-MVP UI).
 - `isArchived` hides a store from active selection while keeping its referenced history.
+- `deletedAt` soft-deletes a store and its confirmed aisle signs for a 30-day restore window.
 - A store is selected per item; the default is the first active store by brand order.
 - One physical branch per supported brand may be saved as verification context. It is chosen by the user in a WebView locator and is never inferred from device location.
 - Device location coordinates and user-entered ZIP codes are neither collected nor stored.
@@ -172,6 +174,29 @@ Rules:
 - Manual aisle entry writes a cache row with `LookupSource.MANUAL` and is authoritative until invalidated or replaced by another manual write. Automatic and sign results never overwrite it.
 - A rejected-result fingerprint blocks sign, cache, and website results but never blocks manual entry.
 
+### AisleSign
+
+```text
+AisleSign
+  id: String (PK)
+  storeId: String (FK -> Store.id, indexed)
+  rawOcrText: String
+  normalizedTokensJson: String
+  aisle: String
+  bay: String?
+  confidence: Float
+  createdAt: Long
+  updatedAt: Long
+  deletedAt: Long?
+```
+
+Rules:
+
+- Each row is a separately user-confirmed aisle sign for one store.
+- Keep original OCR text unchanged; category tokens are normalized for matching.
+- Photos are temporary and deleted after review; no image history is stored.
+- Sign rows are soft-deleted for 30 days, restored with their store, then purged.
+
 ```text
 RejectedAisleResult
   id: String (PK)
@@ -202,6 +227,8 @@ public enum LookupStatus {
 public enum LookupSource {
   WALMART_WEBVIEW,
   SMITHS_HTTP,
+  AISLE_SIGN_RULE,
+  AISLE_SIGN_AI,
   MANUAL,
   CACHE
 }
@@ -231,6 +258,7 @@ ShoppingList     1 --- * ListItem
 Store            1 --- * ListItem
 ShoppingList     1 --- * CaptureSession
 Store            1 --- * AisleCache
+Store            1 --- * AisleSign
 Store            1 --- * RejectedAisleResult
 ```
 
@@ -239,7 +267,7 @@ Deletion rules:
 - Deletion is a soft delete with a cleanup after 30 days. The user can restore deleted lists during the 30-day window.
 - Deleting a list stamps the same `deletedAt` on the list, its items, and its capture sessions; restoring the list restores only records deleted with it.
 - Restoring a list fails if another active list already exists for that `shoppingDate`.
-- Deleting a store is blocked while items, cache entries, or rejection rows reference it; archive instead. Archived stores are excluded from active store queries.
+- Store deletion soft-deletes the store and active signs for the 30-day restore window; soft-deleted stores are excluded from active queries. At expiry, remove signs and cache rows, then hard-delete the store if no items reference it. Otherwise redact identifying fields and keep an archived tombstone until the dependent items purge so their `storeId` foreign keys remain valid.
 - Rejection rows expire 90 days after rejection, follow store soft-delete/restore/purge, and are cleared by "Delete all data".
 - Deleting an item soft-deletes the item but keeps its capture session until cleanup.
 
@@ -295,6 +323,8 @@ Use a single `SettingsPreferences` wrapper around `SharedPreferences`:
 - `notifications_enabled`
 - `background_organizing_enabled`
 - `ai_cleanup_enabled`
+- `sign_lookup_enabled` (default `true`)
+- `aisle_sign_ai_enabled` (default `false`)
 - `sort_direction` (`ASC` or `DESC`)
 - `last_calendar_month`
 - `onboarding_completed`
@@ -311,8 +341,9 @@ Do not store list data in SharedPreferences.
 - Version 7 (`MIGRATION_6_7`) archives removed Target stores as custom stores and
   deletes their cached aisles so existing list items keep a valid store reference.
 - Home Depot and Lowe's were removed without a Room migration because the app is
-  unpublished; the schema remains version 7 (D-059).
-- Version 8 (`MIGRATION_7_8`) adds `rejected_lookup_results` with its unique and
+  unpublished (D-059).
+- Version 8 (`MIGRATION_7_8`) adds `stores.deletedAt` and `aisle_signs` for Phase 11.
+- Version 9 (`MIGRATION_8_9`) adds `rejected_lookup_results` with its unique and
   cleanup indexes (D-058).
 
 ## Indexing

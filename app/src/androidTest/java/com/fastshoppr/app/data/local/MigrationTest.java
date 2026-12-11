@@ -212,6 +212,42 @@ public final class MigrationTest {
     versionSeven.close();
   }
 
+  @Test
+  public void migratesVersionSevenToVersionEightWithAisleSignsAndStoreDeleteTimestamp()
+      throws IOException {
+    SupportSQLiteDatabase versionSeven = helper.createDatabase(TEST_DATABASE, 7);
+    versionSeven.execSQL(
+        "INSERT INTO stores (id, brand, name, isCustom, isDefault, isArchived, createdAt, updatedAt) "
+            + "VALUES ('store-7', 'WALMART', 'Walmart', 0, 0, 0, 1, 1)");
+    versionSeven.close();
+
+    SupportSQLiteDatabase versionEight =
+        helper.runMigrationsAndValidate(
+            TEST_DATABASE,
+            8,
+            true,
+            Migrations.MIGRATION_1_2,
+            Migrations.MIGRATION_2_3,
+            Migrations.MIGRATION_3_4,
+            Migrations.MIGRATION_4_5,
+            Migrations.MIGRATION_5_6,
+            Migrations.MIGRATION_6_7,
+            Migrations.MIGRATION_7_8);
+
+    assertTrue(columnExists(versionEight, "stores", "deletedAt"));
+    assertTrue(tableExists(versionEight, "aisle_signs"));
+    assertTrue(indexExists(versionEight, "index_aisle_signs_storeId_deletedAt_aisle"));
+    Cursor cursor = versionEight.query("SELECT deletedAt FROM stores WHERE id = 'store-7'");
+    try {
+      assertTrue(cursor.moveToFirst());
+      assertTrue(cursor.isNull(0));
+    } finally {
+      cursor.close();
+    }
+    assertEquals(0, rowCount(versionEight, "aisle_signs"));
+    versionEight.close();
+  }
+
   private static boolean columnExists(SupportSQLiteDatabase database, String table, String column) {
     Cursor cursor = database.query("PRAGMA table_info(`" + table + "`)");
     try {

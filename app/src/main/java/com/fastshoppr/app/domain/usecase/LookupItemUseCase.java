@@ -27,6 +27,29 @@ public final class LookupItemUseCase {
         () -> lookupRepository.lookupItem(itemId, forceRefresh), executor);
   }
 
+  public CompletableFuture<AisleLookupRepository.LookupOutcome> lookupFromForeground(
+      String itemId, boolean forceRefresh) {
+    return CompletableFuture.supplyAsync(
+        () -> lookupRepository.lookupItem(itemId, forceRefresh, true), executor);
+  }
+
+  public CompletableFuture<Boolean> matchAisleSignFromForeground(String itemId) {
+    CompletableFuture<Boolean> future =
+        CompletableFuture.supplyAsync(
+            () -> lookupRepository.matchAisleSign(itemId, true), executor);
+    future.whenComplete(
+        (matched, error) -> {
+          if (future.isCancelled()) {
+            lookupRepository.cancelAisleSignMatching();
+          }
+        });
+    return future;
+  }
+
+  public void cancelForegroundSignMatching() {
+    lookupRepository.cancelAisleSignMatching();
+  }
+
   /** Synchronous lookup for callers already running on a background executor. */
   public AisleLookupRepository.LookupOutcome lookupNow(String itemId, boolean forceRefresh) {
     return lookupRepository.lookupItem(itemId, forceRefresh);

@@ -81,6 +81,19 @@
                     app:chipBackgroundColor="?attr/colorSecondaryContainer" />
 
                 <TextView
+                    android:id="@+id/item_lookup_source"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_small"
+                    android:paddingStart="@dimen/spacing_xsmall"
+                    android:paddingEnd="@dimen/spacing_xsmall"
+                    android:minHeight="32dp"
+                    android:gravity="center_vertical"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/item_not_right"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

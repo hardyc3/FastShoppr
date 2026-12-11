@@ -16,6 +16,8 @@ public interface StoreRepository {
 
   List<Store> getActive();
 
+  List<Store> getDeletedWithinRestoreWindow();
+
   Store getById(String id);
 
   Store findByBrand(StoreBrand brand);
@@ -29,6 +31,12 @@ public interface StoreRepository {
   void archive(String id);
 
   void restore(String id);
+
+  void softDelete(String id);
+
+  void restoreDeleted(String id);
+
+  int purgeDeletedBefore(long cutoffMillis);
 
   void delete(String id);
 }

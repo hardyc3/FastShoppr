@@ -7,11 +7,12 @@ package com.fastshoppr.app.data.repository;
 
 import androidx.lifecycle.Transformations;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
+import com.fastshoppr.app.data.local.dao.AisleCacheDao;
+import com.fastshoppr.app.data.local.dao.AisleSignDao;
 import com.fastshoppr.app.data.local.dao.StoreDao;
 import com.fastshoppr.app.data.local.entity.StoreEntity;
 import com.fastshoppr.app.data.repository.mappers.StoreMapper;
 import com.fastshoppr.app.domain.error.NotFoundException;
-import com.fastshoppr.app.domain.error.StoreInUseException;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.observation.Observable;
@@ -24,14 +25,20 @@ import javax.inject.Singleton;
 @Singleton
 public final class StoreRepositoryImpl implements StoreRepository {
 
+  private static final long RESTORE_WINDOW_MILLIS = 30L * 24L * 60L * 60L * 1000L;
+
   private final FastShopprDatabase database;
   private final StoreDao storeDao;
+  private final AisleCacheDao aisleCacheDao;
+  private final AisleSignDao aisleSignDao;
   private final Clock clock;
 
   @Inject
   public StoreRepositoryImpl(FastShopprDatabase database, StoreDao storeDao, Clock clock) {
     this.database = database;
     this.storeDao = storeDao;
+    this.aisleCacheDao = database.aisleCacheDao();
+    this.aisleSignDao = database.aisleSignDao();
     this.clock = clock;
   }
 
@@ -46,6 +53,12 @@ public final class StoreRepositoryImpl implements StoreRepository {
   @Override
   public List<Store> getActive() {
     return storeDao.getActive().stream().map(StoreMapper::toDomain).toList();
+  }
+
+  @Override
+  public List<Store> getDeletedWithinRestoreWindow() {
+    long cutoff = clock.nowMillis() - RESTORE_WINDOW_MILLIS;
+    return storeDao.getDeletedSince(cutoff).stream().map(StoreMapper::toDomain).toList();
   }
 
   @Override
@@ -95,22 +108,62 @@ public final class StoreRepositoryImpl implements StoreRepository {
 
   @Override
   public void restore(String id) {
+    StoreEntity entity = storeDao.getById(id);
+    if (entity == null) {
+      throw new NotFoundException("Store not found: " + id);
+    }
+    if (entity.deletedAt != null) {
+      restoreDeleted(id);
+      return;
+    }
     if (storeDao.restore(id, clock.nowMillis()) == 0) {
       throw new NotFoundException("Store not found: " + id);
     }
   }
 
   @Override
-  public void delete(String id) {
+  public void softDelete(String id) {
     database.runInTransaction(
         () -> {
-          if (storeDao.getById(id) == null) {
-            throw new NotFoundException("Store not found: " + id);
+          long deletedAt = clock.nowMillis();
+          if (storeDao.softDelete(id, deletedAt) == 0) {
+            throw new NotFoundException("Active store not found: " + id);
           }
-          if (storeDao.countItemReferences(id) > 0 || storeDao.countCacheReferences(id) > 0) {
-            throw new StoreInUseException("Store is referenced by items or cache entries: " + id);
-          }
-          storeDao.deleteById(id);
+          aisleSignDao.softDeleteByStore(id, deletedAt);
         });
+  }
+
+  @Override
+  public void restoreDeleted(String id) {
+    database.runInTransaction(
+        () -> {
+          StoreEntity entity = storeDao.getById(id);
+          if (entity == null || entity.deletedAt == null) {
+            throw new NotFoundException("Deleted store not found: " + id);
+          }
+          long now = clock.nowMillis();
+          if (now - entity.deletedAt > RESTORE_WINDOW_MILLIS) {
+            throw new IllegalStateException("Store restore window has expired");
+          }
+          storeDao.restoreDeleted(id, entity.deletedAt, now);
+          aisleSignDao.restoreByStoreAndDeletedAt(id, entity.deletedAt, now);
+        });
+  }
+
+  @Override
+  public int purgeDeletedBefore(long cutoffMillis) {
+    return database.runInTransaction(
+        () -> {
+          int signs = aisleSignDao.purgeDeletedBefore(cutoffMillis);
+          int caches = aisleCacheDao.deleteByDeletedStoresBefore(cutoffMillis);
+          int redactedStores =
+              storeDao.redactExpiredWithItemReferences(cutoffMillis, clock.nowMillis());
+          return signs + caches + redactedStores + storeDao.purgeDeletedBefore(cutoffMillis);
+        });
+  }
+
+  @Override
+  public void delete(String id) {
+    softDelete(id);
   }
 }

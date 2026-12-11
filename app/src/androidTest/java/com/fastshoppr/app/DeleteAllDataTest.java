@@ -9,6 +9,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -16,9 +17,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
+import com.fastshoppr.app.data.local.dao.AisleSignDao;
 import com.fastshoppr.app.data.local.dao.ShoppingListDao;
 import com.fastshoppr.app.data.local.dao.StoreDao;
+import com.fastshoppr.app.data.local.entity.AisleSignEntity;
 import com.fastshoppr.app.data.local.entity.ShoppingListEntity;
+import com.fastshoppr.app.data.local.entity.StoreEntity;
 import com.fastshoppr.app.data.preferences.SettingsPreferences;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.NearbyStoreSource;
@@ -47,6 +51,7 @@ public final class DeleteAllDataTest {
   @Inject FastShopprDatabase database;
   @Inject ShoppingListDao shoppingListDao;
   @Inject StoreDao storeDao;
+  @Inject AisleSignDao aisleSignDao;
   @Inject SettingsPreferences settingsPreferences;
   @Inject SelectedStoreRepository selectedStoreRepository;
   @Inject CaptureImageStore captureImageStore;
@@ -71,6 +76,7 @@ public final class DeleteAllDataTest {
     sqlite.execSQL("DELETE FROM shopping_lists");
     sqlite.execSQL("DELETE FROM shopping_schedules");
     sqlite.execSQL("DELETE FROM aisle_cache");
+    sqlite.execSQL("DELETE FROM aisle_signs");
   }
 
   @Test
@@ -79,10 +85,41 @@ public final class DeleteAllDataTest {
         new ShoppingListEntity(
             "list-to-delete", "Weekly", "2026-11-20", null, false, false, null, 1_000L, 1_000L));
     settingsPreferences.setAiCleanupEnabled(true);
+    settingsPreferences.setSignLookupEnabled(false);
+    settingsPreferences.setAisleSignAiEnabled(true);
     settingsPreferences.setLastCalendarMonth("2026-11");
     selectedStoreRepository.select(branch(StoreBrand.WALMART, "Walmart #123"));
     selectedStoreRepository.select(branch(StoreBrand.SMITHS, "Smiths #456"));
     File image = captureImageStore.newImageFile();
+    storeDao.upsert(
+        new StoreEntity(
+            "store-with-sign",
+            StoreBrand.WALMART,
+            "Walmart",
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            false,
+            false,
+            false,
+            null,
+            1_000L,
+            1_000L));
+    aisleSignDao.insert(
+        new AisleSignEntity(
+            "aisle-sign-to-delete",
+            "store-with-sign",
+            "12 Dairy",
+            "[\"dairy\"]",
+            "12",
+            null,
+            0.9f,
+            1_000L,
+            1_000L,
+            null));
 
     SharedPreferences settings =
         appContext.getSharedPreferences(SettingsPreferences.PREFS_NAME, Context.MODE_PRIVATE);
@@ -102,11 +139,14 @@ public final class DeleteAllDataTest {
     assertEquals(0, shoppingListDao.getActive().size());
     assertNull(settingsPreferences.getLastCalendarMonth());
     assertFalse(settingsPreferences.isAiCleanupEnabled());
+    assertTrue(settingsPreferences.isSignLookupEnabled());
+    assertFalse(settingsPreferences.isAisleSignAiEnabled());
     assertNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
     assertNull(selectedStoreRepository.getSelected(StoreBrand.SMITHS));
     assertNull(settingsPreferences.getSelectedStoreJson(StoreBrand.WALMART));
     assertFalse(image.exists());
     assertEquals(2, storeDao.getActive().size());
+    assertNull(aisleSignDao.getById("aisle-sign-to-delete"));
     assertNoZipKeys(settings);
   }
 
