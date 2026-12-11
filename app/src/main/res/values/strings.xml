@@ -383,6 +383,7 @@
     <string name="overdue_keep">Keep on past list</string>
     <string name="overdue_missed">Mark as missed</string>
     <string name="overdue_create_next">Create next list</string>
+    <string name="overdue_updated_message">Past list updated</string>
 
     <!-- Branch selection -->
     <string name="settings_store_section">Store branches</string>

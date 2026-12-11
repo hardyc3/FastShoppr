@@ -249,22 +249,34 @@ public final class ScheduleViewModel extends ViewModel {
               load();
               return;
             }
-            CreateScheduleResult result =
-                createScheduleUseCase
-                    .create(
-                        request.intervalValue(),
-                        request.unit(),
-                        request.date(),
-                        request.notifyOnCreate(),
-                        request.conflictAction())
-                    .join();
-            if (result instanceof CreateScheduleResult.DecisionRequired dr) {
-              events.postValue(new SaveEvent(false, "conflict", true, dr.existing()));
-              return;
-            }
-            scheduleWorkerScheduler.enqueueImmediateCheck();
-            events.postValue(new SaveEvent(true, "saved", false, null));
-            load();
+            createScheduleUseCase
+                .create(
+                    request.intervalValue(),
+                    request.unit(),
+                    request.date(),
+                    request.notifyOnCreate(),
+                    request.conflictAction())
+                .whenComplete(
+                    (result, createError) -> {
+                      if (createError != null) {
+                        events.postValue(
+                            new SaveEvent(
+                                false,
+                                createError.getMessage() == null
+                                    ? "failed"
+                                    : createError.getMessage(),
+                                false,
+                                null));
+                        return;
+                      }
+                      if (result instanceof CreateScheduleResult.DecisionRequired dr) {
+                        events.postValue(new SaveEvent(false, "conflict", true, dr.existing()));
+                        return;
+                      }
+                      scheduleWorkerScheduler.enqueueImmediateCheck();
+                      events.postValue(new SaveEvent(true, "saved", false, null));
+                      load();
+                    });
           } catch (Exception e) {
             events.postValue(
                 new SaveEvent(

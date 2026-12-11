@@ -10,12 +10,15 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.date.LocalDateTimes;
+import com.fastshoppr.app.domain.model.OverduePrompt;
 import com.fastshoppr.app.domain.model.ShoppingListSummary;
 import com.fastshoppr.app.domain.observation.Registration;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.ArchiveListUseCase;
 import com.fastshoppr.app.domain.usecase.CreateListUseCase;
+import com.fastshoppr.app.domain.usecase.FindOverduePromptUseCase;
+import com.fastshoppr.app.domain.usecase.HandleOverdueListUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.common.UiMessage;
@@ -33,6 +36,9 @@ public final class ListsViewModel extends ViewModel {
   private final ShoppingListRepository listRepository;
   private final CreateListUseCase createListUseCase;
   private final ArchiveListUseCase archiveListUseCase;
+  private final FindOverduePromptUseCase findOverduePrompt;
+  private final HandleOverdueListUseCase handleOverdueList;
+  private final OverduePromptTracker overduePromptTracker;
   private final Clock clock;
   private final SavedStateHandle savedStateHandle;
 
@@ -51,11 +57,17 @@ public final class ListsViewModel extends ViewModel {
       ShoppingListRepository listRepository,
       CreateListUseCase createListUseCase,
       ArchiveListUseCase archiveListUseCase,
+      FindOverduePromptUseCase findOverduePrompt,
+      HandleOverdueListUseCase handleOverdueList,
+      OverduePromptTracker overduePromptTracker,
       Clock clock,
       SavedStateHandle savedStateHandle) {
     this.listRepository = listRepository;
     this.createListUseCase = createListUseCase;
     this.archiveListUseCase = archiveListUseCase;
+    this.findOverduePrompt = findOverduePrompt;
+    this.handleOverdueList = handleOverdueList;
+    this.overduePromptTracker = overduePromptTracker;
     this.clock = clock;
     this.savedStateHandle = savedStateHandle;
     this.activeRegistration =
@@ -109,6 +121,48 @@ public final class ListsViewModel extends ViewModel {
               }
               events.postValue(
                   new SingleEvent<>(new ListsUiEvent.ShowMessage(UiMessage.LIST_ARCHIVED)));
+            });
+  }
+
+  /** Checks for one overdue list and emits at most one prompt per list per process. */
+  public void checkOverdue() {
+    findOverduePrompt
+        .find()
+        .whenComplete(
+            (prompt, error) -> {
+              if (error != null || prompt == null || prompt.isEmpty()) {
+                return;
+              }
+              OverduePrompt value = prompt.get();
+              if (!overduePromptTracker.shouldPrompt(value.pastList().getId())) {
+                return;
+              }
+              overduePromptTracker.markPrompted(value.pastList().getId());
+              events.postValue(new SingleEvent<>(new ListsUiEvent.ShowOverduePrompt(value)));
+            });
+  }
+
+  /** Applies the user's overdue choice and reports success or failure. */
+  public void resolveOverdue(
+      OverduePrompt prompt,
+      HandleOverdueListUseCase.Action action,
+      String targetListId,
+      LocalDate createDate) {
+    if (prompt == null || action == HandleOverdueListUseCase.Action.KEEP) {
+      return;
+    }
+    String pastListId = prompt.pastList().getId();
+    handleOverdueList
+        .apply(action, pastListId, targetListId, createDate)
+        .whenComplete(
+            (ignored, error) -> {
+              if (error != null) {
+                events.postValue(
+                    new SingleEvent<>(new ListsUiEvent.ShowError(UiError.SAVE_FAILED)));
+                return;
+              }
+              events.postValue(
+                  new SingleEvent<>(new ListsUiEvent.ShowMessage(UiMessage.OVERDUE_UPDATED)));
             });
   }
 

@@ -65,7 +65,7 @@ public final class CameraCaptureFragment extends Fragment {
             new ActivityResultContracts.GetContent(),
             uri -> {
               if (uri != null) {
-                viewModel.importImage(uri);
+                viewModel.importImage(uri.toString());
               }
             });
   }

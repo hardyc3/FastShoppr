@@ -28,8 +28,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.fastshoppr.app.R;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.databinding.FragmentAisleSignCaptureBinding;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.ui.common.AppSettingsOpener;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -55,7 +55,7 @@ public final class AisleSignCaptureFragment extends Fragment {
   private java.util.List<com.fastshoppr.app.domain.model.AisleSignCandidate> shownCandidates =
       java.util.List.of();
 
-  @Inject CaptureImageStore imageStore;
+  @Inject CaptureImageStorage imageStore;
   @Inject ExecutorService executor;
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
