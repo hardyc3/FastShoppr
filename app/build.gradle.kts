@@ -57,6 +57,7 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            enableUnitTestCoverage = true
         }
         release {
             isMinifyEnabled = true
@@ -146,6 +147,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
     testImplementation(libs.androidx.arch.core.testing)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.robolectric)
     testImplementation(libs.okhttp)
 
     androidTestImplementation(libs.androidx.test.core)
