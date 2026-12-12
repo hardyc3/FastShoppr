@@ -12,9 +12,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
+import com.fastshoppr.app.domain.concurrent.MainThreadScheduler;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
+import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
@@ -28,6 +30,7 @@ import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.LookupItemUseCase;
 import com.fastshoppr.app.domain.usecase.MoveItemToDateUseCase;
 import com.fastshoppr.app.domain.usecase.ResolveDatePhraseUseCase;
+import com.fastshoppr.app.domain.usecase.ReviewLookupCandidatesUseCase;
 import com.fastshoppr.app.domain.usecase.SetItemAisleUseCase;
 import com.fastshoppr.app.domain.usecase.SortItemsUseCase;
 import com.fastshoppr.app.domain.usecase.ToggleItemCheckedUseCase;
@@ -74,6 +77,9 @@ public final class ListDetailStateRestorationTest {
   @Inject SetItemAisleUseCase setItemAisleUseCase;
   @Inject LookupItemUseCase lookupItemUseCase;
   @Inject ApplyLookupCandidateUseCase applyLookupCandidateUseCase;
+  @Inject ReviewLookupCandidatesUseCase reviewLookupCandidatesUseCase;
+  @Inject MainThreadScheduler mainThreadScheduler;
+  @Inject DefaultListNameProvider defaultListNameProvider;
   @Inject OrganizingScheduler organizingScheduler;
   @Inject SortItemsUseCase sortItemsUseCase;
 
@@ -162,8 +168,11 @@ public final class ListDetailStateRestorationTest {
         setItemAisleUseCase,
         lookupItemUseCase,
         applyLookupCandidateUseCase,
+        reviewLookupCandidatesUseCase,
         organizingScheduler,
         sortItemsUseCase,
+        mainThreadScheduler,
+        defaultListNameProvider,
         handle);
   }
 }
