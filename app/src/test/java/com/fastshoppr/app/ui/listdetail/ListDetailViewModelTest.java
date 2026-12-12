@@ -7,7 +7,6 @@ package com.fastshoppr.app.ui.listdetail;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,7 +54,6 @@ import com.fastshoppr.app.domain.usecase.SortItemsUseCase;
 import com.fastshoppr.app.domain.usecase.ToggleItemCheckedUseCase;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.testing.FixedClock;
-import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.common.UiMessage;
 import com.fastshoppr.app.ui.navigation.NavArguments;
@@ -75,7 +73,8 @@ import org.mockito.Mock;
 
 public final class ListDetailViewModelTest {
 
-  @Rule public final InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
+  @Rule
+  public final InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
 
   @Mock private ShoppingListRepository listRepository;
   @Mock private ListItemRepository itemRepository;
@@ -213,8 +212,7 @@ public final class ListDetailViewModelTest {
     LocalDate target = LocalDate.of(2026, 12, 20);
     ParsedDate parsed =
         new ParsedDate("next week", "milk", Optional.of(target), Anchor.TODAY, false, false, null);
-    Resolution resolution =
-        new Resolution(target, Optional.empty(), true, false, "Create a list");
+    Resolution resolution = new Resolution(target, Optional.empty(), true, false, "Create a list");
     ResolveDatePhraseUseCase.Result result =
         new ResolveDatePhraseUseCase.Result(
             parsed, Optional.of(target), Optional.of(resolution), false);
@@ -223,8 +221,7 @@ public final class ListDetailViewModelTest {
 
     viewModel.addItem("store-1", "milk next week");
 
-    ListDetailUiEvent.RequestDeferral event =
-        (ListDetailUiEvent.RequestDeferral) events.get(0);
+    ListDetailUiEvent.RequestDeferral event = (ListDetailUiEvent.RequestDeferral) events.get(0);
     assertEquals("milk", event.itemTextWithoutPhrase());
     assertEquals(target, event.targetListDate());
     assertNull(event.existingTargetListId());
@@ -261,7 +258,8 @@ public final class ListDetailViewModelTest {
 
     verify(addItemUseCase)
         .add(eq("next-1"), eq("store-1"), eq("milk"), any(), any(), eq(ItemSource.TYPED));
-    assertEquals(UiMessage.ITEM_DEFERRED, ((ListDetailUiEvent.ShowMessage) events.get(0)).message());
+    assertEquals(
+        UiMessage.ITEM_DEFERRED, ((ListDetailUiEvent.ShowMessage) events.get(0)).message());
   }
 
   @Test
@@ -272,8 +270,7 @@ public final class ListDetailViewModelTest {
     when(addItemUseCase.add(anyString(), anyString(), anyString(), any(), any(), any()))
         .thenReturn(CompletableFuture.completedFuture(item("item-1", "store-1")));
 
-    viewModel.confirmDeferredAdd(
-        "store-1", "milk", "milk", LocalDate.of(2026, 12, 20), null, true);
+    viewModel.confirmDeferredAdd("store-1", "milk", "milk", LocalDate.of(2026, 12, 20), null, true);
 
     verify(listRepository).getOrCreate(LocalDate.of(2026, 12, 20), "Groceries", null, false);
   }
@@ -345,13 +342,13 @@ public final class ListDetailViewModelTest {
     loadReady();
     when(moveItemToDateUseCase.move(eq("item-1"), any(), any()))
         .thenReturn(CompletableFuture.completedFuture(item("item-1", "store-1")));
-    when(moveItemToDateUseCase.move(eq("item-2"), any(), any()))
-        .thenReturn(failedFuture());
+    when(moveItemToDateUseCase.move(eq("item-2"), any(), any())).thenReturn(failedFuture());
 
     viewModel.deferItem("item-1", LocalDate.of(2026, 12, 20), "Next");
     viewModel.deferItem("item-2", LocalDate.of(2026, 12, 20), "Next");
 
-    assertEquals(UiMessage.ITEM_DEFERRED, ((ListDetailUiEvent.ShowMessage) events.get(0)).message());
+    assertEquals(
+        UiMessage.ITEM_DEFERRED, ((ListDetailUiEvent.ShowMessage) events.get(0)).message());
     assertEquals(UiError.DEFER_FAILED, ((ListDetailUiEvent.ShowError) events.get(1)).error());
   }
 
@@ -394,8 +391,7 @@ public final class ListDetailViewModelTest {
     viewModel.addStore(store("walmart-1", "Walmart", StoreBrand.WALMART));
 
     assertEquals(
-        StoreBrand.WALMART,
-        ((ListDetailUiEvent.NavigateToBranchPicker) events.get(0)).brand());
+        StoreBrand.WALMART, ((ListDetailUiEvent.NavigateToBranchPicker) events.get(0)).brand());
   }
 
   @Test
@@ -438,8 +434,7 @@ public final class ListDetailViewModelTest {
     var candidate =
         new ReviewLookupCandidatesUseCase.LabeledCandidate("item-1", found(), "Milk (A1)");
     when(reviewLookupCandidates.decode(any(), any()))
-        .thenReturn(
-            new ReviewLookupCandidatesUseCase.Result("item-1", true, List.of(candidate)));
+        .thenReturn(new ReviewLookupCandidatesUseCase.Result("item-1", true, List.of(candidate)));
 
     viewModel.onItemNotRight(item("item-1", "store-1"), labels());
 
@@ -566,8 +561,20 @@ public final class ListDetailViewModelTest {
 
   private static Store store(String id, String name, StoreBrand brand) {
     return new Store(
-        id, brand, name, null, null, null, null, null, null, brand == StoreBrand.CUSTOM, false,
-        false, 1L, 1L);
+        id,
+        brand,
+        name,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        brand == StoreBrand.CUSTOM,
+        false,
+        false,
+        1L,
+        1L);
   }
 
   private static ListItem item(String id, String storeId) {
