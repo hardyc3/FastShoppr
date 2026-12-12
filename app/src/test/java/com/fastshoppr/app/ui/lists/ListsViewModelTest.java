@@ -43,7 +43,8 @@ import org.mockito.Mock;
 
 public final class ListsViewModelTest {
 
-  @Rule public final InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
+  @Rule
+  public final InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
 
   @Mock private ShoppingListRepository listRepository;
   @Mock private CreateListUseCase createListUseCase;
@@ -113,8 +114,7 @@ public final class ListsViewModelTest {
         prompt, HandleOverdueListUseCase.Action.MOVE_UNCHECKED, "next-1", null);
 
     assertEquals(1, events.size());
-    assertEquals(
-        UiMessage.OVERDUE_UPDATED, ((ListsUiEvent.ShowMessage) events.get(0)).message());
+    assertEquals(UiMessage.OVERDUE_UPDATED, ((ListsUiEvent.ShowMessage) events.get(0)).message());
   }
 
   @Test
@@ -126,8 +126,7 @@ public final class ListsViewModelTest {
     when(handleOverdueList.apply(any(), anyString(), any(), any())).thenReturn(failed);
     ListsViewModel viewModel = create(new FixedClock(1000L));
 
-    viewModel.resolveOverdue(
-        prompt("past-1"), HandleOverdueListUseCase.Action.MISSED, null, null);
+    viewModel.resolveOverdue(prompt("past-1"), HandleOverdueListUseCase.Action.MISSED, null, null);
 
     assertEquals(1, events.size());
     assertEquals(UiError.SAVE_FAILED, ((ListsUiEvent.ShowError) events.get(0)).error());
@@ -162,19 +161,10 @@ public final class ListsViewModelTest {
   private static OverduePrompt prompt(String pastId) {
     ShoppingList past =
         new ShoppingList(
-            pastId,
-            "Past",
-            LocalDate.of(2026, 11, 1),
-            null,
-            false,
-            false,
-            null,
-            1L,
-            1L);
+            pastId, "Past", LocalDate.of(2026, 11, 1), null, false, false, null, 1L, 1L);
     ShoppingList next =
         new ShoppingList(
             "next-1", "Next", LocalDate.of(2026, 12, 1), null, false, false, null, 1L, 1L);
-    return new OverduePrompt(
-        past, 2, next, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 11, 20));
+    return new OverduePrompt(past, 2, next, LocalDate.of(2026, 12, 2), LocalDate.of(2026, 11, 20));
   }
 }

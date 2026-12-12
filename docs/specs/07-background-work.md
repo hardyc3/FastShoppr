@@ -12,7 +12,7 @@
 
 | Work | Runner | Constraints | Visible | Auto-start |
 |---|---|---|---|---|
-| Smiths HTTP lookup | WorkManager `Worker`/`ListenableWorker` | Network connected | Notification on completion | — |
+| Smiths HTTP lookup | WorkManager `Worker`/`ListenableWorker` on `@Named("lookup")` executor | Network connected | Notification on completion | — |
 | Walmart WebView lookup | Foreground service | Network connected | Persistent notification | — |
 | Organizing coordinator | WorkManager | Network connected | Progress + completion notification | **After item save** |
 | Schedule check | WorkManager periodic | None | Notification when a list is created | — |
@@ -41,6 +41,7 @@ ordinary WorkManager worker.
 - If the user deletes the list, cancel the work.
 - Do not block the list UI while organizing runs.
 - User can pause organizing; pending items remain queued for next run.
+- `ShoppingListRepositoryImpl` uses the domain port `OrganizingWorkCanceller` (bound to `OrganizingScheduler` via Hilt) instead of importing `work` classes directly; `OrganizingRetryCleanup` resets unfinished non-manual `IN_PROGRESS`/`QUEUED` items back to `PENDING` when retry exhaustion cancels a run (D-061).
 
 | Work | Runner | Constraints | Visible |
 |---|---|---|---|
@@ -121,6 +122,8 @@ Requirements:
 - Write each successful result immediately.
 - Mark failures with actionable status.
 - Do not hold a database transaction open during network calls.
+- Redirects are validated manually: at most three HTTPS hops within the original retailer host family; unsafe, cross-host, downgraded, or excessive redirects fail as `NetworkUnavailable` without contacting the target (D-060).
+- Retailer network work runs on a dedicated `@Named("lookup")` executor so a lookup cannot starve the executor that completes it (D-060).
 
 ## Progress and notifications
 

@@ -32,7 +32,6 @@ import com.fastshoppr.app.domain.usecase.MoveItemToDateUseCase;
 import com.fastshoppr.app.domain.usecase.UpdateItemUseCase;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.testing.FakeObservable;
-import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import java.time.LocalDate;
@@ -48,7 +47,8 @@ import org.mockito.Mock;
 
 public final class ItemEditViewModelTest {
 
-  @Rule public final InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
+  @Rule
+  public final InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
 
   @Mock private ListItemRepository itemRepository;
   @Mock private StoreRepository storeRepository;
@@ -72,12 +72,13 @@ public final class ItemEditViewModelTest {
     viewModel = createViewModel();
     viewModel
         .getEvents()
-        .observeForever(event -> {
-          ItemEditUiEvent content = event.getContentIfNotHandled();
-          if (content != null) {
-            events.add(content);
-          }
-        });
+        .observeForever(
+            event -> {
+              ItemEditUiEvent content = event.getContentIfNotHandled();
+              if (content != null) {
+                events.add(content);
+              }
+            });
   }
 
   @After
@@ -250,8 +251,20 @@ public final class ItemEditViewModelTest {
 
   private static Store store(String id, String name, StoreBrand brand) {
     return new Store(
-        id, brand, name, null, null, null, null, null, null, brand == StoreBrand.CUSTOM, false,
-        false, 1L, 1L);
+        id,
+        brand,
+        name,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        brand == StoreBrand.CUSTOM,
+        false,
+        false,
+        1L,
+        1L);
   }
 
   private static ListItem item() {

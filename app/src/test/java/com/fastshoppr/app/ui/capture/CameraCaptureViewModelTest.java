@@ -34,7 +34,6 @@ import com.fastshoppr.app.testing.FixedIdGenerator;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.navigation.NavArguments;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
