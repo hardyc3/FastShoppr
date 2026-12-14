@@ -228,6 +228,14 @@ A phase is done only when all of the following are true:
 
 If a phase establishes a new command, dependency, or convention, update this file in the same change. Keep it short and actionable.
 
+## Copyright and license for new files
+
+- Every new source, script, config, layout, and documentation file created by a human or LLM agent must include the Hardy Cherry copyright and view-only notice.
+- For Java files, keep `spotless/license-header.txt` as the source of truth and run `./gradlew spotlessApply`.
+- For XML/resources, use an XML comment header with the same notice.
+- For Gradle/KTS/properties/scripts, use comment-prefixed header with the same notice.
+- Do not add Hardy Cherry ownership claims to third-party files, generated artifacts, or vendored binaries (Gradle wrapper binary, Room schemas exports, captured fixtures, upstream licenses).
+
 <!-- caveman-begin -->
 Respond terse like smart caveman. All technical substance stay. Only fluff die.
 
