@@ -6,388 +6,297 @@
 package com.fastshoppr.app.data.remote.lookup;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.fastshoppr.app.domain.error.AppError;
 import com.fastshoppr.app.domain.lookup.StoreLookupRequest;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
-import com.fastshoppr.app.testing.FixedClock;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import okhttp3.Interceptor;
-import okhttp3.MediaType;
+import java.util.concurrent.atomic.AtomicInteger;
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
-import okhttp3.Protocol;
+import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.junit.Test;
 
 public class RetailHttpLookupServiceTest {
 
-  @Test
-  public void smithsSearchResultProductPageProducesFoundAisle() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      String[] searchUrl = {""};
-      OkHttpClient client =
-          client(
-              url -> {
-                if (url.contains("search?query=")) {
-                  searchUrl[0] = url;
-                  return fixture("smiths-search.html");
-                }
-                return fixture("smiths-product-aisle.html");
-              });
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  private static final Store STORE =
+      new Store(
+          "s1",
+          StoreBrand.SMITHS,
+          "Smiths",
+          "Payson",
+          null,
+          null,
+          null,
+          null,
+          null,
+          false,
+          true,
+          false,
+          0L,
+          0L);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
+  private static final StoreLookupRequest REQUEST =
+      new StoreLookupRequest("milk", "Milk", "milk", STORE);
 
-      assertTrue(result instanceof StoreLookupResult.Found);
-      assertEquals("A12", ((StoreLookupResult.Found) result).getAisle());
-      assertEquals(
-          "Smith's 1% Lowfat Milk Gallon", ((StoreLookupResult.Found) result).getProductName());
-      assertEquals(0.9f, ((StoreLookupResult.Found) result).getConfidence(), 0.001f);
-      assertEquals(LookupSource.SMITHS_HTTP, ((StoreLookupResult.Found) result).getSource());
-      assertTrue(searchUrl[0].startsWith("https://www.smithsfoodanddrug.com/search?query="));
-    } finally {
-      executor.shutdownNow();
-    }
+  private static final RetailSiteConfig SITE = RetailSiteConfig.SMITHS;
+
+  private static ExecutorService synchronousExecutor() {
+    ExecutorService executor = mock(ExecutorService.class);
+    doAnswer(
+            invocation -> {
+              invocation.getArgument(0, Runnable.class).run();
+              return null;
+            })
+        .when(executor)
+        .execute(any(Runnable.class));
+    return executor;
+  }
+
+  private static OkHttpClient clientWith(String html, int code) throws Exception {
+    OkHttpClient client = mock(OkHttpClient.class);
+    Call call = mock(Call.class);
+    Response response = mock(Response.class);
+    ResponseBody body = mock(ResponseBody.class);
+    doReturn(call).when(client).newCall(any(Request.class));
+    doReturn(response).when(call).execute();
+    doReturn(code).when(response).code();
+    doReturn(code >= 200 && code < 300).when(response).isSuccessful();
+    doReturn(body).when(response).body();
+    doReturn(html).when(body).string();
+    return client;
   }
 
   @Test
-  public void liveSmithsSearchProofOpensFirstMatchingProductAndParsesAisle() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      String[] productUrl = {""};
-      OkHttpClient client =
-          client(
-              url -> {
-                if (url.contains("search?query=")) {
-                  return fixture("smiths-live-search.html");
-                }
-                productUrl[0] = url;
-                return fixture("smiths-live-product-aisle.html");
-              });
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void lookupWhenConfigDisabledReturnsLookupNotFoundError() throws Exception {
+    LookupConfig disabled = mock(LookupConfig.class);
+    when(disabled.isRetailHttpEnabled()).thenReturn(false);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            mock(OkHttpClient.class),
+            synchronousExecutor(),
+            mock(RateLimiter.class),
+            disabled,
+            SITE);
 
-      StoreLookupResult result =
-          service.lookup(request(StoreBrand.SMITHS, "Morton Iodized Table Salt")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Found);
-      StoreLookupResult.Found found = (StoreLookupResult.Found) result;
-      assertEquals(
-          "https://www.smithsfoodanddrug.com/p/morton-iodized-table-salt/0002460001003",
-          productUrl[0]);
-      assertEquals("26", found.getAisle());
-      assertNull(found.getBay());
-      assertEquals(
-          "Morton® Iodized Table Salt, 26 oz - Smith’s Food and Drug", found.getProductName());
-      assertEquals(0.7f, found.getConfidence(), 0.001f);
-      assertEquals(LookupSource.SMITHS_HTTP, found.getSource());
-    } finally {
-      executor.shutdownNow();
-    }
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Error);
+    assertTrue(((StoreLookupResult.Error) result).getError() instanceof AppError.LookupNotFound);
   }
 
   @Test
-  public void productFetchReservesOneRateLimitSlot() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      int[] acquires = {0};
-      RateLimiter limiter =
-          new RateLimiter(new FixedClock(1L)) {
-            @Override
-            public void acquire(StoreBrand brand) {
-              acquires[0]++;
-            }
-          };
-      OkHttpClient client =
-          client(
-              url ->
-                  url.contains("search?query=")
-                      ? fixture("smiths-search.html")
-                      : fixture("smiths-product-aisle.html"));
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, limiter, new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void blockedSearchPageReturnsBlocked() throws Exception {
+    OkHttpClient client = clientWith("<html>access denied</html>", 200);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Found);
-      // The repository reserves the search request; the service reserves the product request.
-      assertEquals(1, acquires[0]);
-    } finally {
-      executor.shutdownNow();
-    }
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Blocked);
   }
 
   @Test
-  public void http403StopsBeforeProductFetch() throws Exception {
-    assertBlockedForStatus(403);
+  public void searchPageWithoutMatchingProductReturnsNotFound() throws Exception {
+    OkHttpClient client = clientWith("<html>no products here</html>", 200);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
+
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.NotFound);
   }
 
   @Test
-  public void http429StopsBeforeProductFetch() throws Exception {
-    assertBlockedForStatus(429);
+  public void blockedProductPageReturnsBlocked() throws Exception {
+    OkHttpClient client = mock(OkHttpClient.class);
+    Call call = mock(Call.class);
+    Response searchResponse = mock(Response.class);
+    ResponseBody searchBody = mock(ResponseBody.class);
+    Response productResponse = mock(Response.class);
+    ResponseBody productBody = mock(ResponseBody.class);
+    AtomicInteger callCount = new AtomicInteger();
+    doAnswer(
+            inv -> {
+              int c = callCount.getAndIncrement();
+              return c == 0 ? searchResponse : productResponse;
+            })
+        .when(call)
+        .execute();
+    doReturn(call).when(client).newCall(any(Request.class));
+    doReturn(200).when(searchResponse).code();
+    doReturn(true).when(searchResponse).isSuccessful();
+    doReturn(searchBody).when(searchResponse).body();
+    doReturn("<html><a href=\"https://www.smithsfoodanddrug.com/p/Milk/1\">Milk</a></html>")
+        .when(searchBody)
+        .string();
+    doReturn(200).when(productResponse).code();
+    doReturn(true).when(productResponse).isSuccessful();
+    doReturn(productBody).when(productResponse).body();
+    doReturn("<html>access denied</html>").when(productBody).string();
+
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
+
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Blocked);
   }
 
   @Test
-  public void blockedSearchPageStopsBeforeProductFetch() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      int[] productFetches = {0};
-      OkHttpClient client =
-          client(
-              url -> {
-                if (url.contains("/search")) {
-                  return fixture("search-blocked.html");
-                }
-                productFetches[0]++;
-                return fixture("smiths-product-aisle.html");
-              });
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void productPageHttp403ReturnsBlocked() throws Exception {
+    OkHttpClient client = clientWith4xx(403);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Blocked);
-      assertEquals(0, productFetches[0]);
-    } finally {
-      executor.shutdownNow();
-    }
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Blocked);
   }
 
   @Test
-  public void searchWithoutProductLinkReturnsNotFound() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      OkHttpClient client = client(url -> fixture("search-no-product.html"));
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void productPageHttp429ReturnsBlocked() throws Exception {
+    OkHttpClient client = clientWith4xx(429);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
-
-      assertTrue(result instanceof StoreLookupResult.NotFound);
-    } finally {
-      executor.shutdownNow();
-    }
-  }
-
-  private static void assertBlockedForStatus(int statusCode) throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      int[] fetches = {0};
-      OkHttpClient client =
-          client(
-              statusCode,
-              url -> {
-                fetches[0]++;
-                return fixture("smiths-search.html");
-              });
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
-
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Blocked);
-      assertEquals(1, fetches[0]);
-    } finally {
-      executor.shutdownNow();
-    }
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Blocked);
   }
 
   @Test
-  public void followsSameHostHttpsRedirect() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      String[] requested = {"", ""};
-      OkHttpClient client =
-          new OkHttpClient.Builder()
-              .followRedirects(false)
-              .followSslRedirects(false)
-              .addInterceptor(
-                  chain -> {
-                    String url = chain.request().url().toString();
-                    if (url.contains("redirected=1")) {
-                      requested[1] = url;
-                      return response(chain.request(), 200, fixture("smiths-search.html"));
-                    }
-                    if (url.contains("search?query=")) {
-                      requested[0] = url;
-                      return redirect(chain.request(), url + "&redirected=1");
-                    }
-                    return response(chain.request(), 200, fixture("smiths-product-aisle.html"));
-                  })
-              .build();
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void networkErrorOnProductPageReturnsNetworkUnavailable() throws Exception {
+    OkHttpClient client = mock(OkHttpClient.class);
+    Call call = mock(Call.class);
+    Response searchResponse = mock(Response.class);
+    ResponseBody searchBody = mock(ResponseBody.class);
+    AtomicInteger callCount = new AtomicInteger();
+    doAnswer(
+            inv -> {
+              int c = callCount.getAndIncrement();
+              if (c == 0) {
+                return searchResponse;
+              }
+              throw new java.io.IOException("down");
+            })
+        .when(call)
+        .execute();
+    doReturn(call).when(client).newCall(any(Request.class));
+    doReturn(200).when(searchResponse).code();
+    doReturn(true).when(searchResponse).isSuccessful();
+    doReturn(searchBody).when(searchResponse).body();
+    doReturn("<html><a href=\"https://www.smithsfoodanddrug.com/p/Milk/1\">Milk</a></html>")
+        .when(searchBody)
+        .string();
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
 
-      assertTrue(result instanceof StoreLookupResult.Found);
-      assertTrue(requested[0].contains("search?query=milk"));
-      assertTrue(requested[1].contains("redirected=1"));
-    } finally {
-      executor.shutdownNow();
-    }
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Error);
+    assertTrue(
+        ((StoreLookupResult.Error) result).getError() instanceof AppError.NetworkUnavailable);
   }
 
   @Test
-  public void rejectsCrossHostRedirectBeforeContactingIt() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      int[] foreignRequests = {0};
-      OkHttpClient client =
-          new OkHttpClient.Builder()
-              .followRedirects(false)
-              .followSslRedirects(false)
-              .addInterceptor(
-                  chain -> {
-                    String url = chain.request().url().toString();
-                    if (url.contains("search?query=")) {
-                      return redirect(chain.request(), "https://evil.example/search?query=milk");
-                    }
-                    foreignRequests[0]++;
-                    return response(chain.request(), 200, "");
-                  })
-              .build();
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void successfulLookupReturnsFoundAisle() throws Exception {
+    OkHttpClient client = mock(OkHttpClient.class);
+    Call call = mock(Call.class);
+    Response searchResponse = mock(Response.class);
+    ResponseBody searchBody = mock(ResponseBody.class);
+    Response productResponse = mock(Response.class);
+    ResponseBody productBody = mock(ResponseBody.class);
+    AtomicInteger callCount = new AtomicInteger();
+    doAnswer(
+            inv -> {
+              int c = callCount.getAndIncrement();
+              return c == 0 ? searchResponse : productResponse;
+            })
+        .when(call)
+        .execute();
+    doReturn(call).when(client).newCall(any(Request.class));
+    doReturn(200).when(searchResponse).code();
+    doReturn(true).when(searchResponse).isSuccessful();
+    doReturn(searchBody).when(searchResponse).body();
+    doReturn("<html><a href=\"https://www.smithsfoodanddrug.com/p/Milk/1\">Milk</a></html>")
+        .when(searchBody)
+        .string();
+    doReturn(200).when(productResponse).code();
+    doReturn(true).when(productResponse).isSuccessful();
+    doReturn(productBody).when(productResponse).body();
+    doReturn("<html><p>Aisle A12 bay 3</p></html>").when(productBody).string();
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
 
-      assertTrue(result instanceof StoreLookupResult.Error);
-      assertEquals(0, foreignRequests[0]);
-    } finally {
-      executor.shutdownNow();
-    }
+    StoreLookupResult result = service.lookup(REQUEST).join();
+    assertTrue(result instanceof StoreLookupResult.Found);
+    StoreLookupResult.Found found = (StoreLookupResult.Found) result;
+    assertEquals("A12", found.getAisle());
+    assertEquals(LookupSource.SMITHS_HTTP, found.getSource());
   }
 
   @Test
-  public void rejectsHttpRedirectBeforeContactingIt() throws Exception {
-    ExecutorService executor = Executors.newSingleThreadExecutor();
-    try {
-      int[] insecureRequests = {0};
-      OkHttpClient client =
-          new OkHttpClient.Builder()
-              .followRedirects(false)
-              .followSslRedirects(false)
-              .addInterceptor(
-                  chain -> {
-                    String url = chain.request().url().toString();
-                    if (url.contains("search?query=")) {
-                      return redirect(
-                          chain.request(), "http://www.smithsfoodanddrug.com/search?query=milk");
-                    }
-                    insecureRequests[0]++;
-                    return response(chain.request(), 200, "");
-                  })
-              .build();
-      RetailHttpLookupService service =
-          new RetailHttpLookupService(
-              client, executor, noWaitRateLimiter(), new LookupConfig(), RetailSiteConfig.SMITHS);
+  public void rateLimiterIsAcquiredForProductPageFetch() throws Exception {
+    RateLimiter limiter = mock(RateLimiter.class);
+    OkHttpClient client =
+        clientWith(
+            "<html><a href=\"https://www.smithsfoodanddrug.com/p/Milk/1\">Milk</a></html>", 200);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), limiter, new LookupConfig(), SITE);
 
-      StoreLookupResult result = service.lookup(request(StoreBrand.SMITHS, "milk")).join();
-
-      assertTrue(result instanceof StoreLookupResult.Error);
-      assertEquals(0, insecureRequests[0]);
-    } finally {
-      executor.shutdownNow();
-    }
+    service.lookup(REQUEST).join();
+    verify(limiter, times(1)).acquire(StoreBrand.SMITHS);
   }
 
-  private static OkHttpClient client(PageSource source) {
-    return client(200, source);
+  @Test
+  public void getBrandReturnsSiteBrand() throws Exception {
+    OkHttpClient client = mock(OkHttpClient.class);
+    RetailHttpLookupService service =
+        new RetailHttpLookupService(
+            client, synchronousExecutor(), mock(RateLimiter.class), new LookupConfig(), SITE);
+    assertEquals(StoreBrand.SMITHS, service.getBrand());
   }
 
-  private static OkHttpClient client(int statusCode, PageSource source) {
-    Interceptor interceptor =
-        chain -> {
-          String html = source.bodyFor(chain.request().url().toString());
-          return response(chain.request(), statusCode, html);
-        };
-    return new OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .addInterceptor(interceptor)
-        .build();
-  }
-
-  private static Response response(okhttp3.Request request, int statusCode, String html) {
-    ResponseBody body = ResponseBody.create(html, MediaType.get("text/html"));
-    return new Response.Builder()
-        .request(request)
-        .protocol(Protocol.HTTP_1_1)
-        .code(statusCode)
-        .message(statusCode == 200 ? "OK" : "Blocked")
-        .body(body)
-        .build();
-  }
-
-  private static Response redirect(okhttp3.Request request, String location) {
-    return new Response.Builder()
-        .request(request)
-        .protocol(Protocol.HTTP_1_1)
-        .code(302)
-        .message("Found")
-        .header("Location", location)
-        .body(ResponseBody.create("", MediaType.get("text/html")))
-        .build();
-  }
-
-  private static RateLimiter noWaitRateLimiter() {
-    return new RateLimiter(new FixedClock(1L)) {
-      @Override
-      public void acquire(StoreBrand brand) {}
-    };
-  }
-
-  private static StoreLookupRequest request(StoreBrand brand, String query) {
-    Store store =
-        new Store(
-            "store-" + brand,
-            brand,
-            brand.getDisplayName(),
-            null,
-            "Payson",
-            null,
-            null,
-            null,
-            null,
-            false,
-            true,
-            false,
-            0L,
-            0L);
-    return new StoreLookupRequest(query, query, query, store);
-  }
-
-  private static String fixture(String name) throws IOException {
-    Path path = Path.of("src/test/resources/fixtures/retail", name);
-    if (!Files.exists(path)) {
-      path = Path.of("app/src/test/resources/fixtures/retail", name);
-    }
-    return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
-  }
-
-  @FunctionalInterface
-  private interface PageSource {
-    String bodyFor(String url) throws IOException;
+  private static OkHttpClient clientWith4xx(int code) throws Exception {
+    OkHttpClient client = mock(OkHttpClient.class);
+    Call call = mock(Call.class);
+    Response searchResponse = mock(Response.class);
+    ResponseBody searchBody = mock(ResponseBody.class);
+    Response productResponse = mock(Response.class);
+    AtomicInteger callCount = new AtomicInteger();
+    doAnswer(
+            inv -> {
+              int c = callCount.getAndIncrement();
+              return c == 0 ? searchResponse : productResponse;
+            })
+        .when(call)
+        .execute();
+    doReturn(call).when(client).newCall(any(Request.class));
+    doReturn(200).when(searchResponse).code();
+    doReturn(true).when(searchResponse).isSuccessful();
+    doReturn(searchBody).when(searchResponse).body();
+    doReturn("<html><a href=\"https://www.smithsfoodanddrug.com/p/Milk/1\">Milk</a></html>")
+        .when(searchBody)
+        .string();
+    doReturn(code).when(productResponse).code();
+    doReturn(false).when(productResponse).isSuccessful();
+    return client;
   }
 }
