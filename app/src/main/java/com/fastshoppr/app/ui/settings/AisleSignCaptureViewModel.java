@@ -9,8 +9,8 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
-import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.domain.model.AisleSignCandidate;
+import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.ImageTextRecognitionRepository;
 import com.fastshoppr.app.domain.usecase.CaptureAisleSignsUseCase;
 import com.fastshoppr.app.domain.usecase.SaveAisleSignsUseCase;
@@ -36,7 +36,7 @@ public final class AisleSignCaptureViewModel extends ViewModel {
 
   private final String storeId;
   private final ImageTextRecognitionRepository recognitionRepository;
-  private final CaptureImageStore imageStore;
+  private final CaptureImageStorage imageStore;
   private final SaveAisleSignsUseCase saveSigns;
   private final CaptureAisleSignsUseCase captureSigns;
   private final ExecutorService executor;
@@ -51,7 +51,7 @@ public final class AisleSignCaptureViewModel extends ViewModel {
   public AisleSignCaptureViewModel(
       SavedStateHandle savedStateHandle,
       ImageTextRecognitionRepository recognitionRepository,
-      CaptureImageStore imageStore,
+      CaptureImageStorage imageStore,
       CaptureAisleSignsUseCase captureSigns,
       SaveAisleSignsUseCase saveSigns,
       ExecutorService executor) {

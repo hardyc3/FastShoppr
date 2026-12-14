@@ -64,7 +64,6 @@ A phase is not complete unless the relevant commands pass.
 - HTTP: OkHttp
 - HTML parsing: Jsoup
 - JSON: Gson
-- Location: Play Services Location
 - Testing: JUnit 4, Mockito, AndroidX Test, Espresso, Room Testing (`MigrationTestHelper`)
 - Package namespace: `com.fastshoppr.app`
 
