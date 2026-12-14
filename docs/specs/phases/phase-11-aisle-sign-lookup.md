@@ -1,5 +1,8 @@
 # Phase 11 — Aisle Sign Lookup
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `done`
 - **Depends on:** 10 (sequence only; no feature dependency on Phase 10 work)
 - **Owner:** unassigned

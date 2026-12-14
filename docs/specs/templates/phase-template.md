@@ -1,5 +1,8 @@
 # Phase NN — Phase Name
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `not-started`
 - **Depends on:** Phase NN-1
 - **Owner:** unassigned

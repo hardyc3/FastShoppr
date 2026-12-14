@@ -1,5 +1,7 @@
 # FastShoppr Privacy Notice
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
 FastShoppr keeps your shopping information on your device. It does not require
 an account and does not send your lists to a FastShoppr server.
 

@@ -1,5 +1,8 @@
 # Phase 9 — MVP Release
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `done`
 - **Depends on:** Phase 8
 - **Owner:** unassigned

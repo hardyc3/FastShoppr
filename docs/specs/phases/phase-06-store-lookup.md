@@ -1,5 +1,8 @@
 # Phase 6 — Store Lookup
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `done`
 - **Depends on:** Phase 0, Phase 2
 - **Owner:** unassigned

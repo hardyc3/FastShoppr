@@ -1,5 +1,8 @@
 # Phase 7 — Background Routing
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `done`
 - **Depends on:** Phase 5, Phase 6, 6b
 - **Owner:** unassigned
@@ -203,7 +206,8 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 - Cancellation (Unit): `OrganizingStateInstrumentationTest#cancellationKeepsCompletedAndResetsInFlight` (device) + scheduler/service cancel logic keeps completed.
 - Sorting/grouping (Unit, multi-store): `ListDetailRowsBuilderTest#groupsByStoreAndPlacesUnresolvedItemsAfterAttentionHeader`, `#descendingSortKeepsUnresolvedItemsLast`, `AisleComparatorTest`, `ListItemComparatorTest`.
 - 100 items (Instrumentation): `OrganizingStateInstrumentationTest#handlesHundredItemsStateBatchWithoutUiBlockingWork` (device) + background execution model.
-- Full gate: `./gradlew connectedDebugAndroidTest` on `SM-A536U1` **25 passed, 0 failed, 0 skipped**; `testDebugUnitTest`, `assembleDebug`, `lintDebug`, `spotlessCheck` pass.
+- Full gate: `./gradlew connectedDebugAndroidTest` on `SM-A536U1` **25 passed, 0 failed, 0 skipped**; `testDebugUnitTest`, `assembleDebug`, `lintDebug`, `spotlessCheck` pass.
+
 
 ### Implementation notes (2026-11-15)
 - `work/` implemented: `OrganizingContracts`, `OrganizingCounts`, `OrganizingProgressStore`, `NotificationHelper`, `OrganizingScheduler`, `OrganizingActionReceiver`, `OrganizeListWorker`, `WalmartLookupForegroundService`, `OrganizingWorkerDeps`.

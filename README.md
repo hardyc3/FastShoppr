@@ -1,5 +1,7 @@
 # FastShoppr
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
 FastShoppr is a local-first Android shopping-list app written in Java. Capture a
 list by typing, handwriting, or photographing a note; FastShoppr resolves items
 to store aisles, groups them by store, and sorts each store section so one trip
