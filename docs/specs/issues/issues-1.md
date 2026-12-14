@@ -1,5 +1,8 @@
 # Issues 1 — Unaddressed Findings (2026-12-03)
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 Source: full-codebase review + fix pass on uncommitted cleanup changes.  
 Status: partially addressed; architecture and UX fixes below remain for follow-up.
 

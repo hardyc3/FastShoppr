@@ -1,5 +1,8 @@
 # Testing and Quality Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Principles
 
 - Test behavior at the lowest level that can catch the bug.

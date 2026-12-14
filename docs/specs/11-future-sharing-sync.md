@@ -1,5 +1,8 @@
 # Future Sharing and Sync Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Status
 
 Deferred. Not part of Phases 0–11. This document records the intended direction so the MVP does not block a future implementation.

@@ -1,5 +1,8 @@
 # Phase 12 — Aisle Cache & Correction
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `not-started`
 - **Depends on:** 11 (sequence only; sign results write cache in this phase)
 - **Owner:** unassigned

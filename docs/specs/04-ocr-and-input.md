@@ -1,5 +1,8 @@
 # OCR and Input Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Goals
 
 - Let users add items with the least friction while keeping control over the final text.

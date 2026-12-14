@@ -1,5 +1,8 @@
 # Product Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Vision
 
 FastShoppr turns a messy shopping list into an ordered store route. Users capture items however they prefer, and the app finds where each item lives in the store so the trip can be completed in one pass instead of wandering aisle by aisle.
