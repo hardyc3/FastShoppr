@@ -1,5 +1,8 @@
 # Phase 9 — Manual test instructions
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 These gates cannot be automated in this environment and were run by a device
 operator before Phase 9 was marked `done`. The outcome for each gate is recorded
 in `docs/release/phase-09-verification.md` and the phase completion log. If any

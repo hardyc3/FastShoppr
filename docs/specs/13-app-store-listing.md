@@ -1,5 +1,8 @@
 # App Store Listing
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** draft for upload
 - **Applies to:** Phase 9 MVP
 - **Last updated:** 2026-11-29
@@ -58,6 +61,9 @@ Covered icon assets: `ic_launcher`, `camera_24`, `journal_alt_24`,
 `shopping_cart_add_24`, `sort_alt_24`, `square_plus_24`, `store_alt_24`, and
 their density variants. Keep the attribution in the published listing; do not
 remove it when editing copy later.
+
+This attribution covers third-party icon artwork only. It does not grant any
+license to FastShoppr source code.
 
 Main application icon: `@mipmap/ic_launcher`, with `@mipmap/ic_launcher_round`
 for round launchers. `@drawable/ic_launcher` remains only as the notification
