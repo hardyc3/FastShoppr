@@ -298,6 +298,10 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
     private void bindLookupSource(ListItem item) {
       Context context = binding.getRoot().getContext();
       LookupSource source = item.getLookupSource();
+      if (source == null) {
+        binding.itemLookupSource.setVisibility(View.GONE);
+        return;
+      }
       int resId;
       switch (source) {
         case AISLE_SIGN_AI:

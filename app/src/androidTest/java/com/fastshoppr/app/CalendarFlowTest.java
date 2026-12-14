@@ -16,7 +16,6 @@ import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import android.content.Intent;
-import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -100,11 +99,13 @@ public final class CalendarFlowTest {
   }
 
   private void clearData() {
-    SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
-    sqlite.execSQL("DELETE FROM list_items");
-    sqlite.execSQL("DELETE FROM capture_sessions");
-    sqlite.execSQL("DELETE FROM shopping_lists");
-    sqlite.execSQL("DELETE FROM shopping_schedules");
+    database.runInTransaction(
+        () -> {
+          database.userDataDao().deleteListItems();
+          database.userDataDao().deleteCaptureSessions();
+          database.userDataDao().deleteShoppingLists();
+          database.userDataDao().deleteSchedules();
+        });
   }
 
   private static void waitFor(Runnable assertion) {

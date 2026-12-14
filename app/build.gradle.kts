@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.hilt)
+    id("jacoco")
 }
 
 // Release signing is supplied by the environment. Unsigned release builds remain possible for
@@ -57,6 +58,7 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            enableAndroidTestCoverage = true
         }
         release {
             isMinifyEnabled = true

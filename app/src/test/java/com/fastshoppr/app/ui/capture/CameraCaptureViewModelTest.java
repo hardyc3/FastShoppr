@@ -14,7 +14,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.net.Uri;
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.SavedStateHandle;
 import com.fastshoppr.app.domain.id.IdGenerator;
@@ -35,7 +34,6 @@ import com.fastshoppr.app.testing.FixedIdGenerator;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.navigation.NavArguments;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +70,7 @@ public final class CameraCaptureViewModelTest {
   public void setUp() throws Exception {
     events.clear();
     when(captureRepository.encodeRecognizedLines(any())).thenReturn("[\"lines\"]");
-    when(imageStore.copyToCache((Uri) null)).thenReturn(new File("cache", "picked.jpg"));
+    when(imageStore.copyToCache("content://picked")).thenReturn("cache/picked.jpg");
     viewModel = createViewModel();
     viewModel.getEvents().observeForever(event -> record(event.getContentIfNotHandled()));
   }
@@ -204,7 +202,7 @@ public final class CameraCaptureViewModelTest {
     recognitionReturns(
         CompletableFuture.completedFuture(List.of(new RecognizedLine("bread", 0.8f))));
 
-    viewModel.importImage(null);
+    viewModel.importImage("content://picked");
 
     ArgumentCaptor<CaptureSession> captor = ArgumentCaptor.forClass(CaptureSession.class);
     verify(captureRepository).insert(captor.capture());

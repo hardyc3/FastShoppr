@@ -77,3 +77,4 @@ androidx-arch-core-testing = { module = "androidx.arch.core:core-testing", versi
 android-application = { id = "com.android.application", version.ref = "agp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+jacoco = { id = "jacoco" }

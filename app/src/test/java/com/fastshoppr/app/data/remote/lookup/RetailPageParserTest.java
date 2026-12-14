@@ -10,6 +10,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.fastshoppr.app.domain.error.AppError;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.StoreBrand;
@@ -250,6 +251,199 @@ public class RetailPageParserTest {
             LookupSource.SMITHS_HTTP);
 
     assertTrue(result instanceof StoreLookupResult.Blocked);
+  }
+
+  @Test
+  public void isBlockedPageHandlesNullAndEmpty() {
+    assertFalse(RetailPageParser.isBlockedPage(null));
+    assertFalse(RetailPageParser.isBlockedPage(""));
+    assertFalse(RetailPageParser.isBlockedPage("   "));
+  }
+
+  @Test
+  public void isBlockedPageDetectsAllMarkers() {
+    assertTrue(RetailPageParser.isBlockedPage("access denied"));
+    assertTrue(RetailPageParser.isBlockedPage("errors.edgesuite.net"));
+    assertTrue(RetailPageParser.isBlockedPage("human verification"));
+    assertTrue(RetailPageParser.isBlockedPage("robot or human"));
+    assertTrue(RetailPageParser.isBlockedPage("verify you are human"));
+    assertTrue(RetailPageParser.isBlockedPage("request blocked"));
+    assertTrue(RetailPageParser.isBlockedPage("oops!! something went wrong"));
+  }
+
+  @Test
+  public void parseProductPageNullHtmlReturnsParserFailedError() {
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            null,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP);
+    assertTrue(result instanceof StoreLookupResult.Error);
+    assertTrue(((StoreLookupResult.Error) result).getError() instanceof AppError.ParserFailed);
+  }
+
+  @Test
+  public void parseProductPageBlankHtmlReturnsParserFailedError() {
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            "",
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP);
+    assertTrue(result instanceof StoreLookupResult.Error);
+  }
+
+  @Test
+  public void parseProductPageBlockedTitleMarkerReturnsBlocked() {
+    String html =
+        "<html><head><title>Access Denied - errors.edgesuite.net</title></head><body></body></html>";
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            html,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP);
+    assertTrue(result instanceof StoreLookupResult.Blocked);
+  }
+
+  @Test
+  public void storeAvailabilityLineMatchesStoreNameAndCity() {
+    String html = "<html><body><p>Available at Smiths Payson: Aisle B2 bay 5</p></body></html>";
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            html,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP,
+            "Smiths",
+            "Payson");
+    assertTrue(result instanceof StoreLookupResult.Found);
+    StoreLookupResult.Found found = (StoreLookupResult.Found) result;
+    assertEquals("B2", found.getAisle());
+    assertEquals("5", found.getBay());
+    assertEquals(0.8f, found.getConfidence(), 0.001f);
+  }
+
+  @Test
+  public void storeAvailabilityLineForDifferentStoreIsRejected() {
+    String html =
+        "<html><body><p>Available at Smiths Payson: Aisle B2 bay 5. Also at Other Town: Aisle C9.</p></body></html>";
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            html,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP,
+            "Other Store",
+            "Other City");
+    // No matching store context for "Other Town", so no store line matched -> generic aisle scan
+    // finds none -> NotFound
+    assertTrue(result instanceof StoreLookupResult.NotFound);
+  }
+
+  @Test
+  public void parseProductPageReturnsMultipleCandidates() {
+    String html = "<html><body><p>Aisle A1 bay 1</p><p>Aisle A2 bay 2</p></body></html>";
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            html,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP);
+    assertTrue(result instanceof StoreLookupResult.Multiple);
+    StoreLookupResult.Multiple multiple = (StoreLookupResult.Multiple) result;
+    assertEquals(2, multiple.getCandidates().size());
+  }
+
+  @Test
+  public void metaOgTitleFallsBackToPageTitle() {
+    String html =
+        "<html><head><meta property=\"og:title\" content=\"Organic Whole Milk\"/><title>Milk - Smiths</title></head><body><p>Aisle C3</p></body></html>";
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            html,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "User milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP);
+    assertTrue(result instanceof StoreLookupResult.Found);
+    assertEquals("Organic Whole Milk", ((StoreLookupResult.Found) result).getProductName());
+    assertTrue(foundPageHasProductName(((StoreLookupResult.Found) result).getConfidence()));
+  }
+
+  @Test
+  public void firstProductUrlHandlesNullAndEmptyInputs() {
+    assertNull(RetailPageParser.firstProductUrl(null, "https://x.com/s", "x.com", "/p/"));
+    assertNull(RetailPageParser.firstProductUrl("", "https://x.com/s", "x.com", "/p/"));
+    assertNull(RetailPageParser.firstProductUrl("html", null, "x.com", "/p/"));
+    assertNull(RetailPageParser.firstProductUrl("html", "https://x.com/s", null, "/p/"));
+    assertNull(RetailPageParser.firstProductUrl("html", "https://x.com/s", "x.com", null));
+  }
+
+  @Test
+  public void isProductUrlRejectsNonHttpsAndWrongHost() {
+    // These are private; exercise through firstProductUrl which returns null when no valid product
+    // URL.
+    String nonHttps = "<a href=\"http://www.smithsfoodanddrug.com/p/Item/1\">Item</a>";
+    assertNull(
+        RetailPageParser.firstProductUrl(
+            nonHttps, "https://x.com/s", "smithsfoodanddrug.com", "/p/"));
+
+    String wrongHost = "<a href=\"https://www.evil.com/p/Item/1\">Item</a>";
+    assertNull(
+        RetailPageParser.firstProductUrl(
+            wrongHost, "https://x.com/s", "smithsfoodanddrug.com", "/p/"));
+
+    String missingToken = "<a href=\"https://www.smithsfoodanddrug.com/c/Category/1\">Category</a>";
+    assertNull(
+        RetailPageParser.firstProductUrl(
+            missingToken, "https://x.com/s", "smithsfoodanddrug.com", "/p/"));
+  }
+
+  @Test
+  public void canonicalMatchesPluralAndSingular() {
+    // "towels" canonicalizes to "towel"; query "towel" should match candidate "towels".
+    String html =
+        "<html><body><a href=\"https://www.smithsfoodanddrug.com/p/Bath-Towels/1\">Bath Towels</a></body></html>";
+    assertEquals(
+        "https://www.smithsfoodanddrug.com/p/Bath-Towels/1",
+        RetailPageParser.firstProductUrl(
+            html, "https://www.smithsfoodanddrug.com/s", "smithsfoodanddrug.com", "/p/", "towel"));
+  }
+
+  @Test
+  public void overlapCountsSharedTokens() {
+    // Query tokens that share nothing with the candidate -> no safe match -> null.
+    String html =
+        "<html><body><a href=\"https://www.smithsfoodanddrug.com/p/It/1\">It</a></body></html>";
+    assertNull(
+        RetailPageParser.firstProductUrl(
+            html, "https://x.com/s", "smithsfoodanddrug.com", "/p/", "cheese"));
+  }
+
+  @Test
+  public void punctuationOnlyAisleAndShortTokenAisleIgnored() {
+    String html = "<html><body><p>aisle . bay /</p><p>Aisle A1 bay 1</p></body></html>";
+    StoreLookupResult result =
+        RetailPageParser.parseProductPage(
+            html,
+            "https://www.smithsfoodanddrug.com/p/milk/1",
+            "Milk",
+            StoreBrand.SMITHS,
+            LookupSource.SMITHS_HTTP);
+    assertTrue(result instanceof StoreLookupResult.Found);
+    assertEquals("A1", ((StoreLookupResult.Found) result).getAisle());
+  }
+
+  private static boolean foundPageHasProductName(float confidence) {
+    return confidence == 0.7f || confidence == 0.9f;
   }
 
   private static String fixture(String name) throws IOException {
