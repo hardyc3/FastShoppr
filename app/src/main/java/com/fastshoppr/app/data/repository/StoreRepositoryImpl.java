@@ -14,6 +14,7 @@ import androidx.lifecycle.Transformations;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
 import com.fastshoppr.app.data.local.dao.AisleCacheDao;
 import com.fastshoppr.app.data.local.dao.AisleSignDao;
+import com.fastshoppr.app.data.local.dao.RejectedAisleResultDao;
 import com.fastshoppr.app.data.local.dao.StoreDao;
 import com.fastshoppr.app.data.local.entity.StoreEntity;
 import com.fastshoppr.app.data.repository.mappers.StoreMapper;
@@ -36,6 +37,7 @@ public final class StoreRepositoryImpl implements StoreRepository {
   private final StoreDao storeDao;
   private final AisleCacheDao aisleCacheDao;
   private final AisleSignDao aisleSignDao;
+  private final RejectedAisleResultDao rejectedAisleResultDao;
   private final Clock clock;
 
   @Inject
@@ -44,6 +46,7 @@ public final class StoreRepositoryImpl implements StoreRepository {
     this.storeDao = storeDao;
     this.aisleCacheDao = database.aisleCacheDao();
     this.aisleSignDao = database.aisleSignDao();
+    this.rejectedAisleResultDao = database.rejectedAisleResultDao();
     this.clock = clock;
   }
 
@@ -135,6 +138,7 @@ public final class StoreRepositoryImpl implements StoreRepository {
             throw new NotFoundException("Active store not found: " + id);
           }
           aisleSignDao.softDeleteByStore(id, deletedAt);
+          rejectedAisleResultDao.softDeleteByStore(id, deletedAt);
         });
   }
 
@@ -152,6 +156,7 @@ public final class StoreRepositoryImpl implements StoreRepository {
           }
           storeDao.restoreDeleted(id, entity.deletedAt, now);
           aisleSignDao.restoreByStoreAndDeletedAt(id, entity.deletedAt, now);
+          rejectedAisleResultDao.restoreByStoreAndDeletedAt(id, entity.deletedAt);
         });
   }
 
@@ -161,9 +166,14 @@ public final class StoreRepositoryImpl implements StoreRepository {
         () -> {
           int signs = aisleSignDao.purgeDeletedBefore(cutoffMillis);
           int caches = aisleCacheDao.deleteByDeletedStoresBefore(cutoffMillis);
+          int rejections = rejectedAisleResultDao.deleteByDeletedStoresBefore(cutoffMillis);
           int redactedStores =
               storeDao.redactExpiredWithItemReferences(cutoffMillis, clock.nowMillis());
-          return signs + caches + redactedStores + storeDao.purgeDeletedBefore(cutoffMillis);
+          return signs
+              + caches
+              + rejections
+              + redactedStores
+              + storeDao.purgeDeletedBefore(cutoffMillis);
         });
   }
 

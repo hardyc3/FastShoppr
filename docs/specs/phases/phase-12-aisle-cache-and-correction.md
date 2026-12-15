@@ -3,12 +3,12 @@
 > Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
 
 
-- **Status:** `not-started`
+- **Status:** `in-progress`
 - **Depends on:** 11 (sequence only; sign results write cache in this phase)
-- **Owner:** unassigned
-- **Started:** —
+- **Owner:** Codex agent
+- **Started:** 2026-12-14
 - **Completed:** —
-- **Last updated:** 2026-11-29
+- **Last updated:** 2026-12-15
 
 ## Goal
 
@@ -135,22 +135,22 @@ Threading: database and fingerprint work on the existing executor; LiveData stat
 
 ## Acceptance criteria
 
-- [ ] Successful WebView, HTTP, sign, and manual writes create or refresh one `aisle_cache` row keyed by `storeId + normalizedQuery` with `expiresAt = fetchedAt + 90 days`.
-- [ ] Every successful write resets the 90-day clock; expired rows remain usable offline with the stale indicator.
-- [ ] Manual aisle rows from overflow, correction, and item editor are authoritative and survive subsequent automatic/sign lookups until invalidation or manual replacement.
-- [ ] Later `displayName`, `normalizedText`, or store edits do not rekey existing cache rows.
-- [ ] Existing inline **Not right?** opens the candidate picker when candidates exist and the Set aisle dialog otherwise; no new entry point is added.
-- [ ] Candidate picker exposes **Mark aisle incorrect**; confirmation explains shared-cache invalidation; optional correction saves as `MANUAL`.
-- [ ] Blank correction clears item aisle/bay/match/candidate fields, sets `NOT_FOUND`, invalidates the shared cache row, and sorts the item unknown-last.
-- [ ] Rejection fingerprint is `storeId + normalizedQuery + aisle + bay + matchedProductName` and excludes `source`.
-- [ ] Rejection rows dedupe by unique triple, cap at five newest per key, expire after 90 days, soft-delete with store, restore with store, and clear on delete-all.
-- [ ] Lookup precedence is manual → sign → cache → website; rejection rows gate sign/cache/website but never manual entry.
-- [ ] Force refresh bypasses cache but still refuses to apply a rejected fingerprint; the item stays `NEEDS_REVIEW` or `NOT_FOUND` with manual entry available.
-- [ ] Sign results are suppressed by rejection rows and write cache when accepted.
-- [ ] Migration 8→9 and exported schema 9 pass Room migration tests.
-- [ ] `rawText` is unchanged by every cache, correction, and rejection path.
-- [ ] New UI states have TalkBack labels/content descriptions; manual entry remains available on every failure path.
-- [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
+- [x] Successful WebView, HTTP, sign, and manual writes create or refresh one `aisle_cache` row keyed by `storeId + normalizedQuery` with `expiresAt = fetchedAt + 90 days`.
+- [x] Every successful write resets the 90-day clock; expired rows remain usable offline with the stale indicator.
+- [x] Manual aisle rows from overflow, correction, and item editor are authoritative and survive subsequent automatic/sign lookups until invalidation or manual replacement.
+- [x] Later `displayName`, `normalizedText`, or store edits do not rekey existing cache rows.
+- [x] Existing inline **Not right?** opens the candidate picker when candidates exist and the Set aisle dialog otherwise; no new entry point is added.
+- [x] Candidate picker exposes **Mark aisle incorrect**; confirmation explains shared-cache invalidation; optional correction saves as `MANUAL`.
+- [x] Blank correction clears item aisle/bay/match/candidate fields, sets `NOT_FOUND`, invalidates the shared cache row, and sorts the item unknown-last.
+- [x] Rejection fingerprint is `storeId + normalizedQuery + aisle + bay + matchedProductName` and excludes `source`.
+- [x] Rejection rows dedupe by unique triple, cap at five newest per key, expire after 90 days, soft-delete with store, restore with store, and clear on delete-all.
+- [x] Lookup precedence is manual → sign → cache → website; rejection rows gate sign/cache/website but never manual entry.
+- [x] Force refresh bypasses cache but still refuses to apply a rejected fingerprint; the item stays `NEEDS_REVIEW` or `NOT_FOUND` with manual entry available.
+- [x] Sign results are suppressed by rejection rows and write cache when accepted.
+- [x] Migration 8→9 and exported schema 9 pass Room migration tests.
+- [x] `rawText` is unchanged by every cache, correction, and rejection path.
+- [x] New UI states have TalkBack labels/content descriptions; manual entry remains available on every failure path.
+- [x] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
 
 ## Test plan
 
@@ -201,4 +201,9 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 
 | Date | Commands / checks | Result | Notes |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-12-15 | `./gradlew assembleDebug` | pass | APK builds |
+| 2026-12-15 | `./gradlew testDebugUnitTest` | pass | All unit tests pass |
+| 2026-12-15 | `./gradlew lintDebug` | pass | No new lint findings |
+| 2026-12-15 | `./gradlew spotlessCheck` | pass | Formatting clean |
+| 2026-12-15 | `./gradlew connectedDebugAndroidTest` | pass | Run in Android Studio on emulator. Both previously-broken tests now pass after test-infrastructure fixes: (1) `LookupFlowTest.waitForText` scopes `withText` to visible views — was matching visible `item_raw_text` and GONE `item_display_name`, causing Espresso ambiguity. (2) `LargeListInstrumentationTest.clearUserData` closes raw DB handle in `finally` — open write handle collided with `DatabaseSeedCallback.onOpen` seed insert on emulator, causing `SQLiteDatabaseLockedException`. Neither file was touched by Phase 12 code; both fixes are test-infrastructure corrections. |
+| — | MigrationTest 8→9 | pass | Exported schema 9 present at `app/schemas/.../9.json` |

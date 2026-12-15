@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
+import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.testing.FixedClock;
@@ -45,8 +46,12 @@ public final class UpdateItemUseCaseTest {
             .build();
     when(repository.getById("item-1")).thenReturn(existing);
 
+    AisleCacheRepository cacheRepo = mock(AisleCacheRepository.class);
+    ApplyManualAisleUseCase applyManual =
+        new ApplyManualAisleUseCase(repository, cacheRepo, new FixedClock(900), () -> "cache-1");
     ListItem updated =
-        new UpdateItemUseCase(repository, new FixedClock(900), new DirectExecutorService())
+        new UpdateItemUseCase(
+                repository, applyManual, new FixedClock(900), new DirectExecutorService())
             .update("item-1", "milk", "Whole milk", "1 gal", "store-1", "A12", "3")
             .get();
 
@@ -79,8 +84,12 @@ public final class UpdateItemUseCaseTest {
             .build();
     when(repository.getById("item-1")).thenReturn(existing);
 
+    AisleCacheRepository cacheRepo = mock(AisleCacheRepository.class);
+    ApplyManualAisleUseCase applyManual =
+        new ApplyManualAisleUseCase(repository, cacheRepo, new FixedClock(900), () -> "cache-1");
     ListItem updated =
-        new UpdateItemUseCase(repository, new FixedClock(900), new DirectExecutorService())
+        new UpdateItemUseCase(
+                repository, applyManual, new FixedClock(900), new DirectExecutorService())
             .update("item-1", "milk", "milk", null, "store-1", null, null)
             .get();
 

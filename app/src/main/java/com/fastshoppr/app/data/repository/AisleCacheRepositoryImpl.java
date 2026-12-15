@@ -50,6 +50,11 @@ public final class AisleCacheRepositoryImpl implements AisleCacheRepository {
   }
 
   @Override
+  public int deleteByStoreAndQuery(String storeId, String normalizedQuery) {
+    return cacheDao.deleteByStoreAndQuery(storeId, normalizedQuery);
+  }
+
+  @Override
   public int deleteExpired(long nowMillis) {
     return cacheDao.deleteExpired(nowMillis);
   }

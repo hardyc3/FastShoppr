@@ -174,6 +174,7 @@ public final class ListDetailStateRestorationTest {
         lookupItemUseCase,
         applyLookupCandidateUseCase,
         reviewLookupCandidatesUseCase,
+        null,
         organizingScheduler,
         sortItemsUseCase,
         mainThreadScheduler,

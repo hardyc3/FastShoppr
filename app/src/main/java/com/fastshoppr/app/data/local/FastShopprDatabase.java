@@ -16,6 +16,7 @@ import com.fastshoppr.app.data.local.dao.AisleCacheDao;
 import com.fastshoppr.app.data.local.dao.AisleSignDao;
 import com.fastshoppr.app.data.local.dao.CaptureSessionDao;
 import com.fastshoppr.app.data.local.dao.ListItemDao;
+import com.fastshoppr.app.data.local.dao.RejectedAisleResultDao;
 import com.fastshoppr.app.data.local.dao.ShoppingListDao;
 import com.fastshoppr.app.data.local.dao.ShoppingScheduleDao;
 import com.fastshoppr.app.data.local.dao.StoreDao;
@@ -24,6 +25,7 @@ import com.fastshoppr.app.data.local.entity.AisleCacheEntity;
 import com.fastshoppr.app.data.local.entity.AisleSignEntity;
 import com.fastshoppr.app.data.local.entity.CaptureSessionEntity;
 import com.fastshoppr.app.data.local.entity.ListItemEntity;
+import com.fastshoppr.app.data.local.entity.RejectedAisleResultEntity;
 import com.fastshoppr.app.data.local.entity.ShoppingListEntity;
 import com.fastshoppr.app.data.local.entity.ShoppingScheduleEntity;
 import com.fastshoppr.app.data.local.entity.StoreEntity;
@@ -36,9 +38,10 @@ import com.fastshoppr.app.data.local.entity.StoreEntity;
       CaptureSessionEntity.class,
       ShoppingScheduleEntity.class,
       AisleCacheEntity.class,
-      AisleSignEntity.class
+      AisleSignEntity.class,
+      RejectedAisleResultEntity.class
     },
-    version = 8,
+    version = 9,
     exportSchema = true)
 public abstract class FastShopprDatabase extends RoomDatabase {
 
@@ -57,6 +60,8 @@ public abstract class FastShopprDatabase extends RoomDatabase {
   public abstract AisleCacheDao aisleCacheDao();
 
   public abstract AisleSignDao aisleSignDao();
+
+  public abstract RejectedAisleResultDao rejectedAisleResultDao();
 
   public abstract UserDataDao userDataDao();
 }

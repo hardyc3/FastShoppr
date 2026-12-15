@@ -258,5 +258,33 @@ public final class Migrations {
         }
       };
 
+  public static final Migration MIGRATION_8_9 =
+      new Migration(8, 9) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+          database.execSQL(
+              "CREATE TABLE IF NOT EXISTS `rejected_lookup_results` ("
+                  + "`id` TEXT NOT NULL, "
+                  + "`storeId` TEXT NOT NULL, "
+                  + "`normalizedQuery` TEXT NOT NULL, "
+                  + "`fingerprint` TEXT NOT NULL, "
+                  + "`rejectedAt` INTEGER NOT NULL, "
+                  + "`expiresAt` INTEGER NOT NULL, "
+                  + "`deletedAt` INTEGER, "
+                  + "PRIMARY KEY(`id`), "
+                  + "FOREIGN KEY(`storeId`) REFERENCES `stores`(`id`) "
+                  + "ON UPDATE NO ACTION ON DELETE RESTRICT)");
+          database.execSQL(
+              "CREATE UNIQUE INDEX IF NOT EXISTS "
+                  + "`index_rejected_lookup_results_storeId_normalizedQuery_fingerprint` "
+                  + "ON `rejected_lookup_results` (`storeId`, `normalizedQuery`, `fingerprint`)");
+          database.execSQL(
+              "CREATE INDEX IF NOT EXISTS "
+                  + "`index_rejected_lookup_results_storeId_normalizedQuery_expiresAt_deletedAt` "
+                  + "ON `rejected_lookup_results` "
+                  + "(`storeId`, `normalizedQuery`, `expiresAt`, `deletedAt`)");
+        }
+      };
+
   private Migrations() {}
 }

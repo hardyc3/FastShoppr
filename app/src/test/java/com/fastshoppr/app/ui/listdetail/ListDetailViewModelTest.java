@@ -495,6 +495,7 @@ public final class ListDetailViewModelTest {
         lookupItemUseCase,
         applyLookupCandidateUseCase,
         reviewLookupCandidates,
+        null,
         organizingScheduler,
         new SortItemsUseCase(),
         mainThread,
