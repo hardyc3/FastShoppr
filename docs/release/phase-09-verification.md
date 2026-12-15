@@ -1,5 +1,8 @@
 # Phase 9 Release Verification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 This record accompanies the Phase 9 (MVP Release) implementation. It captures
 the release configuration, audits, manual demo script, and verification
 evidence required by `docs/specs/phases/phase-09-mvp-release.md`.

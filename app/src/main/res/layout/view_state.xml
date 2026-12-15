@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (c) 2026 Hardy Cherry. All rights reserved.
+  This source code is made available for viewing only.
+  No permission is granted to use, copy, modify, merge, publish,
+  distribute, sublicense, sell, or create derivative works from this
+  software, in whole or in part, for any purpose.
+-->
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <ProgressBar
