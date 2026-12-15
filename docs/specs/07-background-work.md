@@ -1,5 +1,8 @@
 # Background Work Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Goals
 
 - Organize lists after the user saves items, without requiring the app to stay open.

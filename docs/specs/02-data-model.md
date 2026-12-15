@@ -1,5 +1,8 @@
 # Data Model Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Conventions
 
 - IDs are UUID strings generated on device.

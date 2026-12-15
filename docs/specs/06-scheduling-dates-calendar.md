@@ -1,5 +1,8 @@
 # Scheduling, Dates, and Calendar Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Goals
 
 - Make the shopping date the organizing unit of the app.

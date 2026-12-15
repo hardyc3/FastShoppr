@@ -1,5 +1,8 @@
 # Store Integration Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Scope
 
 MVP automated lookup supports:

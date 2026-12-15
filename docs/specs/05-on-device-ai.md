@@ -1,5 +1,8 @@
 # On-Device AI Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Goals
 
 - Improve item names and OCR results without a paid cloud LLM.
