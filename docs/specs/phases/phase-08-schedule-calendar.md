@@ -1,5 +1,8 @@
 # Phase 8 — Schedule and Calendar
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `done`
 - **Depends on:** Phase 3, Phase 7
 - **Owner:** unassigned

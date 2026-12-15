@@ -1,5 +1,8 @@
 # Custom Stores Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Status
 
 Custom stores are supported with manual aisle entry. User-facing custom-store

@@ -1,5 +1,8 @@
 # FastShoppr Specifications
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 This directory is the source of truth for what FastShoppr is, how it is built, and what "done" means for each phase. Code follows the specs; the specs are updated in the same change as the code.
 
 ## Spec-driven workflow

@@ -1,5 +1,8 @@
 # Phase 6b — Store Lookup Manual Verification (Follow-up)
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 - **Status:** `done`
 - **Depends on:** Phase 6
 - **Owner:** unassigned

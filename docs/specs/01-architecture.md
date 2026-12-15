@@ -1,5 +1,8 @@
 # Architecture Specification
 
+> Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
+
+
 ## Goals
 
 - Keep the MVP understandable and testable for a single developer/agent workflow.
