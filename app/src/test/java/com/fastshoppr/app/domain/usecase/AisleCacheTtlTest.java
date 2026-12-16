@@ -10,13 +10,12 @@
  */
 package com.fastshoppr.app.domain.usecase;
 
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.fastshoppr.app.domain.model.AisleCache;
 import com.fastshoppr.app.domain.model.LookupSource;
-import com.fastshoppr.app.testing.FixedClock;
 import org.junit.Test;
 
 public final class AisleCacheTtlTest {

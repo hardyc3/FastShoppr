@@ -169,6 +169,35 @@ public class AisleLookupRepositoryImplTest {
   }
 
   @Test
+  public void manualCacheRowIsNotOverwrittenByForceRefresh() {
+    cacheRepo.put(
+        new AisleCache(
+            "c-manual",
+            walmartStore.getId(),
+            "milk",
+            "M9",
+            null,
+            null,
+            null,
+            null,
+            LookupSource.MANUAL,
+            clock.nowMillis() - 1000L,
+            clock.nowMillis() + AisleCache.TTL_MILLIS));
+    walmartService.result =
+        new StoreLookupResult.Found("A1", null, "Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW);
+    ListItem item = item("i-manual-cache", "milk", LookupStatus.PENDING, null);
+    itemRepo.insert(item);
+
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-manual-cache", true);
+
+    assertEquals(0, walmartService.calls.get());
+    assertEquals("M9", outcome.item.getAisle());
+    assertEquals(LookupSource.MANUAL, outcome.item.getLookupSource());
+    assertEquals(LookupSource.MANUAL, cacheRepo.find(walmartStore.getId(), "milk").getSource());
+    assertEquals("M9", cacheRepo.find(walmartStore.getId(), "milk").getAisle());
+  }
+
+  @Test
   public void blockedResponseStopsAndMarksErrorWithoutRetry() {
     walmartService.result = new StoreLookupResult.Blocked("blocked");
     ListItem item = item("i3", "eggs", LookupStatus.PENDING, null);

@@ -280,9 +280,13 @@ public final class Migrations {
                   + "ON `rejected_lookup_results` (`storeId`, `normalizedQuery`, `fingerprint`)");
           database.execSQL(
               "CREATE INDEX IF NOT EXISTS "
-                  + "`index_rejected_lookup_results_storeId_normalizedQuery_expiresAt_deletedAt` "
+                  + "`index_rejected_lookup_results_storeId_normalizedQuery_deletedAt_expiresAt_rejectedAt` "
                   + "ON `rejected_lookup_results` "
-                  + "(`storeId`, `normalizedQuery`, `expiresAt`, `deletedAt`)");
+                  + "(`storeId`, `normalizedQuery`, `deletedAt`, `expiresAt`, `rejectedAt`)");
+          database.execSQL(
+              "CREATE INDEX IF NOT EXISTS "
+                  + "`index_rejected_lookup_results_expiresAt` "
+                  + "ON `rejected_lookup_results` (`expiresAt`)");
         }
       };
 

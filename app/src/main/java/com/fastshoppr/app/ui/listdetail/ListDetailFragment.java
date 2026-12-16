@@ -423,10 +423,8 @@ public final class ListDetailFragment extends Fragment
             .setTitle(R.string.set_aisle_title)
             .setView(dialogBinding.getRoot())
             .setNegativeButton(android.R.string.cancel, null);
-    if (item.getLookupSource() != LookupSource.MANUAL) {
-      builder.setNeutralButton(
-          R.string.mark_aisle_incorrect, (d, w) -> showMarkIncorrectDialog(item));
-    }
+    builder.setNeutralButton(
+        R.string.mark_aisle_incorrect, (d, w) -> showMarkIncorrectDialog(item));
     builder
         .setPositiveButton(
             R.string.save,
@@ -442,8 +440,10 @@ public final class ListDetailFragment extends Fragment
     DialogSetAisleBinding dialogBinding = DialogSetAisleBinding.inflate(getLayoutInflater());
     dialogBinding.dialogAisleInput.setText("");
     dialogBinding.dialogBayInput.setText("");
-    dialogBinding.dialogAisleInput.setHint(R.string.correct_aisle_optional);
-    dialogBinding.dialogBayInput.setHint(R.string.correct_bay_optional);
+    dialogBinding.dialogAisleInputLayout.setHint(getString(R.string.correct_aisle_optional));
+    dialogBinding.dialogBayInputLayout.setHint(getString(R.string.correct_bay_optional));
+    dialogBinding.dialogAisleInput.setContentDescription(getString(R.string.correct_aisle_optional));
+    dialogBinding.dialogBayInput.setContentDescription(getString(R.string.correct_bay_optional));
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.mark_aisle_incorrect_title)
         .setMessage(R.string.mark_aisle_incorrect_message)

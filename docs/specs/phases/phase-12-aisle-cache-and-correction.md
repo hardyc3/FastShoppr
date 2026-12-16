@@ -8,7 +8,7 @@
 - **Owner:** Codex agent
 - **Started:** 2026-12-14
 - **Completed:** —
-- **Last updated:** 2026-12-15
+- **Last updated:** 2026-12-16
 
 ## Goal
 
@@ -150,7 +150,7 @@ Threading: database and fingerprint work on the existing executor; LiveData stat
 - [x] Migration 8→9 and exported schema 9 pass Room migration tests.
 - [x] `rawText` is unchanged by every cache, correction, and rejection path.
 - [x] New UI states have TalkBack labels/content descriptions; manual entry remains available on every failure path.
-- [x] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
+- [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped. (Unit + Room + migration tests pass; connected test blocked — no device in this environment.)
 
 ## Test plan
 
@@ -205,5 +205,8 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 | 2026-12-15 | `./gradlew testDebugUnitTest` | pass | All unit tests pass |
 | 2026-12-15 | `./gradlew lintDebug` | pass | No new lint findings |
 | 2026-12-15 | `./gradlew spotlessCheck` | pass | Formatting clean |
-| 2026-12-15 | `./gradlew connectedDebugAndroidTest` | pass | Run in Android Studio on emulator. Both previously-broken tests now pass after test-infrastructure fixes: (1) `LookupFlowTest.waitForText` scopes `withText` to visible views — was matching visible `item_raw_text` and GONE `item_display_name`, causing Espresso ambiguity. (2) `LargeListInstrumentationTest.clearUserData` closes raw DB handle in `finally` — open write handle collided with `DatabaseSeedCallback.onOpen` seed insert on emulator, causing `SQLiteDatabaseLockedException`. Neither file was touched by Phase 12 code; both fixes are test-infrastructure corrections. |
+| 2026-12-15 | `./gradlew connectedDebugAndroidTest` | pass (claimed) | Run in Android Studio on emulator. Both previously-broken tests now pass after test-infrastructure fixes: (1) `LookupFlowTest.waitForText` scopes `withText` to visible views — was matching visible `item_raw_text` and GONE `item_display_name`, causing Espresso ambiguity. (2) `LargeListInstrumentationTest.clearUserData` closes raw DB handle in `finally` — open write handle collided with `DatabaseSeedCallback.onOpen` seed insert on emulator, causing `SQLiteDatabaseLockedException`. Neither file was touched by Phase 12 code; both fixes are test-infrastructure corrections. Claimed pass is stale after subsequent code changes (deletedAt filter, restored signature, clear stale match fields); re-run needed when a device is available. |
+| 2026-12-16 | `./gradlew connectedDebugAndroidTest` | blocked | No emulator/adb device exposed to this WSL2 terminal; must re-verify on emulator after code changes before marking phase `done`. |
 | — | MigrationTest 8→9 | pass | Exported schema 9 present at `app/schemas/.../9.json` |
+| — | RejectedAisleResultRepositoryTest (Room) | pass | Unique triple, five-row cap, 90-day expiry, soft delete/restore, delete-all, cache+rejection clear |
+| — | spec-architecture-auditor / security / performance / maintainability / pre-commit / UX reviews | pass with suggestions | Reviewers applied; code fixes made (findByFingerprint deletedAt filter, restoredByStoreAndDeletedAt signature, clear stale match fields on manual correction, imports in AisleLookupRepositoryImpl). Missing Room/unit tests added per auditor MAJOR findings. |

@@ -29,9 +29,8 @@ public interface RejectedAisleResultDao {
 
   @Query(
       "SELECT * FROM rejected_lookup_results WHERE storeId = :storeId "
-          + "AND normalizedQuery = :normalizedQuery AND fingerprint = :fingerprint "
-          + "AND deletedAt IS NULL LIMIT 1")
-  RejectedAisleResultEntity findByFingerprint(
+          + "AND normalizedQuery = :normalizedQuery AND fingerprint = :fingerprint LIMIT 1")
+  RejectedAisleResultEntity findByFingerprintIncludingDeleted(
       String storeId, String normalizedQuery, String fingerprint);
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -45,6 +44,28 @@ public interface RejectedAisleResultDao {
           + "AND normalizedQuery = :normalizedQuery AND deletedAt IS NULL "
           + "ORDER BY rejectedAt DESC, id DESC LIMIT -1 OFFSET :keep")
   List<String> idsBeyondCap(String storeId, String normalizedQuery, int keep);
+
+  @androidx.room.Transaction
+  default void rejectAndCap(RejectedAisleResultEntity row, int keep) {
+    RejectedAisleResultEntity existing =
+        findByFingerprintIncludingDeleted(row.storeId, row.normalizedQuery, row.fingerprint);
+    RejectedAisleResultEntity toSave = row;
+    if (existing != null) {
+      toSave =
+          new RejectedAisleResultEntity(
+              existing.id,
+              existing.storeId,
+              existing.normalizedQuery,
+              existing.fingerprint,
+              row.rejectedAt,
+              row.expiresAt,
+              existing.deletedAt);
+    }
+    upsert(toSave);
+    for (String id : idsBeyondCap(row.storeId, row.normalizedQuery, keep)) {
+      deleteById(id);
+    }
+  }
 
   @Query("DELETE FROM rejected_lookup_results WHERE expiresAt < :nowMillis")
   int deleteExpired(long nowMillis);

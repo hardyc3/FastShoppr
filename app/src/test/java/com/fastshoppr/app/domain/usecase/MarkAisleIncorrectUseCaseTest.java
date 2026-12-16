@@ -12,13 +12,13 @@ package com.fastshoppr.app.domain.usecase;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.mockito.ArgumentCaptor;
 
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.model.ListItem;
@@ -182,7 +182,8 @@ public final class MarkAisleIncorrectUseCaseTest {
     future.get();
 
     verify(rejectionRepository, never()).reject(any(RejectedAisleResult.class));
-    // Cache row is invalidated whenever mark-incorrect is invoked (spec: invalidates shared cache row).
+    // Cache row is invalidated whenever mark-incorrect is invoked (spec: invalidates shared cache
+    // row).
     verify(cacheRepository).deleteByStoreAndQuery("store-1", "milk");
     verify(applyManualAisleUseCase, never()).applyToExisting(any(), anyString(), anyString());
   }
@@ -212,7 +213,15 @@ public final class MarkAisleIncorrectUseCaseTest {
 
     useCase.mark("item-1", null, null).get();
 
-    verify(rejectionRepository).reject(any(RejectedAisleResult.class));
-    // Rejection was recorded for this key; fingerprint fields verified in AisleResultFingerprintTest.
+    ArgumentCaptor<RejectedAisleResult> captor = ArgumentCaptor.forClass(RejectedAisleResult.class);
+    verify(rejectionRepository).reject(captor.capture());
+    RejectedAisleResult rejection = captor.getValue();
+    assertEquals("store-1", rejection.getStoreId());
+    assertEquals("milk", rejection.getNormalizedQuery());
+    assertEquals(
+        AisleResultFingerprint.of("store-1", "milk", "A12", "3", "Whole Milk"),
+        rejection.getFingerprint());
+    assertEquals(clock.nowMillis(), rejection.getRejectedAt());
+    assertEquals(RejectedAisleResult.expiresAt(clock.nowMillis()), rejection.getExpiresAt());
   }
 }

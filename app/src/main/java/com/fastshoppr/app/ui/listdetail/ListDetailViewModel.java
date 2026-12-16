@@ -251,9 +251,13 @@ public final class ListDetailViewModel extends ViewModel {
     return LocalDateTimes.today(clock);
   }
 
-  /** Decides whether a row offers saved candidates or the manual aisle dialog. */
+  /** Decides whether a row offers saved candidates, correction, or the manual aisle dialog. */
   public void onItemNotRight(ListItem item, Labels labels) {
     if (item == null) {
+      return;
+    }
+    if (item.getLookupSource() == com.fastshoppr.app.domain.model.LookupSource.MANUAL) {
+      itemActionEvents.postValue(new SingleEvent<>(new ItemActionEvent.ShowSetAisle(item, true)));
       return;
     }
     var decoded = reviewLookupCandidates.decode(item, labels);
@@ -262,20 +266,6 @@ public final class ListDetailViewModel extends ViewModel {
             ? new ItemActionEvent.ShowCandidates(item, decoded.candidates())
             : new ItemActionEvent.ShowSetAisle(item, false);
     itemActionEvents.postValue(new SingleEvent<>(action));
-  }
-
-  public void onMarkAisleIncorrect(String itemId) {
-    if (itemId == null) {
-      return;
-    }
-    executor.execute(
-        () -> {
-          ListItem item = itemRepository.getById(itemId);
-          if (item != null) {
-            itemActionEvents.postValue(
-                new SingleEvent<>(new ItemActionEvent.ShowSetAisle(item, true)));
-          }
-        });
   }
 
   /** Active stores ordered for the add-store dialog; the Fragment never queries or sorts. */
