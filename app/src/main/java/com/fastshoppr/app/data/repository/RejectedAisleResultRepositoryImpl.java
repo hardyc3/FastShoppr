@@ -43,32 +43,8 @@ public final class RejectedAisleResultRepositoryImpl implements RejectedAisleRes
 
   @Override
   public void reject(RejectedAisleResult rejection) {
-    RejectedAisleResultEntity existing =
-        dao.findByFingerprint(
-            rejection.getStoreId(), rejection.getNormalizedQuery(), rejection.getFingerprint());
-    RejectedAisleResultEntity toSave;
-    if (existing != null) {
-      toSave =
-          new RejectedAisleResultEntity(
-              existing.id,
-              existing.storeId,
-              existing.normalizedQuery,
-              existing.fingerprint,
-              rejection.getRejectedAt(),
-              rejection.getExpiresAt(),
-              null);
-    } else {
-      toSave = RejectedAisleResultMapper.toEntity(rejection);
-    }
-    dao.upsert(toSave);
-    List<String> overflow =
-        dao.idsBeyondCap(
-            rejection.getStoreId(),
-            rejection.getNormalizedQuery(),
-            RejectedAisleResult.MAX_PER_KEY);
-    for (String id : overflow) {
-      dao.deleteById(id);
-    }
+    dao.rejectAndCap(
+        RejectedAisleResultMapper.toEntity(rejection), RejectedAisleResult.MAX_PER_KEY);
   }
 
   @Override

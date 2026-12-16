@@ -11,15 +11,9 @@
 package com.fastshoppr.app.data.repository;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -28,13 +22,9 @@ import static org.mockito.Mockito.when;
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import com.fastshoppr.app.data.remote.lookup.RateLimiter;
 import com.fastshoppr.app.data.remote.lookup.StoreLookupSupport;
-import com.fastshoppr.app.domain.error.AppError;
 import com.fastshoppr.app.domain.lookup.StoreLookupRequest;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.lookup.StoreLookupService;
-import com.fastshoppr.app.domain.model.AisleCache;
-import com.fastshoppr.app.domain.model.AisleSign;
-import com.fastshoppr.app.domain.model.AisleSignMatch;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupSource;
@@ -49,7 +39,6 @@ import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.RejectedAisleResultRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.usecase.MatchItemToAisleSignUseCase;
-import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.testing.FixedClock;
 import com.fastshoppr.app.testing.FixedIdGenerator;
 import com.google.gson.Gson;
@@ -159,7 +148,8 @@ public class AisleLookupRepositoryRejectionTest {
     when(walmartService.lookup(any(StoreLookupRequest.class)))
         .thenReturn(
             CompletableFuture.completedFuture(
-                new StoreLookupResult.Found("A1", null, "Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW)));
+                new StoreLookupResult.Found(
+                    "A1", null, "Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW)));
 
     repo = newRejectionAwareRepoWithService(walmartService);
     ListItem item = item("i2", "milk", LookupStatus.PENDING, null);
@@ -178,15 +168,21 @@ public class AisleLookupRepositoryRejectionTest {
         .thenReturn(
             List.of(
                 new RejectedAisleResult(
-                    "r1", "store-wm", "milk", "store-wm\nmilk\nA1\n\nMilk", clock.nowMillis(),
-                    clock.nowMillis() + 90L * 24 * 60 * 60 * 1000L, null)));
+                    "r1",
+                    "store-wm",
+                    "milk",
+                    "store-wm\nmilk\nA1\n\nMilk",
+                    clock.nowMillis(),
+                    clock.nowMillis() + 90L * 24 * 60 * 60 * 1000L,
+                    null)));
     when(storeRepo.getById("store-wm")).thenReturn(walmartStore);
     walmartService = mock(StoreLookupService.class);
     when(walmartService.getBrand()).thenReturn(StoreBrand.WALMART);
     when(walmartService.lookup(any(StoreLookupRequest.class)))
         .thenReturn(
             CompletableFuture.completedFuture(
-                new StoreLookupResult.Found("A1", null, "Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW)));
+                new StoreLookupResult.Found(
+                    "A1", null, "Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW)));
 
     repo = newRejectionAwareRepoWithService(walmartService);
     ListItem item = item("i3", "milk", LookupStatus.PENDING, null);
@@ -205,8 +201,13 @@ public class AisleLookupRepositoryRejectionTest {
         .thenReturn(
             List.of(
                 new RejectedAisleResult(
-                    "r1", "store-wm", "milk", "store-wm\nmilk\nA1\n\nMilk", clock.nowMillis(),
-                    clock.nowMillis() + 90L * 24 * 60 * 60 * 1000L, null)));
+                    "r1",
+                    "store-wm",
+                    "milk",
+                    "store-wm\nmilk\nA1\n\nMilk",
+                    clock.nowMillis(),
+                    clock.nowMillis() + 90L * 24 * 60 * 60 * 1000L,
+                    null)));
 
     repo = newRejectionAwareRepo();
     ListItem item = item("i4", "milk", LookupStatus.FOUND, LookupSource.MANUAL);
@@ -229,12 +230,18 @@ public class AisleLookupRepositoryRejectionTest {
         .thenReturn(
             List.of(
                 new RejectedAisleResult(
-                    "r1", "store-wm", "milk", "store-wm\nmilk\nA1\n\nMilk", clock.nowMillis(),
-                    clock.nowMillis() + 90L * 24 * 60 * 60 * 1000L, null)));
+                    "r1",
+                    "store-wm",
+                    "milk",
+                    "store-wm\nmilk\nA1\n\nMilk",
+                    clock.nowMillis(),
+                    clock.nowMillis() + 90L * 24 * 60 * 60 * 1000L,
+                    null)));
     when(walmartService.lookup(any(StoreLookupRequest.class)))
         .thenReturn(
             CompletableFuture.completedFuture(
-                new StoreLookupResult.Found("B2", null, "2% Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW)));
+                new StoreLookupResult.Found(
+                    "B2", null, "2% Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW)));
 
     repo = newRejectionAwareRepoWithService(walmartService);
     ListItem item = item("i5", "milk", LookupStatus.PENDING, null);

@@ -28,7 +28,6 @@ import com.fastshoppr.app.domain.model.LookupErrorCode;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.Store;
-import com.fastshoppr.app.domain.model.RejectedAisleResult;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
@@ -39,7 +38,9 @@ import com.fastshoppr.app.domain.repository.RejectedAisleResultRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.AisleResultFingerprint;
+import com.fastshoppr.app.domain.usecase.LookupAisleQuery;
 import com.fastshoppr.app.domain.usecase.MatchItemToAisleSignUseCase;
+import com.fastshoppr.app.domain.model.RejectedAisleResult;
 import com.google.gson.Gson;
 import java.util.EnumMap;
 import java.util.List;
@@ -99,13 +100,39 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     this.aisleSignRepository = aisleSignRepository;
     this.aisleSignMatcher = aisleSignMatcher;
     this.gson = gson;
-    this.rejectionRepository = rejectionRepository;
+    this.rejectionRepository = java.util.Objects.requireNonNull(rejectionRepository, "rejectionRepository");
     this.services = new EnumMap<>(StoreBrand.class);
     for (StoreLookupService service : serviceSet) {
       services.put(service.getBrand(), service);
     }
   }
 
+  /** Test convenience: no aisle-sign matching and no rejection gating. */
+  public AisleLookupRepositoryImpl(
+      ListItemRepository itemRepository,
+      AisleCacheRepository cacheRepository,
+      StoreRepository storeRepository,
+      Clock clock,
+      IdGenerator idGenerator,
+      RateLimiter rateLimiter,
+      StoreLookupSupport lookupSupport,
+      Set<StoreLookupService> serviceSet) {
+    this(
+        itemRepository,
+        cacheRepository,
+        storeRepository,
+        clock,
+        idGenerator,
+        rateLimiter,
+        lookupSupport,
+        serviceSet,
+        null,
+        null,
+        null,
+        NO_OP_REJECTIONS);
+  }
+
+  /** Test convenience: aisle-sign matching enabled, no rejection gating. */
   public AisleLookupRepositoryImpl(
       ListItemRepository itemRepository,
       AisleCacheRepository cacheRepository,
@@ -130,32 +157,37 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         aisleSignRepository,
         aisleSignMatcher,
         gson,
-        null);
+        NO_OP_REJECTIONS);
   }
 
-  public AisleLookupRepositoryImpl(
-      ListItemRepository itemRepository,
-      AisleCacheRepository cacheRepository,
-      StoreRepository storeRepository,
-      Clock clock,
-      IdGenerator idGenerator,
-      RateLimiter rateLimiter,
-      StoreLookupSupport lookupSupport,
-      Set<StoreLookupService> serviceSet) {
-    this(
-        itemRepository,
-        cacheRepository,
-        storeRepository,
-        clock,
-        idGenerator,
-        rateLimiter,
-        lookupSupport,
-        serviceSet,
-        null,
-        null,
-        null,
-        null);
-  }
+  private static final RejectedAisleResultRepository NO_OP_REJECTIONS =
+      new RejectedAisleResultRepository() {
+        @Override
+        public List<RejectedAisleResult> findActiveByKey(
+            String storeId, String normalizedQuery, long nowMillis) {
+          return List.of();
+        }
+
+        @Override
+        public void reject(RejectedAisleResult rejection) {}
+
+        @Override
+        public int deleteExpired(long nowMillis) {
+          return 0;
+        }
+
+        @Override
+        public void deleteByStore(String storeId) {}
+
+        @Override
+        public void softDeleteByStore(String storeId, long deletedAt) {}
+
+        @Override
+        public void restoreByStoreAndDeletedAt(String storeId, long deletedAt) {}
+
+        @Override
+        public void deleteAll() {}
+      };
 
   @Override
   public ListItem applyCandidate(String itemId, StoreLookupResult.Found candidate) {
@@ -240,27 +272,43 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
       }
     }
 
-    if (!forceRefresh) {
-      AisleCache cached = cacheRepository.find(store.getId(), query);
-      if (cached != null && cacheMatchesBrand(cached, store)) {
-        boolean manualCache = cached.getSource() == LookupSource.MANUAL;
-        if (!manualCache
-            && isRejected(
-                store.getId(),
-                query,
-                cached.getAisle(),
-                cached.getBay(),
-                cached.getMatchedProductName(),
-                now)) {
+    AisleCache cached = cacheRepository.find(store.getId(), query);
+    if (cached != null && cacheMatchesBrand(cached, store)) {
+      boolean manualCache = cached.getSource() == LookupSource.MANUAL;
+      if (manualCache) {
+        // Manual rows are authoritative until invalidation, TTL cleanup, or another manual write.
+        ListItem updated = applyCacheHit(item, cached, cached.isExpired(now), now);
+        itemRepository.update(updated);
+        return cached.isExpired(now)
+            ? LookupOutcome.fromStaleCache(updated, cached, foundFromCache(cached))
+            : LookupOutcome.fromCache(updated, cached, foundFromCache(cached));
+      }
+      if (!forceRefresh) {
+        if (isRejected(
+            store.getId(),
+            query,
+            cached.getAisle(),
+            cached.getBay(),
+            cached.getMatchedProductName(),
+            now)) {
           cacheRepository.deleteByStoreAndQuery(store.getId(), query);
         } else if (!cached.isExpired(now)) {
           ListItem updated = applyCacheHit(item, cached, false, now);
           itemRepository.update(updated);
           return LookupOutcome.fromCache(updated, cached, foundFromCache(cached));
         }
-        // expired: usable offline with stale indicator; do not hit network from here when offline
-        // caller/UI may treat as stale and optionally refresh. For an active lookup attempt,
-        // we can try network and fall back to stale on network unavailability.
+        // expired: try network, fall back to stale on offline error below.
+      } else {
+        // Force refresh: drop only rejected cache; stale/valid non-manual cache re-resolves.
+        if (isRejected(
+            store.getId(),
+            query,
+            cached.getAisle(),
+            cached.getBay(),
+            cached.getMatchedProductName(),
+            now)) {
+          cacheRepository.deleteByStoreAndQuery(store.getId(), query);
+        }
       }
     }
 
@@ -321,7 +369,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     markInProgress(item, now);
     long deadline = now + ITEM_DEADLINE_MILLIS;
     StoreLookupResult result = performNetworkLookup(service, store, item, query, deadline);
-    return applyNetworkResult(itemId, store, query, now, result);
+    return applyNetworkResult(itemId, store, query, result);
   }
 
   @Override
@@ -384,7 +432,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
   }
 
   private AisleLookupRepository.LookupOutcome applyNetworkResult(
-      String itemId, Store store, String query, long startNow, StoreLookupResult result) {
+      String itemId, Store store, String query, StoreLookupResult result) {
     long now = clock.nowMillis();
     ListItem item = itemRepository.getById(itemId);
     if (item == null || item.getLookupSource() == LookupSource.MANUAL) {
@@ -396,8 +444,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
           store.getId(), query, found.getAisle(), found.getBay(), found.getProductName(), now)) {
         return rejectOrNoMatch(item, store, query, now, result);
       }
-      AisleCache cache = toCache(store.getId(), query, found, now);
-      cacheRepository.put(cache);
+      AisleCache cache = putCache(store.getId(), query, found, now);
       ListItem updated = applyFound(item, found, now);
       itemRepository.update(updated);
       return LookupOutcome.fromNetwork(updated, cache, result);
@@ -643,6 +690,8 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         lowConfidence
             ? LookupErrorCode.LOW_CONFIDENCE.store(null)
             : stale ? LookupErrorCode.STALE_CACHE.store(null) : null;
+    LookupSource source =
+        cache.getSource() == LookupSource.MANUAL ? LookupSource.MANUAL : LookupSource.CACHE;
     return ListItem.builderFrom(item)
         .aisle(cache.getAisle())
         .matchCandidatesJson(null)
@@ -651,7 +700,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         .matchedProductUrl(cache.getMatchedProductUrl())
         .matchConfidence(cache.getConfidence())
         .lookupStatus(status)
-        .lookupSource(LookupSource.CACHE)
+        .lookupSource(source)
         .lookupError(error)
         .updatedAt(now)
         .build();
@@ -714,12 +763,9 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         .build();
   }
 
-  private AisleCache toCache(
+  private AisleCache putCache(
       String storeId, String query, StoreLookupResult.Found found, long now) {
-    AisleCache existing = cacheRepository.find(storeId, query);
-    String id = existing != null ? existing.getId() : idGenerator.newId();
-    return new AisleCache(
-        id,
+    return putCache(
         storeId,
         query,
         found.getAisle(),
@@ -728,11 +774,10 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         found.getProductUrl(),
         found.getConfidence(),
         found.getSource() == null ? LookupSource.CACHE : found.getSource(),
-        now,
-        AisleCache.expiresAt(now));
+        now);
   }
 
-  private void putCache(
+  private AisleCache putCache(
       String storeId,
       String query,
       String aisle,
@@ -745,10 +790,10 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     AisleCache existing = cacheRepository.find(storeId, query);
     // Manual rows are authoritative; automatic/sign must not overwrite them.
     if (existing != null && existing.getSource() == LookupSource.MANUAL) {
-      return;
+      return existing;
     }
     String id = existing != null ? existing.getId() : idGenerator.newId();
-    cacheRepository.put(
+    AisleCache row =
         new AisleCache(
             id,
             storeId,
@@ -760,7 +805,9 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
             confidence,
             source == null ? LookupSource.CACHE : source,
             now,
-            AisleCache.expiresAt(now)));
+            AisleCache.expiresAt(now));
+    cacheRepository.put(row);
+    return row;
   }
 
   private StoreLookupResult foundFromCache(AisleCache cache) {
@@ -775,14 +822,8 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
 
   private boolean isRejected(
       String storeId, String query, String aisle, String bay, String productName, long now) {
-    if (rejectionRepository == null) {
-      return false;
-    }
-    String fp =
-        com.fastshoppr.app.domain.usecase.AisleResultFingerprint.of(
-            storeId, query, aisle, bay, productName);
-    for (com.fastshoppr.app.domain.model.RejectedAisleResult r :
-        rejectionRepository.findActiveByKey(storeId, query, now)) {
+    String fp = AisleResultFingerprint.of(storeId, query, aisle, bay, productName);
+    for (RejectedAisleResult r : rejectionRepository.findActiveByKey(storeId, query, now)) {
       if (fp.equals(r.getFingerprint())) {
         return true;
       }
@@ -826,11 +867,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
   }
 
   private String normalizeQuery(ListItem item) {
-    String q = item.getNormalizedText();
-    if (q == null || q.trim().isEmpty()) {
-      q = LookupQueryNormalizer.normalize(item.getDisplayName());
-    }
-    return q;
+    return LookupAisleQuery.normalize(item);
   }
 
   private static String safeMessage(String value, String fallback) {

@@ -17,7 +17,6 @@ import com.fastshoppr.app.domain.model.RejectedAisleResult;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.RejectedAisleResultRepository;
-import com.fastshoppr.app.domain.text.TextNormalizer;
 import com.fastshoppr.app.domain.time.Clock;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -116,10 +115,6 @@ public final class MarkAisleIncorrectUseCase {
   }
 
   private static String queryFor(ListItem item) {
-    String q = item.getNormalizedText();
-    if (q == null || q.trim().isEmpty()) {
-      q = TextNormalizer.normalizeForLookup(item.getDisplayName());
-    }
-    return q;
+    return LookupAisleQuery.normalize(item);
   }
 }
