@@ -177,7 +177,7 @@ public class AisleLookupRepositorySignTest {
     assertEquals(LookupStatus.FOUND, outcome.item.getLookupStatus());
     assertEquals(LookupSource.AISLE_SIGN_RULE, outcome.item.getLookupSource());
     assertEquals("12", outcome.item.getAisle());
-    verify(cacheRepo, never()).find(anyString(), anyString());
+    verify(cacheRepo).put(any(AisleCache.class));
     verify(walmartService, never()).lookup(any(StoreLookupRequest.class));
   }
 
@@ -230,7 +230,7 @@ public class AisleLookupRepositorySignTest {
   }
 
   @Test
-  public void signResultIsNotWrittenToAisleCache() {
+  public void signResultIsWrittenToAisleCache() {
     ListItem item = item("i5", "milk", LookupStatus.PENDING, null);
     when(itemRepo.getById("i5")).thenReturn(item);
     AisleSign sign = sign("12");
@@ -242,8 +242,7 @@ public class AisleLookupRepositorySignTest {
 
     repo.lookupItem("i5", false, false);
 
-    verify(cacheRepo, never()).find(anyString(), anyString());
-    verify(cacheRepo, never()).put(any(AisleCache.class));
+    verify(cacheRepo).put(any(AisleCache.class));
     verify(walmartService, never()).lookup(any(StoreLookupRequest.class));
   }
 

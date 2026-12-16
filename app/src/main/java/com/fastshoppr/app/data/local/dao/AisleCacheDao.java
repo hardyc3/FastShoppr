@@ -33,6 +33,9 @@ public interface AisleCacheDao {
   @Query("DELETE FROM aisle_cache WHERE storeId = :storeId")
   int deleteByStore(String storeId);
 
+  @Query("DELETE FROM aisle_cache WHERE storeId = :storeId AND normalizedQuery = :normalizedQuery")
+  int deleteByStoreAndQuery(String storeId, String normalizedQuery);
+
   @Query(
       "DELETE FROM aisle_cache WHERE storeId IN "
           + "(SELECT id FROM stores WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff)")

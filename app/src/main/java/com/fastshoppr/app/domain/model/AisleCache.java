@@ -15,6 +15,8 @@ import java.util.Objects;
 
 public final class AisleCache {
 
+  public static final long TTL_MILLIS = 90L * 24L * 60L * 60L * 1000L;
+
   private final String id;
   private final String storeId;
   private final String normalizedQuery;
@@ -119,5 +121,9 @@ public final class AisleCache {
 
   public boolean isExpired(long nowMillis) {
     return nowMillis > expiresAt;
+  }
+
+  public static long expiresAt(long fetchedAtMillis) {
+    return fetchedAtMillis + TTL_MILLIS;
   }
 }

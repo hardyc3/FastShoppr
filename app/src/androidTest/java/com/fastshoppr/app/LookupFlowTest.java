@@ -178,7 +178,7 @@ public final class LookupFlowTest {
   }
 
   private static void waitForText(String text) {
-    waitFor(() -> focusedView(withText(text)).check(matches(isDisplayed())));
+    waitFor(() -> focusedView(allOf(withText(text), isDisplayed())).check(matches(isDisplayed())));
   }
 
   private static void clickItemCheckbox(String itemText) {

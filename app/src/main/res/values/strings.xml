@@ -226,6 +226,12 @@
     <string name="raw_text_required">Written name is required.</string>
     <string name="raw_text_too_long">Written name must be 200 characters or fewer.</string>
     <string name="set_aisle_title">Set aisle</string>
+    <string name="mark_aisle_incorrect">Mark aisle incorrect</string>
+    <string name="mark_aisle_incorrect_title">Mark aisle incorrect</string>
+    <string name="mark_aisle_incorrect_message">This marks the reported aisle wrong for this store and item name. The shared saved aisle will be invalidated and this result won\'t be reported again. You can enter the correct aisle now.</string>
+    <string name="mark_aisle_incorrect_confirm">Mark incorrect</string>
+    <string name="correct_aisle_optional">Correct aisle (optional)</string>
+    <string name="correct_bay_optional">Correct bay (optional)</string>
     <string name="aisle_hint">e.g. 12</string>
     <string name="capture">Capture</string>
     <string name="retake">Retake</string>

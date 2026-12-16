@@ -22,5 +22,8 @@ public interface AisleCacheRepository {
 
   void deleteByStore(String storeId);
 
+  /** Deletes the active cache row for a key. Returns rows deleted. */
+  int deleteByStoreAndQuery(String storeId, String normalizedQuery);
+
   int deleteExpired(long nowMillis);
 }
