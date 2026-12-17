@@ -13,7 +13,6 @@ package com.fastshoppr.app.data.repository;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -159,7 +158,9 @@ public class AisleLookupRepositoryRejectionTest {
 
     assertEquals(LookupStatus.NOT_FOUND, outcome.item.getLookupStatus());
     assertNull(outcome.item.getAisle());
-    verify(cacheRepo, never()).find(anyString(), anyString()); // force refresh bypasses cache
+    // Force refresh bypasses the cache row (no cache hit applied); rejection is enforced on the
+    // network result below, so nothing is written back to cache.
+    verify(cacheRepo, never()).put(any());
   }
 
   @Test

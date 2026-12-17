@@ -29,8 +29,7 @@ import androidx.room.PrimaryKey;
       @Index(
           value = {"storeId", "normalizedQuery", "fingerprint"},
           unique = true),
-      @Index(value = {"storeId", "normalizedQuery", "deletedAt", "expiresAt", "rejectedAt"}),
-      @Index(value = {"expiresAt"})
+      @Index(value = {"storeId", "normalizedQuery", "expiresAt", "deletedAt"})
     })
 public final class RejectedAisleResultEntity {
 

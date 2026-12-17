@@ -442,7 +442,8 @@ public final class ListDetailFragment extends Fragment
     dialogBinding.dialogBayInput.setText("");
     dialogBinding.dialogAisleInputLayout.setHint(getString(R.string.correct_aisle_optional));
     dialogBinding.dialogBayInputLayout.setHint(getString(R.string.correct_bay_optional));
-    dialogBinding.dialogAisleInput.setContentDescription(getString(R.string.correct_aisle_optional));
+    dialogBinding.dialogAisleInput.setContentDescription(
+        getString(R.string.correct_aisle_optional));
     dialogBinding.dialogBayInput.setContentDescription(getString(R.string.correct_bay_optional));
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.mark_aisle_incorrect_title)

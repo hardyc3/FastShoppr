@@ -27,6 +27,7 @@ import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupErrorCode;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
+import com.fastshoppr.app.domain.model.RejectedAisleResult;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
@@ -40,7 +41,6 @@ import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.AisleResultFingerprint;
 import com.fastshoppr.app.domain.usecase.LookupAisleQuery;
 import com.fastshoppr.app.domain.usecase.MatchItemToAisleSignUseCase;
-import com.fastshoppr.app.domain.model.RejectedAisleResult;
 import com.google.gson.Gson;
 import java.util.EnumMap;
 import java.util.List;
@@ -100,7 +100,8 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     this.aisleSignRepository = aisleSignRepository;
     this.aisleSignMatcher = aisleSignMatcher;
     this.gson = gson;
-    this.rejectionRepository = java.util.Objects.requireNonNull(rejectionRepository, "rejectionRepository");
+    this.rejectionRepository =
+        java.util.Objects.requireNonNull(rejectionRepository, "rejectionRepository");
     this.services = new EnumMap<>(StoreBrand.class);
     for (StoreLookupService service : serviceSet) {
       services.put(service.getBrand(), service);
@@ -299,16 +300,8 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
         }
         // expired: try network, fall back to stale on offline error below.
       } else {
-        // Force refresh: drop only rejected cache; stale/valid non-manual cache re-resolves.
-        if (isRejected(
-            store.getId(),
-            query,
-            cached.getAisle(),
-            cached.getBay(),
-            cached.getMatchedProductName(),
-            now)) {
-          cacheRepository.deleteByStoreAndQuery(store.getId(), query);
-        }
+        // Force refresh: bypass non-manual cache row. Rejection is enforced on the network result
+        // below (applyNetworkResult -> rejectOrNoMatch); the cached row is not applied.
       }
     }
 
