@@ -45,7 +45,9 @@ public final class CalendarUiStateTest {
   @Test
   public void allStateFieldsAreFinal() throws Exception {
     for (Field field : CalendarUiState.class.getDeclaredFields()) {
-      if (field.isSynthetic()) continue;
+      if (field.isSynthetic()) {
+        continue;
+      }
       assertTrue(field.getName() + " must be final", Modifier.isFinal(field.getModifiers()));
     }
   }

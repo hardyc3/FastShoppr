@@ -32,7 +32,9 @@ import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class OrganizeListWorker extends Worker {
 
@@ -70,8 +72,12 @@ public class OrganizeListWorker extends Worker {
       List<ListItem> all = itemRepo.getByList(listId);
       List<ListItem> eligible = new ArrayList<>();
       for (ListItem item : all) {
-        if (item == null || item.isDeleted()) continue;
-        if (item.getLookupSource() == LookupSource.MANUAL) continue; // never overwrite manual
+        if (item == null || item.isDeleted()) {
+          continue;
+        }
+        if (item.getLookupSource() == LookupSource.MANUAL) {
+          continue; // never overwrite manual
+        }
         LookupStatus s = item.getLookupStatus();
         if (s == LookupStatus.QUEUED
             || s == LookupStatus.PENDING
@@ -92,12 +98,9 @@ public class OrganizeListWorker extends Worker {
       // handled per item
       List<ListItem> walmartItems = new ArrayList<>();
       List<ListItem> nonWalmartItems = new ArrayList<>();
+      Map<String, Store> storesById = new HashMap<>();
       for (ListItem item : eligible) {
-        Store store = null;
-        try {
-          if (item.getStoreId() != null) store = storeRepo.getById(item.getStoreId());
-        } catch (Exception ignored) {
-        }
+        Store store = resolveStore(item.getStoreId(), storesById, storeRepo);
         if (store != null && store.getBrand() == StoreBrand.WALMART) {
           walmartItems.add(item);
         } else {
@@ -139,12 +142,14 @@ public class OrganizeListWorker extends Worker {
                   .updatedAt(clock.nowMillis())
                   .build();
           itemRepo.update(ip);
-        } catch (Exception ignored) {
+        } catch (RuntimeException ignored) {
+          // Item changed or was deleted before the lookup started; current state is rechecked.
         }
         AisleLookupRepository.LookupOutcome outcome = null;
         try {
           outcome = lookupRepo.lookupItem(item.getId(), false);
-        } catch (Exception ignored) {
+        } catch (RuntimeException error) {
+          OrganizingRetryCleanup.markLookupFailed(itemRepo, item.getId(), clock);
         }
         done++;
         String status =
@@ -166,8 +171,17 @@ public class OrganizeListWorker extends Worker {
         }
       }
 
+      if (blocked) {
+        String title =
+            getApplicationContext().getString(R.string.notification_organizing_blocked_title);
+        String body = getApplicationContext().getString(R.string.lookup_run_blocked_guidance);
+        notifications.notifyTerminal(listId, title, body);
+        progressStore.update(new OrganizingProgress(listId, done, total, body, false, false));
+        return Result.success();
+      }
+
       // Handle Walmart items
-      if (!walmartItems.isEmpty() && !blocked) {
+      if (!walmartItems.isEmpty()) {
         boolean permOk = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
           permOk =
@@ -186,29 +200,7 @@ public class OrganizeListWorker extends Worker {
                   false,
                   true));
           notifications.cancel(listId);
-          // Schedule? no: items remain QUEUED until user opens app/organizes with permission.
-        } else if (blocked) {
-          for (ListItem item : itemRepo.getByList(listId)) {
-            if (item == null || item.isDeleted() || item.getLookupSource() == LookupSource.MANUAL) {
-              continue;
-            }
-            LookupStatus status = item.getLookupStatus();
-            if (status == LookupStatus.PENDING
-                || status == LookupStatus.QUEUED
-                || status == LookupStatus.IN_PROGRESS) {
-              itemRepo.update(
-                  ListItem.builderFrom(item)
-                      .lookupStatus(LookupStatus.PENDING)
-                      .lookupError(null)
-                      .updatedAt(clock.nowMillis())
-                      .build());
-            }
-          }
-          String title =
-              getApplicationContext().getString(R.string.notification_organizing_blocked_title);
-          String body = getApplicationContext().getString(R.string.lookup_run_blocked_guidance);
-          notifications.notifyTerminal(listId, title, body);
-          progressStore.update(new OrganizingProgress(listId, done, total, body, false, false));
+          // Walmart items stay QUEUED until the user opens the app with permission.
         } else {
           try {
             Intent svc = new Intent(getApplicationContext(), WalmartLookupForegroundService.class);
@@ -226,7 +218,7 @@ public class OrganizeListWorker extends Worker {
                     getApplicationContext().getString(R.string.lookup_walmart_running),
                     true,
                     true));
-          } catch (Exception e) {
+          } catch (RuntimeException error) {
             // FGS start failed: leave Walmart items queued and show in-app message
             progressStore.update(
                 new OrganizingProgress(
@@ -256,7 +248,9 @@ public class OrganizeListWorker extends Worker {
         List<ListItem> latest = itemRepo.getByList(listId);
         boolean hasPending = false;
         for (ListItem item : latest) {
-          if (item == null || item.isDeleted()) continue;
+          if (item == null || item.isDeleted()) {
+            continue;
+          }
           LookupStatus s = item.getLookupStatus();
           if ((s == LookupStatus.PENDING || s == LookupStatus.QUEUED)
               && item.getLookupSource() != LookupSource.MANUAL) {
@@ -264,15 +258,34 @@ public class OrganizeListWorker extends Worker {
             break;
           }
         }
-        if (hasPending && !blocked && walmartItems.isEmpty()) {
+        if (hasPending && walmartItems.isEmpty()) {
           deps.scheduler().scheduleAfterSave(listId);
         }
-      } catch (Exception ignored) {
+      } catch (RuntimeException ignored) {
+        // No user-visible state depends on the optional follow-up schedule.
       }
 
       return Result.success();
-    } catch (Exception e) {
+    } catch (RuntimeException error) {
       return Result.retry();
     }
+  }
+
+  private static Store resolveStore(
+      String storeId, Map<String, Store> cache, StoreRepository storeRepo) {
+    if (storeId == null) {
+      return null;
+    }
+    if (cache.containsKey(storeId)) {
+      return cache.get(storeId);
+    }
+    Store store = null;
+    try {
+      store = storeRepo.getById(storeId);
+    } catch (RuntimeException ignored) {
+      // Missing store row means the item cannot be identified as Walmart; HTTP path handles it.
+    }
+    cache.put(storeId, store);
+    return store;
   }
 }

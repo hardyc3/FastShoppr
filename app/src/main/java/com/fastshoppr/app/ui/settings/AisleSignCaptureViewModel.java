@@ -24,6 +24,7 @@ import com.fastshoppr.app.ui.navigation.NavArguments;
 import dagger.hilt.android.lifecycle.HiltViewModel;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.inject.Inject;
 
 @HiltViewModel
@@ -51,6 +52,7 @@ public final class AisleSignCaptureViewModel extends ViewModel {
 
   private String imagePath;
   private long generation;
+  private final AtomicBoolean saving = new AtomicBoolean(false);
 
   @Inject
   public AisleSignCaptureViewModel(
@@ -77,6 +79,9 @@ public final class AisleSignCaptureViewModel extends ViewModel {
   }
 
   public void onPhotoCaptured(String path) {
+    if (saving.get()) {
+      return;
+    }
     if (path == null || path.isBlank()) {
       state.setValue(new UiState(List.of(), false, false, Error.OCR_FAILED));
       return;
@@ -113,10 +118,16 @@ public final class AisleSignCaptureViewModel extends ViewModel {
   }
 
   public void save(List<SaveAisleSignsUseCase.AisleSignCandidateDraft> drafts) {
+    if (saving.get()) {
+      return;
+    }
     if (drafts == null
         || drafts.isEmpty()
         || drafts.stream().anyMatch(d -> d.aisle() == null || d.aisle().isBlank())) {
       state.postValue(new UiState(currentCandidates(), false, false, Error.AISLE_REQUIRED));
+      return;
+    }
+    if (!saving.compareAndSet(false, true)) {
       return;
     }
     state.postValue(new UiState(currentCandidates(), false, true, null));
@@ -130,6 +141,8 @@ public final class AisleSignCaptureViewModel extends ViewModel {
           } catch (RuntimeException error) {
             state.postValue(new UiState(currentCandidates(), false, false, Error.SAVE_FAILED));
             finishedEvent.postValue(new SingleEvent<>(false));
+          } finally {
+            saving.set(false);
           }
         });
   }

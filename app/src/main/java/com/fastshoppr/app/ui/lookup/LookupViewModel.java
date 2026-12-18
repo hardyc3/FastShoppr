@@ -169,11 +169,11 @@ public final class LookupViewModel extends ViewModel {
   }
 
   private void onProgress(OrganizingProgress value) {
-    progress.setValue(value);
-    OrganizingProgress current = progress.getValue();
+    // Progress callbacks arrive on worker/service threads; LiveData requires main-thread posting.
+    progress.postValue(value);
     // While a run advances item by item, refresh counts/details at most once per second; the
     // terminal update always refreshes. This avoids an O(items^2) reload on every progress tick.
-    if (current != null && current.running) {
+    if (value != null && value.running) {
       long now = clock.nowMillis();
       if (now - lastContextLoadMs < 1000L) {
         return;
@@ -297,15 +297,25 @@ public final class LookupViewModel extends ViewModel {
                 storeNames.putIfAbsent(store.getId(), store.getName());
                 int[] c = byStore.computeIfAbsent(store.getId(), k -> new int[5]);
                 LookupStatus s = item.getLookupStatus();
-                if (s == LookupStatus.FOUND) c[0]++;
-                else if (s == LookupStatus.NEEDS_REVIEW) c[1]++;
-                else if (s == LookupStatus.NOT_FOUND) c[2]++;
-                else if (s == LookupStatus.ERROR) c[3]++;
+                if (s == LookupStatus.FOUND) {
+                  c[0]++;
+                }
+                else if (s == LookupStatus.NEEDS_REVIEW) {
+                  c[1]++;
+                }
+                else if (s == LookupStatus.NOT_FOUND) {
+                  c[2]++;
+                }
+                else if (s == LookupStatus.ERROR) {
+                  c[3]++;
+                }
                 else c[4]++; // pending/queued/in-progress
               }
             }
             for (Map.Entry<String, int[]> e : byStore.entrySet()) {
-              if (details.length() > 0) details.append("\n");
+              if (details.length() > 0) {
+                details.append("\n");
+              }
               String name = storeNames.getOrDefault(e.getKey(), "Store");
               int[] c = e.getValue();
               details
@@ -469,17 +479,23 @@ public final class LookupViewModel extends ViewModel {
     }
     try {
       String last = settingsRepository.getLastUsedStoreId();
-      if (last != null) return storeRepository.getById(last);
+      if (last != null) {
+        return storeRepository.getById(last);
+      }
     } catch (Exception ignored) {
     }
     try {
       String def = settingsRepository.getDefaultStoreId();
-      if (def != null) return storeRepository.getById(def);
+      if (def != null) {
+        return storeRepository.getById(def);
+      }
     } catch (Exception ignored) {
     }
     try {
       List<Store> active = storeRepository.getActive();
-      if (active != null && !active.isEmpty()) return active.get(0);
+      if (active != null && !active.isEmpty()) {
+        return active.get(0);
+      }
     } catch (Exception ignored) {
     }
     return null;

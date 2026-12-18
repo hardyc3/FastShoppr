@@ -92,9 +92,15 @@ public final class OrganizingStateInstrumentationTest {
     List<ListItemEntity> after = itemDao.getByList(listId);
     int found = 0, review = 0, errors = 0, pending = 0;
     for (ListItemEntity e : after) {
-      if (LookupStatus.FOUND.equals(e.lookupStatus)) found++;
-      else if (LookupStatus.NEEDS_REVIEW.equals(e.lookupStatus)) review++;
-      else if (LookupStatus.ERROR.equals(e.lookupStatus)) errors++;
+      if (LookupStatus.FOUND.equals(e.lookupStatus)) {
+        found++;
+      }
+      else if (LookupStatus.NEEDS_REVIEW.equals(e.lookupStatus)) {
+        review++;
+      }
+      else if (LookupStatus.ERROR.equals(e.lookupStatus)) {
+        errors++;
+      }
       else if (LookupStatus.PENDING.equals(e.lookupStatus)
           || LookupStatus.QUEUED.equals(e.lookupStatus)
           || LookupStatus.IN_PROGRESS.equals(e.lookupStatus)) pending++;
@@ -122,7 +128,9 @@ public final class OrganizingStateInstrumentationTest {
     assertEquals(100, all.size());
     int queuedCount = 0;
     for (ListItemEntity e : all) {
-      if (LookupStatus.QUEUED.equals(e.lookupStatus)) queuedCount++;
+      if (LookupStatus.QUEUED.equals(e.lookupStatus)) {
+        queuedCount++;
+      }
     }
     assertEquals(100, queuedCount);
     // simulate processing: mark some found, keep unresolved last semantics handled by sort logic

@@ -213,7 +213,9 @@ public class WalmartAisleExtractorTest {
   public void dedupeCapsAtFive() {
     StringBuilder json = new StringBuilder("[");
     for (int i = 0; i < 10; i++) {
-      if (i > 0) json.append(",");
+      if (i > 0) {
+        json.append(",");
+      }
       json.append("{\"productLocation\":[{\"displayValue\":\"A").append(i).append("\"}]}");
     }
     json.append("]");

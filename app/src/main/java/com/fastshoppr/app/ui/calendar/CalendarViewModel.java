@@ -64,11 +64,15 @@ public final class CalendarViewModel extends ViewModel {
   }
 
   public void init() {
-    if (month != null) return;
+    if (month != null) {
+      return;
+    }
     YearMonth now = YearMonth.from(today());
     String saved = settingsRepository.getLastCalendarMonth();
     try {
-      if (saved != null) now = YearMonth.parse(saved);
+      if (saved != null) {
+        now = YearMonth.parse(saved);
+      }
     } catch (Exception ignored) {
     }
     setMonth(now);
@@ -103,7 +107,9 @@ public final class CalendarViewModel extends ViewModel {
   }
 
   private void observeUpcoming() {
-    if (upcomingRegistration != null) return;
+    if (upcomingRegistration != null) {
+      return;
+    }
     LocalDate start = today();
     LocalDate end = start.plusYears(2);
     upcomingRegistration =
@@ -117,7 +123,9 @@ public final class CalendarViewModel extends ViewModel {
   }
 
   private void rebuild() {
-    if (month == null) return;
+    if (month == null) {
+      return;
+    }
     Map<LocalDate, ShoppingListSummary> byDate = new HashMap<>();
     for (ShoppingListSummary s : monthSummaries) {
       byDate.put(s.getList().getShoppingDate(), s);

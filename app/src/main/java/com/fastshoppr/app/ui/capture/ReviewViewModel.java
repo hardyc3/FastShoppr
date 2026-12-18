@@ -977,7 +977,9 @@ public final class ReviewViewModel extends ViewModel {
         postEvent(new ReviewUiEvent.ShowError(UiError.RAW_TEXT_TOO_LONG));
         return;
       }
-      if (line.getDisplayName() != null
+      if (line.getDisplayName() {
+        != null
+      }
           && line.getDisplayName().trim().length() > MAX_TEXT_LENGTH) {
         postEvent(new ReviewUiEvent.ShowError(UiError.RAW_TEXT_TOO_LONG));
         return;

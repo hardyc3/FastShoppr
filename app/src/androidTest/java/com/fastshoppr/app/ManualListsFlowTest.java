@@ -576,7 +576,9 @@ public final class ManualListsFlowTest {
 
   private static int itemRowIndex(List<ListDetailRow> rows, String rawText) {
     for (int i = 0; i < rows.size(); i++) {
-      if (rows.get(i) instanceof ListDetailRow.Item item
+      if (rows.get(i) {
+        instanceof ListDetailRow.Item item
+      }
           && item.item().getRawText().equals(rawText)) {
         return i;
       }
