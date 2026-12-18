@@ -23,13 +23,18 @@ import javax.inject.Inject;
 public final class UpdateItemUseCase {
 
   private final ListItemRepository itemRepository;
+  private final ApplyManualAisleUseCase applyManualAisleUseCase;
   private final Clock clock;
   private final ExecutorService executor;
 
   @Inject
   public UpdateItemUseCase(
-      ListItemRepository itemRepository, Clock clock, ExecutorService executor) {
+      ListItemRepository itemRepository,
+      ApplyManualAisleUseCase applyManualAisleUseCase,
+      Clock clock,
+      ExecutorService executor) {
     this.itemRepository = itemRepository;
+    this.applyManualAisleUseCase = applyManualAisleUseCase;
     this.clock = clock;
     this.executor = executor;
   }
@@ -66,7 +71,6 @@ public final class UpdateItemUseCase {
                   .updatedAt(clock.nowMillis());
 
           if (storeChanged) {
-            // an aisle resolved for another store's layout is meaningless; reset lookup state
             updated
                 .aisle(null)
                 .bay(null)
@@ -78,7 +82,6 @@ public final class UpdateItemUseCase {
                 .lookupError(null)
                 .matchCandidatesJson(null);
           } else if (locationChanged) {
-            // manual override: keep the location, drop lookup metadata and errors
             updated
                 .aisle(location.aisle())
                 .bay(location.bay())
@@ -99,6 +102,11 @@ public final class UpdateItemUseCase {
 
           ListItem result = updated.build();
           itemRepository.update(result);
+
+          boolean manualSave = location.isPresent() && (storeChanged || locationChanged);
+          if (manualSave) {
+            return applyManualAisleUseCase.applyToExisting(result, aisle, bay);
+          }
           return result;
         },
         executor);

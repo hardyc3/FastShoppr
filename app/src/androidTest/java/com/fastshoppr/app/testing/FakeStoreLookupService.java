@@ -18,12 +18,14 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Fake store lookup that returns canned aisles so instrumentation tests need no live retailer. */
 public final class FakeStoreLookupService implements StoreLookupService {
 
   private final StoreBrand brand;
   private final Map<String, String> aisleByRawText = new HashMap<>();
+  private final AtomicInteger lookupCount = new AtomicInteger();
 
   public FakeStoreLookupService(StoreBrand brand) {
     this.brand = brand;
@@ -33,6 +35,15 @@ public final class FakeStoreLookupService implements StoreLookupService {
     aisleByRawText.put(rawText, aisle);
   }
 
+  public void reset() {
+    aisleByRawText.clear();
+    lookupCount.set(0);
+  }
+
+  public int getLookupCount() {
+    return lookupCount.get();
+  }
+
   @Override
   public StoreBrand getBrand() {
     return brand;
@@ -40,6 +51,7 @@ public final class FakeStoreLookupService implements StoreLookupService {
 
   @Override
   public CompletableFuture<StoreLookupResult> lookup(StoreLookupRequest request) {
+    lookupCount.incrementAndGet();
     String aisle = aisleByRawText.get(request.getRawText());
     if (aisle == null) {
       return CompletableFuture.completedFuture(

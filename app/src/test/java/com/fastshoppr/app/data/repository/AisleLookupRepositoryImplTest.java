@@ -169,6 +169,35 @@ public class AisleLookupRepositoryImplTest {
   }
 
   @Test
+  public void manualCacheRowIsNotOverwrittenByForceRefresh() {
+    cacheRepo.put(
+        new AisleCache(
+            "c-manual",
+            walmartStore.getId(),
+            "milk",
+            "M9",
+            null,
+            null,
+            null,
+            null,
+            LookupSource.MANUAL,
+            clock.nowMillis() - 1000L,
+            clock.nowMillis() + AisleCache.TTL_MILLIS));
+    walmartService.result =
+        new StoreLookupResult.Found("A1", null, "Milk", null, 0.9f, LookupSource.WALMART_WEBVIEW);
+    ListItem item = item("i-manual-cache", "milk", LookupStatus.PENDING, null);
+    itemRepo.insert(item);
+
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-manual-cache", true);
+
+    assertEquals(0, walmartService.calls.get());
+    assertEquals("M9", outcome.item.getAisle());
+    assertEquals(LookupSource.MANUAL, outcome.item.getLookupSource());
+    assertEquals(LookupSource.MANUAL, cacheRepo.find(walmartStore.getId(), "milk").getSource());
+    assertEquals("M9", cacheRepo.find(walmartStore.getId(), "milk").getAisle());
+  }
+
+  @Test
   public void blockedResponseStopsAndMarksErrorWithoutRetry() {
     walmartService.result = new StoreLookupResult.Blocked("blocked");
     ListItem item = item("i3", "eggs", LookupStatus.PENDING, null);
@@ -552,16 +581,16 @@ public class AisleLookupRepositoryImplTest {
   }
 
   @Test
-  public void foundResultIsCachedForSixtyDays() {
+  public void foundResultIsCachedForNinetyDays() {
     ListItem item = item("i-ttl", "milk", LookupStatus.PENDING, null);
     itemRepo.insert(item);
 
     AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("i-ttl", false);
 
     assertEquals(
-        clock.nowMillis() + 60L * 24L * 60L * 60L * 1000L, outcome.cacheEntry.getExpiresAt());
-    assertFalse(outcome.cacheEntry.isExpired(clock.nowMillis() + 59L * 24L * 60L * 60L * 1000L));
-    assertTrue(outcome.cacheEntry.isExpired(clock.nowMillis() + 61L * 24L * 60L * 60L * 1000L));
+        clock.nowMillis() + 90L * 24L * 60L * 60L * 1000L, outcome.cacheEntry.getExpiresAt());
+    assertFalse(outcome.cacheEntry.isExpired(clock.nowMillis() + 89L * 24L * 60L * 60L * 1000L));
+    assertTrue(outcome.cacheEntry.isExpired(clock.nowMillis() + 91L * 24L * 60L * 60L * 1000L));
   }
 
   @Test
@@ -625,16 +654,19 @@ public class AisleLookupRepositoryImplTest {
   }
 
   @Test
-  public void signResultIsNotWrittenToAisleCache() {
-    AisleSign sign = aisleSign("sign-no-cache", walmartStore.getId(), "C2", "bread");
+  public void signResultIsWrittenToAisleCache() {
+    AisleSign sign = aisleSign("sign-cache", walmartStore.getId(), "C2", "bread");
     prepareSignAwareRepository(
-        List.of(sign), new AisleSignMatch.Matched("sign-no-cache", "C2", null, 0.9f), true);
-    itemRepo.insert(item("sign-no-cache-item", "bread", LookupStatus.PENDING, null));
+        List.of(sign), new AisleSignMatch.Matched("sign-cache", "C2", null, 0.9f), true);
+    itemRepo.insert(item("sign-cache-item", "bread", LookupStatus.PENDING, null));
 
-    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("sign-no-cache-item", false);
+    AisleLookupRepository.LookupOutcome outcome = repo.lookupItem("sign-cache-item", false);
 
     assertEquals(LookupSource.AISLE_SIGN_RULE, outcome.item.getLookupSource());
-    assertNull(cacheRepo.find(walmartStore.getId(), "bread"));
+    AisleCache cached = cacheRepo.find(walmartStore.getId(), "bread");
+    assertNotNull(cached);
+    assertEquals("C2", cached.getAisle());
+    assertEquals(LookupSource.AISLE_SIGN_RULE, cached.getSource());
     assertEquals(0, walmartService.calls.get());
   }
 
@@ -940,6 +972,11 @@ public class AisleLookupRepositoryImplTest {
 
     @Override
     public void deleteByStore(String storeId) {}
+
+    @Override
+    public int deleteByStoreAndQuery(String storeId, String normalizedQuery) {
+      return byKey.remove(key(storeId, normalizedQuery)) == null ? 0 : 1;
+    }
 
     @Override
     public int deleteExpired(long nowMillis) {

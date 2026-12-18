@@ -253,6 +253,40 @@ public final class MigrationTest {
     versionEight.close();
   }
 
+  @Test
+  public void migratesVersionEightToVersionNineWithRejectedLookupResults() throws IOException {
+    SupportSQLiteDatabase versionEight = helper.createDatabase(TEST_DATABASE, 8);
+    versionEight.execSQL(
+        "INSERT INTO stores (id, brand, name, isCustom, isDefault, isArchived, deletedAt, createdAt, updatedAt) "
+            + "VALUES ('store-8', 'WALMART', 'Walmart', 0, 0, 0, NULL, 1, 1)");
+    versionEight.close();
+
+    SupportSQLiteDatabase versionNine =
+        helper.runMigrationsAndValidate(
+            TEST_DATABASE,
+            9,
+            true,
+            Migrations.MIGRATION_1_2,
+            Migrations.MIGRATION_2_3,
+            Migrations.MIGRATION_3_4,
+            Migrations.MIGRATION_4_5,
+            Migrations.MIGRATION_5_6,
+            Migrations.MIGRATION_6_7,
+            Migrations.MIGRATION_7_8,
+            Migrations.MIGRATION_8_9);
+
+    assertTrue(tableExists(versionNine, "rejected_lookup_results"));
+    assertTrue(
+        indexExists(
+            versionNine, "index_rejected_lookup_results_storeId_normalizedQuery_fingerprint"));
+    assertTrue(
+        indexExists(
+            versionNine,
+            "index_rejected_lookup_results_storeId_normalizedQuery_expiresAt_deletedAt"));
+    assertEquals(0, rowCount(versionNine, "rejected_lookup_results"));
+    versionNine.close();
+  }
+
   private static boolean columnExists(SupportSQLiteDatabase database, String table, String column) {
     Cursor cursor = database.query("PRAGMA table_info(`" + table + "`)");
     try {

@@ -99,12 +99,22 @@ public final class LargeListInstrumentationTest {
   }
 
   private void clearUserData() {
-    SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
-    sqlite.execSQL("DELETE FROM list_items");
-    sqlite.execSQL("DELETE FROM capture_sessions");
-    sqlite.execSQL("DELETE FROM shopping_lists");
-    sqlite.execSQL("DELETE FROM aisle_cache");
-    sqlite.execSQL("DELETE FROM shopping_schedules");
+    SupportSQLiteDatabase sqlite = null;
+    try {
+      sqlite = database.getOpenHelper().getWritableDatabase();
+      sqlite.execSQL("DELETE FROM list_items");
+      sqlite.execSQL("DELETE FROM capture_sessions");
+      sqlite.execSQL("DELETE FROM shopping_lists");
+      sqlite.execSQL("DELETE FROM aisle_cache");
+      sqlite.execSQL("DELETE FROM shopping_schedules");
+    } finally {
+      if (sqlite != null) {
+        try {
+          sqlite.close();
+        } catch (java.io.IOException ignored) {
+        }
+      }
+    }
   }
 
   @Test

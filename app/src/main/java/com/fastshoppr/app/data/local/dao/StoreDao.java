@@ -93,6 +93,7 @@ public interface StoreDao {
       "DELETE FROM stores WHERE deletedAt IS NOT NULL AND deletedAt < :cutoff "
           + "AND NOT EXISTS (SELECT 1 FROM list_items WHERE storeId = stores.id) "
           + "AND NOT EXISTS (SELECT 1 FROM aisle_cache WHERE storeId = stores.id) "
-          + "AND NOT EXISTS (SELECT 1 FROM aisle_signs WHERE storeId = stores.id)")
+          + "AND NOT EXISTS (SELECT 1 FROM aisle_signs WHERE storeId = stores.id) "
+          + "AND NOT EXISTS (SELECT 1 FROM rejected_lookup_results WHERE storeId = stores.id)")
   int purgeDeletedBefore(long cutoff);
 }

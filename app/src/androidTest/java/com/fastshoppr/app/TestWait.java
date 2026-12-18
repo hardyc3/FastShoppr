@@ -11,9 +11,13 @@
 package com.fastshoppr.app;
 
 import android.os.SystemClock;
+import androidx.test.espresso.Espresso;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Shared polling helper for instrumentation tests. */
 public final class TestWait {
+
+  private static final AtomicBoolean FAILURE_HANDLER_INSTALLED = new AtomicBoolean();
 
   private TestWait() {}
 
@@ -22,6 +26,7 @@ public final class TestWait {
   }
 
   public static void waitFor(Runnable assertion, long timeoutMillis) {
+    installPollingFailureHandler();
     long deadline = SystemClock.uptimeMillis() + timeoutMillis;
     while (SystemClock.uptimeMillis() < deadline) {
       try {
@@ -32,5 +37,28 @@ public final class TestWait {
       }
     }
     assertion.run();
+  }
+
+  /**
+   * Avoid Espresso's default failure handler reading the view hierarchy on the instrumentation
+   * thread. That can call focusSearch on a RecyclerView with pending updates and corrupt layout.
+   */
+  private static void installPollingFailureHandler() {
+    if (!FAILURE_HANDLER_INSTALLED.compareAndSet(false, true)) {
+      return;
+    }
+    Espresso.setFailureHandler(
+        (error, viewMatcher) -> {
+          if (error instanceof AssertionError assertionError) {
+            throw assertionError;
+          }
+          throw new AssertionError(
+              error.getClass().getSimpleName()
+                  + " for matcher "
+                  + viewMatcher
+                  + ": "
+                  + error.getMessage(),
+              error);
+        });
   }
 }
