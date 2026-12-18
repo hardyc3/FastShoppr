@@ -21,7 +21,7 @@ Home Depot and Lowe's are no longer supported brands; repeated live probes retur
 - Query only public retailer pages.
 - Set a descriptive user agent that identifies FastShoppr.
 - Limit to one request per second per store, including each followed redirect hop.
-- Cache successful results for 60 days; Phase 12 changes this to 90 days (D-058).
+- Cache successful results for 90 days (D-058).
 - Follow only validated HTTPS redirects that stay within the original retailer host family; never follow an HTTPS-to-HTTP or cross-host redirect (D-060).
 - Do not retry aggressively after a block.
 - Stop on HTTP 403, 429, CAPTCHA, or bot challenge and show a clear message.
@@ -256,8 +256,8 @@ Rules:
 ## Caching
 
 - Cache key: `storeId + normalizedQuery`. Later `displayName`, `normalizedText`, or store edits do not rekey existing rows.
-- Shipped TTL: 60 days; Phase 12 changes it to 90 days (D-058). Every successful write resets the clock.
-- Cache successful `Found` results from Walmart WebView, Smiths HTTP, aisle-sign, and manual entry paths. Phase 12 supersedes Phase 11's "no cache write for sign results" test note.
+- Shipped TTL: 90 days (D-058). Every successful write resets the clock.
+- Cache successful `Found` results from Walmart WebView, Smiths HTTP, aisle-sign, and manual entry paths.
 - Do not cache `Blocked`, `ParserFailed`, or transient `Error` results.
 - Manual overrides take precedence over sign, cache, and website results and are stored as `LookupSource.MANUAL` cache rows. Automatic and sign results never overwrite them.
 - Lookup precedence: manual → sign → cache → website. Rejected-result fingerprints gate sign, cache, and website results but never manual entry.

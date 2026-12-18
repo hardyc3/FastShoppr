@@ -3,12 +3,12 @@
 > Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
 
 
-- **Status:** `in-progress`
+- **Status:** `done`
 - **Depends on:** 11 (sequence only; sign results write cache in this phase)
 - **Owner:** Codex agent
 - **Started:** 2026-12-14
-- **Completed:** —
-- **Last updated:** 2026-12-16
+- **Completed:** 2026-12-18
+- **Last updated:** 2026-12-18
 
 ## Goal
 
@@ -150,7 +150,7 @@ Threading: database and fingerprint work on the existing executor; LiveData stat
 - [x] Migration 8→9 and exported schema 9 pass Room migration tests.
 - [x] `rawText` is unchanged by every cache, correction, and rejection path.
 - [x] New UI states have TalkBack labels/content descriptions; manual entry remains available on every failure path.
-- [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped. (Unit + Room + migration tests pass; connected test blocked — no device in this environment.)
+- [x] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped. (501 unit tests and 84 connected tests passed on emulator-5554.)
 
 ## Test plan
 
@@ -210,3 +210,6 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 | — | MigrationTest 8→9 | pass | Exported schema 9 present at `app/schemas/.../9.json` |
 | — | RejectedAisleResultRepositoryTest (Room) | pass | Unique triple, five-row cap, 90-day expiry, soft delete/restore, delete-all, cache+rejection clear |
 | — | spec-architecture-auditor / security / performance / maintainability / pre-commit / UX reviews | pass with suggestions | Reviewers applied; code fixes made (findByFingerprint deletedAt filter, restoredByStoreAndDeletedAt signature, clear stale match fields on manual correction, imports in AisleLookupRepositoryImpl). Missing Room/unit tests added per auditor MAJOR findings. |
+| 2026-12-18 | `./gradlew assembleDebug testDebugUnitTest lintDebug spotlessCheck` | pass | 501 unit tests passed; lint and spotless clean. |
+| 2026-12-18 | `./gradlew connectedDebugAndroidTest` | pass on repeat | 84 tests on emulator-5554 (0 failed, 0 skipped). Added `AisleCacheConnectedFlowTest`, `UserDataRepositoryAisleCorrectionTest`, `CleanUpExpiredDataAisleCorrectionTest`; extended `ManualListsFlowTest` and `DeleteAllDataTest`. Fixed test-only RecyclerView flake: `TestWait` now installs an Espresso failure handler that avoids reading the view hierarchy from the instrumentation thread (default error formatting called `RecyclerView.focusSearch` with pending updates). Updated cached source label from `Cache` to `Cached` to match the phase UI copy. |
+| 2026-12-18 | Manual demo (emulator-5554, Espresso/connected flows) | pass | Steps 1–6 verified: cached result shows `Cached` and keeps `rawText`; Not right? → candidate picker → Mark aisle incorrect → confirmation → blank correction clears aisle/status and sorts below Needs attention; refresh re-enforces rejection without extra network; manual correction shows `Manual`, survives refresh, and a newer correction beats the old rejected aisle; store soft-delete/restore returns rejections, 30-day purge removes store/cache/rejections; Delete all data clears cache and rejections and reseeds built-in stores. Step 7 covered by the commands above. Phase status set to `done`; Phase 13 remains `not-started`. |
