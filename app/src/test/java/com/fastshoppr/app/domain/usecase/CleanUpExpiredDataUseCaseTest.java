@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
+import com.fastshoppr.app.domain.repository.RejectedAisleResultRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.testing.DirectExecutorService;
@@ -35,6 +36,7 @@ public final class CleanUpExpiredDataUseCaseTest {
     ShoppingListRepository listRepository = mock(ShoppingListRepository.class);
     StoreRepository storeRepository = mock(StoreRepository.class);
     AisleCacheRepository cacheRepository = mock(AisleCacheRepository.class);
+    RejectedAisleResultRepository rejectionRepository = mock(RejectedAisleResultRepository.class);
     long outsideWindow = now - Duration.ofDays(31).toMillis();
     long insideWindow = now - Duration.ofDays(5).toMillis();
     List<Long> deletedRows = new ArrayList<>(List.of(outsideWindow, insideWindow));
@@ -51,12 +53,14 @@ public final class CleanUpExpiredDataUseCaseTest {
         new PurgeDeletedUseCase(
             listRepository, storeRepository, clock, new DirectExecutorService());
     CleanUpExpiredDataUseCase maintenance =
-        new CleanUpExpiredDataUseCase(purge, cacheRepository, clock, new DirectExecutorService());
+        new CleanUpExpiredDataUseCase(
+            purge, cacheRepository, rejectionRepository, clock, new DirectExecutorService());
 
     Integer purged = maintenance.run().join();
 
     assertEquals(Integer.valueOf(1), purged);
     assertEquals(List.of(insideWindow), deletedRows);
     verify(cacheRepository).deleteExpired(now);
+    verify(rejectionRepository).deleteExpired(now);
   }
 }

@@ -19,6 +19,7 @@ import com.fastshoppr.app.data.local.dao.AisleCacheDao;
 import com.fastshoppr.app.data.local.dao.AisleSignDao;
 import com.fastshoppr.app.data.local.dao.CaptureSessionDao;
 import com.fastshoppr.app.data.local.dao.ListItemDao;
+import com.fastshoppr.app.data.local.dao.RejectedAisleResultDao;
 import com.fastshoppr.app.data.local.dao.ShoppingListDao;
 import com.fastshoppr.app.data.local.dao.ShoppingScheduleDao;
 import com.fastshoppr.app.data.local.dao.StoreDao;
@@ -48,7 +49,8 @@ public final class DatabaseModule {
             Migrations.MIGRATION_4_5,
             Migrations.MIGRATION_5_6,
             Migrations.MIGRATION_6_7,
-            Migrations.MIGRATION_7_8)
+            Migrations.MIGRATION_7_8,
+            Migrations.MIGRATION_8_9)
         .addCallback(new DatabaseSeedCallback(clock))
         .build();
   }
@@ -86,6 +88,11 @@ public final class DatabaseModule {
   @Provides
   static AisleSignDao provideAisleSignDao(FastShopprDatabase database) {
     return database.aisleSignDao();
+  }
+
+  @Provides
+  static RejectedAisleResultDao provideRejectedAisleResultDao(FastShopprDatabase database) {
+    return database.rejectedAisleResultDao();
   }
 
   @Provides

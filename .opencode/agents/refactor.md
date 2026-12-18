@@ -16,6 +16,7 @@ Improve structure, readability, correctness-enablers, and testability of existin
 - Removing dead code or consolidating patterns (with evidence it is unused).
 - When strings are used in code instead of constants
 - When the same string is used with different cases, consolidate to case insensitive compares.
+- When control-flow bodies lack braces, or inline lambdas hold more than trivial logic.
 
 ## Inputs
 - Target files/modules and goal.
@@ -35,7 +36,9 @@ Improve structure, readability, correctness-enablers, and testability of existin
 4. Refactor incrementally; keep diffs coherent.
 5. Preserve architecture boundaries: `domain` framework-free; repositories abstracted; Fragments dumb; ViewModels expose `LiveData` state/events.
 5a. Import hygiene: scan method parameters, fields, return types, locals, and casts for fully qualified package/type names (for example `java.util.List`, `com.fastshoppr.app...`); move them to single-class or on-demand imports unless a name collision requires the qualified form. Leave only unavoidable disambiguation qualifiers.
-6. Run: `./gradlew testDebugUnitTest lintDebug spotlessCheck` (and `assembleDebug`; instrumentation tests when relevant).
+5b. Braces hygiene: every `if`, `else`, `else if`, `for`, `while`, and `do` body uses `{}` braces, even when it holds a single statement. A single-line unbraced body is a defect to fix, not a style preference.
+5c. Lambda hygiene: review every lambda passed to a call (`addListener`, click handlers, `execute`, `submit`, callbacks, comparators). Extract the body into a named private method when the lambda spans more than one statement, contains branching, mutates several values, or its purpose is not obvious from one line. Pass the named method inline instead: `() -> handleSaveClick()`, `this::handleSaveClick`, or a method reference where the signature allows. Keep a lambda inline only when it is a single trivial expression whose intent is obvious at the call site. Do not create a method for a one-line lambda that merely forwards arguments.
+6. Run: `./gradlew testDebugUnitTest lintDebug spotlessCheck` (and `assembleDebug`; instrumentation tests when relevant). Android lint does not enforce brace or lambda structure; review those by inspection before reporting.
 7. Report what changed, what did **not** change, risks, and follow-ups.
 
 ## Guardrails checklist
@@ -44,6 +47,8 @@ Improve structure, readability, correctness-enablers, and testability of existin
 - [ ] No blocking work on main thread.
 - [ ] No secrets/logging of sensitive data.
 - [ ] Fully qualified type names in parameters and declarations are replaced with imports unless disambiguation requires them.
+- [ ] Every control-flow body (`if`/`else`/`for`/`while`/`do`) is wrapped in `{}` braces, including single-statement bodies.
+- [ ] No complex inline lambda: multi-statement, branching, or non-obvious lambdas are extracted to named methods and passed inline (`() -> method()`, `this::method`).
 - [ ] No prohibited phase features.
 
 ## Output format

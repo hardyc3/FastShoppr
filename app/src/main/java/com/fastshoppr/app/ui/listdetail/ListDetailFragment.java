@@ -173,7 +173,11 @@ public final class ListDetailFragment extends Fragment
     if (content instanceof ListDetailViewModel.ItemActionEvent.ShowCandidates show) {
       showCandidatePicker(show.item(), show.candidates());
     } else if (content instanceof ListDetailViewModel.ItemActionEvent.ShowSetAisle show) {
-      showSetAisleDialog(show.item());
+      if (show.correctionMode()) {
+        showMarkIncorrectDialog(show.item());
+      } else {
+        showSetAisleDialog(show.item());
+      }
     }
   }
 
@@ -366,6 +370,7 @@ public final class ListDetailFragment extends Fragment
       labels.add(candidate.label());
     }
     labels.add(getString(R.string.set_aisle));
+    labels.add(getString(R.string.mark_aisle_incorrect));
     new MaterialAlertDialogBuilder(requireContext())
         .setTitle(R.string.lookup_candidates_title)
         .setItems(
@@ -373,8 +378,10 @@ public final class ListDetailFragment extends Fragment
             (dialog, which) -> {
               if (which >= 0 && which < candidates.size()) {
                 viewModel.applyLookupCandidate(item.getId(), candidates.get(which).candidate());
-              } else {
+              } else if (which == candidates.size()) {
                 showSetAisleDialog(item);
+              } else {
+                showMarkIncorrectDialog(item);
               }
             })
         .show();
@@ -416,15 +423,37 @@ public final class ListDetailFragment extends Fragment
             .setTitle(R.string.set_aisle_title)
             .setView(dialogBinding.getRoot())
             .setNegativeButton(android.R.string.cancel, null);
-    if (item.getLookupSource() != LookupSource.MANUAL) {
-      builder.setNeutralButton(
-          R.string.refresh_lookup, (d, w) -> viewModel.refreshLookup(item.getId()));
-    }
+    builder.setNeutralButton(
+        R.string.mark_aisle_incorrect, (d, w) -> showMarkIncorrectDialog(item));
     builder
         .setPositiveButton(
             R.string.save,
             (dialog, which) ->
                 viewModel.setAisle(
+                    item.getId(),
+                    textOf(dialogBinding.dialogAisleInput.getText()),
+                    textOf(dialogBinding.dialogBayInput.getText())))
+        .show();
+  }
+
+  private void showMarkIncorrectDialog(ListItem item) {
+    DialogSetAisleBinding dialogBinding = DialogSetAisleBinding.inflate(getLayoutInflater());
+    dialogBinding.dialogAisleInput.setText("");
+    dialogBinding.dialogBayInput.setText("");
+    dialogBinding.dialogAisleInputLayout.setHint(getString(R.string.correct_aisle_optional));
+    dialogBinding.dialogBayInputLayout.setHint(getString(R.string.correct_bay_optional));
+    dialogBinding.dialogAisleInput.setContentDescription(
+        getString(R.string.correct_aisle_optional));
+    dialogBinding.dialogBayInput.setContentDescription(getString(R.string.correct_bay_optional));
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.mark_aisle_incorrect_title)
+        .setMessage(R.string.mark_aisle_incorrect_message)
+        .setView(dialogBinding.getRoot())
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(
+            R.string.mark_aisle_incorrect_confirm,
+            (dialog, which) ->
+                viewModel.markAisleIncorrect(
                     item.getId(),
                     textOf(dialogBinding.dialogAisleInput.getText()),
                     textOf(dialogBinding.dialogBayInput.getText())))

@@ -37,6 +37,7 @@ import com.fastshoppr.app.domain.usecase.DeferItemUseCase;
 import com.fastshoppr.app.domain.usecase.DeleteItemUseCase;
 import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.LookupItemUseCase;
+import com.fastshoppr.app.domain.usecase.MarkAisleIncorrectUseCase;
 import com.fastshoppr.app.domain.usecase.MoveItemToDateUseCase;
 import com.fastshoppr.app.domain.usecase.ResolveDatePhraseUseCase;
 import com.fastshoppr.app.domain.usecase.ReviewLookupCandidatesUseCase;
@@ -71,7 +72,7 @@ public final class ListDetailViewModel extends ViewModel {
     record ShowCandidates(ListItem item, List<LabeledCandidate> candidates)
         implements ItemActionEvent {}
 
-    record ShowSetAisle(ListItem item) implements ItemActionEvent {}
+    record ShowSetAisle(ListItem item, boolean correctionMode) implements ItemActionEvent {}
   }
 
   private static final String KEY_DRAFT_PREFIX = "draft:";
@@ -94,6 +95,7 @@ public final class ListDetailViewModel extends ViewModel {
   private final LookupItemUseCase lookupItemUseCase;
   private final ApplyLookupCandidateUseCase applyLookupCandidateUseCase;
   private final ReviewLookupCandidatesUseCase reviewLookupCandidates;
+  private final MarkAisleIncorrectUseCase markAisleIncorrectUseCase;
   private final OrganizingScheduler organizingScheduler;
   private final ListDetailRowsBuilder rowsBuilder;
   private final SavedStateHandle savedStateHandle;
@@ -142,6 +144,7 @@ public final class ListDetailViewModel extends ViewModel {
       LookupItemUseCase lookupItemUseCase,
       ApplyLookupCandidateUseCase applyLookupCandidateUseCase,
       ReviewLookupCandidatesUseCase reviewLookupCandidates,
+      MarkAisleIncorrectUseCase markAisleIncorrectUseCase,
       OrganizingScheduler organizingScheduler,
       SortItemsUseCase sortItemsUseCase,
       MainThreadScheduler mainThread,
@@ -164,6 +167,7 @@ public final class ListDetailViewModel extends ViewModel {
     this.lookupItemUseCase = lookupItemUseCase;
     this.applyLookupCandidateUseCase = applyLookupCandidateUseCase;
     this.reviewLookupCandidates = reviewLookupCandidates;
+    this.markAisleIncorrectUseCase = markAisleIncorrectUseCase;
     this.organizingScheduler = organizingScheduler;
     this.mainThread = mainThread;
     this.defaultListNames = defaultListNames;
@@ -176,7 +180,10 @@ public final class ListDetailViewModel extends ViewModel {
     this.storesRegistration = storeRepository.observeActive().subscribe(this::onStoresChanged);
   }
 
-  /** Convenience constructor for existing tests that do not supply a candidate decoder. */
+  /**
+   * Convenience constructor for existing tests that do not supply a candidate
+   * decoder/mark-incorrect.
+   */
   public ListDetailViewModel(
       ShoppingListRepository listRepository,
       ListItemRepository itemRepository,
@@ -217,6 +224,7 @@ public final class ListDetailViewModel extends ViewModel {
         lookupItemUseCase,
         applyLookupCandidateUseCase,
         new ReviewLookupCandidatesUseCase(),
+        null,
         organizingScheduler,
         sortItemsUseCase,
         mainThread,
@@ -243,16 +251,20 @@ public final class ListDetailViewModel extends ViewModel {
     return LocalDateTimes.today(clock);
   }
 
-  /** Decides whether a row offers saved candidates or the manual aisle dialog. */
+  /** Decides whether a row offers saved candidates, correction, or the manual aisle dialog. */
   public void onItemNotRight(ListItem item, Labels labels) {
     if (item == null) {
+      return;
+    }
+    if (item.getLookupSource() == com.fastshoppr.app.domain.model.LookupSource.MANUAL) {
+      itemActionEvents.postValue(new SingleEvent<>(new ItemActionEvent.ShowSetAisle(item, true)));
       return;
     }
     var decoded = reviewLookupCandidates.decode(item, labels);
     ItemActionEvent action =
         decoded.showCandidates()
             ? new ItemActionEvent.ShowCandidates(item, decoded.candidates())
-            : new ItemActionEvent.ShowSetAisle(item);
+            : new ItemActionEvent.ShowSetAisle(item, false);
     itemActionEvents.postValue(new SingleEvent<>(action));
   }
 
@@ -475,6 +487,21 @@ public final class ListDetailViewModel extends ViewModel {
                 return;
               }
               postMessage(UiMessage.AISLE_SAVED);
+            });
+  }
+
+  public void markAisleIncorrect(String itemId, String correctedAisle, String correctedBay) {
+    if (markAisleIncorrectUseCase == null) {
+      postError(UiError.SAVE_FAILED);
+      return;
+    }
+    markAisleIncorrectUseCase
+        .mark(itemId, correctedAisle, correctedBay)
+        .whenComplete(
+            (item, error) -> {
+              if (error != null) {
+                postError(UiError.SAVE_FAILED);
+              }
             });
   }
 
