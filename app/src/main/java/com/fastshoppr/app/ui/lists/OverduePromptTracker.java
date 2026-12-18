@@ -28,6 +28,8 @@ public final class OverduePromptTracker {
   }
 
   public void markPrompted(String listId) {
-    if (listId != null) prompted.add(listId);
+    if (listId != null) {
+      prompted.add(listId);
+    }
   }
 }

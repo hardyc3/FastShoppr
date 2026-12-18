@@ -45,6 +45,15 @@
         android:text="@string/aisle_sign_store_unavailable"
         android:visibility="gone" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRetry"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/screen_padding"
+        android:minHeight="48dp"
+        android:text="@string/capture_retry"
+        android:visibility="gone" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/signList"
         android:layout_width="match_parent"

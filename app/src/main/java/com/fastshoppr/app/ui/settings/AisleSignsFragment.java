@@ -77,6 +77,7 @@ public final class AisleSignsFragment extends Fragment {
                 .navigate(
                     R.id.action_aisle_signs_to_capture,
                     NavArguments.forStore(viewModel.getStoreId())));
+    binding.btnRetry.setOnClickListener(v -> viewModel.load());
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
     viewModel
         .getOperationEvent()
@@ -113,6 +114,7 @@ public final class AisleSignsFragment extends Fragment {
             : getString(R.string.aisle_signs_store_title, state.storeName()));
     binding.loading.setVisibility(state.loading() ? View.VISIBLE : View.GONE);
     binding.errorMessage.setVisibility(state.failed() ? View.VISIBLE : View.GONE);
+    binding.btnRetry.setVisibility(state.failed() ? View.VISIBLE : View.GONE);
     binding.btnCaptureSign.setEnabled(!state.failed() && !state.loading());
     adapter.submit(state.signs());
     binding.emptyMessage.setVisibility(

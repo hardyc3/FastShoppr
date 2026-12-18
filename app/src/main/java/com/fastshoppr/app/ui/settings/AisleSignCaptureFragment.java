@@ -325,9 +325,13 @@ public final class AisleSignCaptureFragment extends Fragment {
   }
 
   private void updateSaveButton() {
-    if (binding != null) {
-      binding.btnSaveSigns.setEnabled(adapter.canSave());
+    if (binding == null) {
+      return;
     }
+    AisleSignCaptureViewModel.UiState current =
+        viewModel == null ? null : viewModel.getState().getValue();
+    boolean saving = current != null && current.saving();
+    binding.btnSaveSigns.setEnabled(!saving && adapter.canSave());
   }
 
   private void showError(int message) {

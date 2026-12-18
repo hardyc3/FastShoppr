@@ -85,10 +85,14 @@ public final class ScheduleFragment extends Fragment {
   }
 
   private void render(ScheduleUiState s) {
-    if (binding == null || s == null) return;
+    if (binding == null || s == null) {
+      return;
+    }
     binding.switchEnabled.setChecked(s.enabled);
     binding.inputIntervalValue.setText(String.valueOf(s.intervalValue));
-    if (s.intervalUnit == IntervalUnit.WEEKS) binding.radioWeeks.setChecked(true);
+    if (s.intervalUnit == IntervalUnit.WEEKS) {
+      binding.radioWeeks.setChecked(true);
+    }
     else binding.radioDays.setChecked(true);
     nextDate = s.nextShoppingDate;
     renderDate();
@@ -106,7 +110,9 @@ public final class ScheduleFragment extends Fragment {
   }
 
   private void onEvent(ScheduleViewModel.SaveEvent e) {
-    if (e == null || binding == null) return;
+    if (e == null || binding == null) {
+      return;
+    }
     if (e.needsConflictDecision) {
       new MaterialAlertDialogBuilder(requireContext())
           .setTitle(R.string.schedule_conflict_title)

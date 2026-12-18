@@ -141,7 +141,9 @@ public final class LargeListInstrumentationTest {
             activity ->
                 currentDescription.set(
                     activity.findViewById(R.id.sort_toggle_button).getContentDescription()));
-        if (currentDescription.get() != null
+        if (currentDescription.get() {
+          != null
+        }
             && !currentDescription.get().equals(initialDescription.get())) {
           updatedDescription = currentDescription.get();
           break;
