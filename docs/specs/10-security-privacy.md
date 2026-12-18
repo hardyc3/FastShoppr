@@ -89,7 +89,8 @@ Rules:
 - Disable file access, universal access from file URLs, and mixed content.
 - Do not add a `JavascriptInterface` that exposes app data.
 - Restrict navigation to the intended retailer domain.
-- Clear WebView data after the run.
+- Clear WebView data after the run, except retailer cookies and DOM storage retained for the
+  user-confirmed store context under D-032 and D-049. Forget store and Delete all data clear them.
 - Destroy the WebView when finished.
 - Do not load arbitrary user-supplied URLs.
 

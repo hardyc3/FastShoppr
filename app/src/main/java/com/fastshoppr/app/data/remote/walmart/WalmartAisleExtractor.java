@@ -181,7 +181,9 @@ public final class WalmartAisleExtractor {
       }
       if (locArr != null && locArr.isJsonArray()) {
         for (JsonElement le : locArr.getAsJsonArray()) {
-          if (!le.isJsonObject()) continue;
+          if (!le.isJsonObject()) {
+            continue;
+          }
           String locDv = firstString(le.getAsJsonObject(), "displayValue", "LocationDisplayValue");
           if (locDv != null && !locDv.isBlank()) {
             out.add(locDv.trim());
@@ -287,7 +289,9 @@ public final class WalmartAisleExtractor {
       if (locArr != null && locArr.isJsonArray()) {
         handledLocation = true;
         for (JsonElement le : locArr.getAsJsonArray()) {
-          if (!le.isJsonObject()) continue;
+          if (!le.isJsonObject()) {
+            continue;
+          }
           JsonObject lo = le.getAsJsonObject();
           String dv = firstString(lo, "displayValue", "LocationDisplayValue");
           String a = firstString(lo, "aisle", "zoneAisle");
@@ -393,9 +397,15 @@ public final class WalmartAisleExtractor {
 
   private static int richness(StoreLookupResult.Found f) {
     int score = 0;
-    if (f.getProductName() != null && !f.getProductName().isBlank()) score += 2;
-    if (f.getProductUrl() != null && !f.getProductUrl().isBlank()) score += 1;
-    if (f.getConfidence() != null) score += 1;
+    if (f.getProductName() != null && !f.getProductName().isBlank()) {
+      score += 2;
+    }
+    if (f.getProductUrl() != null && !f.getProductUrl().isBlank()) {
+      score += 1;
+    }
+    if (f.getConfidence() != null) {
+      score += 1;
+    }
     return score;
   }
 

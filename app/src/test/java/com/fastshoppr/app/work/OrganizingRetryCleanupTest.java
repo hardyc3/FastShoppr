@@ -20,6 +20,7 @@ import static org.mockito.Mockito.when;
 
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupErrorCode;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
@@ -57,6 +58,35 @@ public final class OrganizingRetryCleanupTest {
       assertEquals(LookupStatus.PENDING, updated.getLookupStatus());
       assertEquals(42L, updated.getUpdatedAt());
     }
+  }
+
+  @Test
+  public void markLookupFailedMovesStuckInProgressItemToError() {
+    ListItemRepository repository = mock(ListItemRepository.class);
+    Clock clock = mock(Clock.class);
+    when(clock.nowMillis()).thenReturn(99L);
+    when(repository.getById("stuck"))
+        .thenReturn(item("stuck", LookupStatus.IN_PROGRESS, LookupSource.SMITHS_HTTP, null));
+
+    OrganizingRetryCleanup.markLookupFailed(repository, "stuck", clock);
+
+    ArgumentCaptor<ListItem> update = ArgumentCaptor.forClass(ListItem.class);
+    verify(repository).update(update.capture());
+    assertEquals(LookupStatus.ERROR, update.getValue().getLookupStatus());
+    assertEquals(LookupErrorCode.LOOKUP_FAILED.store(null), update.getValue().getLookupError());
+    assertEquals(99L, update.getValue().getUpdatedAt());
+  }
+
+  @Test
+  public void markLookupFailedLeavesResolvedItemUntouched() {
+    ListItemRepository repository = mock(ListItemRepository.class);
+    Clock clock = mock(Clock.class);
+    when(repository.getById("done"))
+        .thenReturn(item("done", LookupStatus.FOUND, LookupSource.SMITHS_HTTP, null));
+
+    OrganizingRetryCleanup.markLookupFailed(repository, "done", clock);
+
+    verify(repository, never()).update(any());
   }
 
   @Test

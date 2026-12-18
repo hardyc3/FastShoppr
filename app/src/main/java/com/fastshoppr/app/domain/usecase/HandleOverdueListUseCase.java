@@ -53,7 +53,9 @@ public final class HandleOverdueListUseCase {
       Action action, String pastListId, String targetListIdOrNull, LocalDate createDateOrNull) {
     return CompletableFuture.runAsync(
         () -> {
-          if (action == Action.KEEP) return;
+          if (action == Action.KEEP) {
+            return;
+          }
           if (action == Action.MISSED) {
             // archive list (missed representation) - items stay in archived list, not carried
             // forward

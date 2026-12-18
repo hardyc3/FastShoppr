@@ -25,6 +25,7 @@ import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.NearbyStoreSource;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.model.Store;
@@ -45,7 +46,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -106,6 +109,39 @@ public final class LookupViewModelTest {
             new RequestPermissionUseCase(),
             new FixedClock(0L),
             new SavedStateHandle(Map.of(NavArguments.LIST_ID, "list-1")));
+  }
+
+  @Test
+  public void progressFromBackgroundThreadIsPostedToLiveData() throws InterruptedException {
+    OrganizingProgress expected = new OrganizingProgress("list-1", 1, 2, "Blocked", false, false);
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    AtomicReference<String> observedStatus = new AtomicReference<>();
+    CountDownLatch observed = new CountDownLatch(1);
+    viewModel
+        .getProgress()
+        .observeForever(
+            value -> {
+              if (value != null) {
+                observedStatus.set(value.status);
+                observed.countDown();
+              }
+            });
+
+    Thread thread =
+        new Thread(
+            () -> {
+              try {
+                progressStore.update(expected);
+              } catch (Throwable error) {
+                failure.set(error);
+              }
+            });
+    thread.start();
+    thread.join();
+
+    assertNull(failure.get());
+    assertTrue(observed.await(1, TimeUnit.SECONDS));
+    assertEquals(expected.status, observedStatus.get());
   }
 
   @Test

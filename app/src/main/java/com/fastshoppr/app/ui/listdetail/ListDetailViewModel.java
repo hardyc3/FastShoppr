@@ -366,7 +366,9 @@ public final class ListDetailViewModel extends ViewModel {
       boolean removePhrase) {
     String itemText = removePhrase ? itemTextWithoutPhrase : originalText;
     String finalText = itemText == null ? originalText : itemText.trim();
-    if (finalText.isEmpty()) finalText = originalText;
+    if (finalText.isEmpty()) {
+      finalText = originalText;
+    }
     String listName =
         (list != null && list.getName() != null)
             ? list.getName()
@@ -591,14 +593,18 @@ public final class ListDetailViewModel extends ViewModel {
         storesWithItems.add(store);
         included.add(store.getId());
       }
-      if (isPending && !hasItems) pendingStillEmpty = true;
+      if (isPending && !hasItems) {
+        pendingStillEmpty = true;
+      }
     }
     if (items.isEmpty() && list != null && list.isAutoCreated()) {
       String def = settingsRepository.getDefaultStoreId();
       String last = settingsRepository.getLastUsedStoreId();
       String[] pref = new String[] {def, last};
       for (String id : pref) {
-        if (id == null || included.contains(id) || included.size() >= 3) continue;
+        if (id == null || included.contains(id) || included.size() >= 3) {
+          continue;
+        }
         for (Store s : orderedStores) {
           if (id.equals(s.getId())) {
             storesWithItems.add(s);
@@ -609,7 +615,9 @@ public final class ListDetailViewModel extends ViewModel {
       }
       if (storesWithItems.size() < 3) {
         for (Store s : orderedStores) {
-          if (included.size() >= 3) break;
+          if (included.size() >= 3) {
+            break;
+          }
           if (!included.contains(s.getId())) {
             storesWithItems.add(s);
             included.add(s.getId());

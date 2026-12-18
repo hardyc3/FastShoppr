@@ -69,7 +69,9 @@ public final class CalendarFragment extends Fragment
   }
 
   private void render(CalendarUiState state) {
-    if (binding == null || state == null) return;
+    if (binding == null || state == null) {
+      return;
+    }
     String monthName =
         state.month.getMonth().getDisplayName(TextStyle.FULL, Locale.getDefault())
             + " "
@@ -83,7 +85,9 @@ public final class CalendarFragment extends Fragment
 
   @Override
   public void onDayClick(CalendarDay day) {
-    if (day == null || day.date == null) return;
+    if (day == null || day.date == null) {
+      return;
+    }
     if (day.summary != null) {
       openList(day.summary.getList().getId());
     } else {
@@ -104,7 +108,9 @@ public final class CalendarFragment extends Fragment
 
   @Override
   public void onOpen(ShoppingListSummary summary) {
-    if (summary != null) openList(summary.getList().getId());
+    if (summary != null) {
+      openList(summary.getList().getId());
+    }
   }
 
   private void openList(String listId) {

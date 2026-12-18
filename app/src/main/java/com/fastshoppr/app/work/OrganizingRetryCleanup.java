@@ -11,6 +11,7 @@
 package com.fastshoppr.app.work;
 
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupErrorCode;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
@@ -31,8 +32,12 @@ public final class OrganizingRetryCleanup {
       List<ListItem> latest = itemRepo.getByList(listId);
       long now = clock.nowMillis();
       for (ListItem item : latest) {
-        if (item == null || item.isDeleted()) continue;
-        if (LookupSource.MANUAL.equals(item.getLookupSource())) continue;
+        if (item == null || item.isDeleted()) {
+          continue;
+        }
+        if (LookupSource.MANUAL.equals(item.getLookupSource())) {
+          continue;
+        }
         LookupStatus status = item.getLookupStatus();
         if (status == LookupStatus.IN_PROGRESS || status == LookupStatus.QUEUED) {
           try {
@@ -41,13 +46,37 @@ public final class OrganizingRetryCleanup {
                     .lookupStatus(LookupStatus.PENDING)
                     .updatedAt(now)
                     .build());
-          } catch (Exception ignored) {
+          } catch (RuntimeException ignored) {
             // Best effort; one bad row must not prevent the rest from being recovered.
           }
         }
       }
-    } catch (Exception ignored) {
+    } catch (RuntimeException ignored) {
       // Best effort: retry exhaustion should not crash the worker.
+    }
+  }
+
+  /**
+   * Moves an item left in {@link LookupStatus#IN_PROGRESS} by an unexpected lookup failure to
+   * {@link LookupStatus#ERROR}, so it stays actionable instead of hanging mid-run.
+   */
+  public static void markLookupFailed(ListItemRepository itemRepo, String itemId, Clock clock) {
+    try {
+      ListItem current = itemRepo.getById(itemId);
+      if (current == null
+          || current.isDeleted()
+          || LookupSource.MANUAL.equals(current.getLookupSource())
+          || current.getLookupStatus() != LookupStatus.IN_PROGRESS) {
+        return;
+      }
+      itemRepo.update(
+          ListItem.builderFrom(current)
+              .lookupStatus(LookupStatus.ERROR)
+              .lookupError(LookupErrorCode.LOOKUP_FAILED.store(null))
+              .updatedAt(clock.nowMillis())
+              .build());
+    } catch (RuntimeException ignored) {
+      // The row may have been deleted or changed while the lookup was in flight.
     }
   }
 }
