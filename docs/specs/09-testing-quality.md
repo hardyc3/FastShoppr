@@ -108,8 +108,8 @@ Fakes must be deterministic and configurable per test.
   product link is followed, off-host and unrelated carousel links are ignored,
   two requests per lookup respect the rate limit, and HTTP 403/429 or challenge
   markers stop the run.
-- Cache tests assert brand-scoped keys, the shipped 60-day expiry, and one
-  request per second per store. Phase 12 changes the TTL to 90 days per D-058.
+- Cache tests assert brand-scoped keys, the shipped 90-day expiry (D-058), and
+  one request per second per store.
 - Device manual tests cover branch selection → item entry → organize → aisle
   result → sort for Smiths, plus a Walmart regression smoke. Target was removed
   under D-056; Home Depot and Lowe's were removed under D-059. Results are

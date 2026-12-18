@@ -282,7 +282,7 @@
     <string name="lookup_status_needs_review">Lookup: needs review</string>
     <string name="lookup_status_error">Lookup: error</string>
     <string name="lookup_source_sign">Aisle sign</string>
-    <string name="lookup_source_cache">Cache</string>
+    <string name="lookup_source_cache">Cached</string>
     <string name="lookup_source_website">Website</string>
     <string name="lookup_source_manual">Manual</string>
     <string name="lookup_source_unknown">Unknown</string>

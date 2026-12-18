@@ -169,7 +169,7 @@ AisleCache
 
 Rules:
 
-- Shipped TTL is 60 days; Phase 12 changes it to 90 days (D-058).
+- Shipped TTL is 90 days (D-058).
 - A cache hit does not require network access.
 - Expired entries may be used offline with an "outdated" flag.
 - Cache is keyed by store and normalized query; store context matters. Later `displayName`, `normalizedText`, or store edits do not rekey existing rows.

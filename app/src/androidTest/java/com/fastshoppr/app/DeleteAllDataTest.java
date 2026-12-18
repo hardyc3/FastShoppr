@@ -22,15 +22,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
+import com.fastshoppr.app.data.local.dao.AisleCacheDao;
 import com.fastshoppr.app.data.local.dao.AisleSignDao;
+import com.fastshoppr.app.data.local.dao.RejectedAisleResultDao;
 import com.fastshoppr.app.data.local.dao.ShoppingListDao;
 import com.fastshoppr.app.data.local.dao.StoreDao;
+import com.fastshoppr.app.data.local.entity.AisleCacheEntity;
 import com.fastshoppr.app.data.local.entity.AisleSignEntity;
+import com.fastshoppr.app.data.local.entity.RejectedAisleResultEntity;
 import com.fastshoppr.app.data.local.entity.ShoppingListEntity;
 import com.fastshoppr.app.data.local.entity.StoreEntity;
 import com.fastshoppr.app.data.preferences.SettingsPreferences;
+import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.NearbyStoreSource;
+import com.fastshoppr.app.domain.model.RejectedAisleResult;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.SelectedStoreRepository;
 import com.fastshoppr.app.domain.repository.UserDataRepository;
@@ -56,7 +62,9 @@ public final class DeleteAllDataTest {
   @Inject FastShopprDatabase database;
   @Inject ShoppingListDao shoppingListDao;
   @Inject StoreDao storeDao;
+  @Inject AisleCacheDao aisleCacheDao;
   @Inject AisleSignDao aisleSignDao;
+  @Inject RejectedAisleResultDao rejectedAisleResultDao;
   @Inject SettingsPreferences settingsPreferences;
   @Inject SelectedStoreRepository selectedStoreRepository;
   @Inject CaptureImageStore captureImageStore;
@@ -82,6 +90,7 @@ public final class DeleteAllDataTest {
     sqlite.execSQL("DELETE FROM shopping_schedules");
     sqlite.execSQL("DELETE FROM aisle_cache");
     sqlite.execSQL("DELETE FROM aisle_signs");
+    sqlite.execSQL("DELETE FROM rejected_lookup_results");
   }
 
   @Test
@@ -125,6 +134,28 @@ public final class DeleteAllDataTest {
             1_000L,
             1_000L,
             null));
+    aisleCacheDao.upsert(
+        new AisleCacheEntity(
+            "cache-to-delete",
+            "store-with-sign",
+            "milk",
+            "A12",
+            null,
+            "Fake product",
+            null,
+            0.9f,
+            LookupSource.WALMART_WEBVIEW,
+            1_000L,
+            1_000L + 90L * 24L * 60L * 60L * 1000L));
+    rejectedAisleResultDao.upsert(
+        new RejectedAisleResultEntity(
+            "rejection-to-delete",
+            "store-with-sign",
+            "milk",
+            "fp-milk",
+            1_000L,
+            1_000L + RejectedAisleResult.TTL_MILLIS,
+            null));
 
     SharedPreferences settings =
         appContext.getSharedPreferences(SettingsPreferences.PREFS_NAME, Context.MODE_PRIVATE);
@@ -138,6 +169,9 @@ public final class DeleteAllDataTest {
     assertNotNull(settingsPreferences.getLastCalendarMonth());
     assertNotNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
     assertNotNull(selectedStoreRepository.getSelected(StoreBrand.SMITHS));
+    assertNotNull(aisleCacheDao.find("store-with-sign", "milk"));
+    assertEquals(
+        1, rejectedAisleResultDao.findActiveByKey("store-with-sign", "milk", 1_000L).size());
 
     userDataRepository.deleteAllData().get();
 
@@ -152,6 +186,8 @@ public final class DeleteAllDataTest {
     assertFalse(image.exists());
     assertEquals(2, storeDao.getActive().size());
     assertNull(aisleSignDao.getById("aisle-sign-to-delete"));
+    assertNull(aisleCacheDao.find("store-with-sign", "milk"));
+    assertTrue(rejectedAisleResultDao.findActiveByKey("store-with-sign", "milk", 1_000L).isEmpty());
     assertNoZipKeys(settings);
   }
 
