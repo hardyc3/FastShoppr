@@ -19,6 +19,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import androidx.room.Room;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.fastshoppr.app.data.capture.CapturedLinesCodec;
@@ -78,7 +79,7 @@ public final class RoomDataLayerTest {
   public void setUp() {
     Context context = ApplicationProvider.getApplicationContext();
     database =
-        androidx.room.Room.inMemoryDatabaseBuilder(context, FastShopprDatabase.class)
+        Room.inMemoryDatabaseBuilder(context, FastShopprDatabase.class)
             .addCallback(new DatabaseSeedCallback(new FakeClock()))
             .allowMainThreadQueries()
             .build();

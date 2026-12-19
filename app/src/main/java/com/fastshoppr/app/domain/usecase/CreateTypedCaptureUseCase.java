@@ -44,27 +44,27 @@ public final class CreateTypedCaptureUseCase {
 
   /** Persists a typed capture and returns its real capture id. */
   public CompletableFuture<String> create(String listId, String typedText) {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          List<CapturedLine> lines = draftLines(typedText);
-          if (lines.isEmpty()) {
-            throw new IllegalArgumentException("typed text must not be blank");
-          }
-          String json = captureRepository.encodeDraft(lines);
-          CaptureSession session =
-              new CaptureSession(
-                  idGenerator.newId(),
-                  listId,
-                  ItemSource.TYPED,
-                  null,
-                  json,
-                  clock.nowMillis(),
-                  null,
-                  null);
-          captureRepository.insert(session);
-          return session.getId();
-        },
-        executor);
+    return CompletableFuture.supplyAsync(() -> createNow(listId, typedText), executor);
+  }
+
+  private String createNow(String listId, String typedText) {
+    List<CapturedLine> lines = draftLines(typedText);
+    if (lines.isEmpty()) {
+      throw new IllegalArgumentException("typed text must not be blank");
+    }
+    String json = captureRepository.encodeDraft(lines);
+    CaptureSession session =
+        new CaptureSession(
+            idGenerator.newId(),
+            listId,
+            ItemSource.TYPED,
+            null,
+            json,
+            clock.nowMillis(),
+            null,
+            null);
+    captureRepository.insert(session);
+    return session.getId();
   }
 
   private static List<CapturedLine> draftLines(String typedText) {

@@ -140,68 +140,67 @@ public final class InkCaptureViewModel extends ViewModel {
       return;
     }
     state.postValue(new InkCaptureUiState(ModelState.READY, true));
-    inkRecognitionRepository
-        .recognize(ink)
-        .whenComplete(
-            (lines, error) -> {
-              if (error != null) {
-                state.postValue(new InkCaptureUiState(ModelState.READY, false));
-                postEvent(new InkUiEvent.ShowError(UiError.RECOGNITION_FAILED));
-                return;
-              }
-              if (lines == null || lines.isEmpty()) {
-                state.postValue(new InkCaptureUiState(ModelState.READY, false));
-                postEvent(new InkUiEvent.EmptyRecognition());
-                return;
-              }
-              persistDraft(lines);
-            });
+    inkRecognitionRepository.recognize(ink).whenComplete(this::handleRecognitionComplete);
+  }
+
+  private void handleRecognitionComplete(List<RecognizedLine> lines, Throwable error) {
+    if (error != null) {
+      state.postValue(new InkCaptureUiState(ModelState.READY, false));
+      postEvent(new InkUiEvent.ShowError(UiError.RECOGNITION_FAILED));
+      return;
+    }
+    if (lines == null || lines.isEmpty()) {
+      state.postValue(new InkCaptureUiState(ModelState.READY, false));
+      postEvent(new InkUiEvent.EmptyRecognition());
+      return;
+    }
+    persistDraft(lines);
   }
 
   private void persistDraft(List<RecognizedLine> recognized) {
-    CompletableFuture.supplyAsync(
-            () -> {
-              List<CapturedLine> draft = new ArrayList<>();
-              if (existingCaptureId != null) {
-                CaptureSession session = captureRepository.getById(existingCaptureId);
-                draft.addAll(captureRepository.decodeDraft(session.getRecognizedLinesJson()));
-              }
-              for (RecognizedLine line : recognized) {
-                if (line.getText().isBlank()) {
-                  continue;
-                }
-                draft.add(
-                    new CapturedLine(
-                        line.getText(), null, true, line.getConfidence(), false, null, null));
-              }
-              String json = captureRepository.encodeDraft(draft);
-              if (existingCaptureId == null) {
-                CaptureSession session =
-                    new CaptureSession(
-                        idGenerator.newId(),
-                        listId,
-                        ItemSource.DIGITAL_INK,
-                        null,
-                        json,
-                        clock.nowMillis(),
-                        null,
-                        null);
-                captureRepository.insert(session);
-                return session.getId();
-              }
-              captureRepository.updateDraft(existingCaptureId, json, null);
-              return existingCaptureId;
-            },
-            executor)
-        .whenComplete(
-            (captureId, error) -> {
-              state.postValue(new InkCaptureUiState(ModelState.READY, false));
-              if (error != null) {
-                postEvent(new InkUiEvent.ShowError(UiError.SAVE_FAILED));
-                return;
-              }
-              postEvent(new InkUiEvent.NavigateToReview(captureId));
-            });
+    CompletableFuture.supplyAsync(() -> persistDraftOffMain(recognized), executor)
+        .whenComplete(this::handleDraftPersistComplete);
+  }
+
+  private String persistDraftOffMain(List<RecognizedLine> recognized) {
+    List<CapturedLine> draft = new ArrayList<>();
+    if (existingCaptureId != null) {
+      CaptureSession session = captureRepository.getById(existingCaptureId);
+      draft.addAll(captureRepository.decodeDraft(session.getRecognizedLinesJson()));
+    }
+    for (RecognizedLine line : recognized) {
+      if (line.getText().isBlank()) {
+        continue;
+      }
+      draft.add(
+          new CapturedLine(line.getText(), null, true, line.getConfidence(), false, null, null));
+    }
+    String json = captureRepository.encodeDraft(draft);
+    if (existingCaptureId == null) {
+      CaptureSession session =
+          new CaptureSession(
+              idGenerator.newId(),
+              listId,
+              ItemSource.DIGITAL_INK,
+              null,
+              json,
+              clock.nowMillis(),
+              null,
+              null);
+      captureRepository.insert(session);
+      return session.getId();
+    }
+    captureRepository.updateDraft(existingCaptureId, json, null);
+    return existingCaptureId;
+  }
+
+  private void handleDraftPersistComplete(String captureId, Throwable error) {
+    state.postValue(new InkCaptureUiState(ModelState.READY, false));
+    if (error != null) {
+      postEvent(new InkUiEvent.ShowError(UiError.SAVE_FAILED));
+      return;
+    }
+    postEvent(new InkUiEvent.NavigateToReview(captureId));
   }
 
   private boolean isRecognizing() {

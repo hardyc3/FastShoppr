@@ -26,6 +26,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
+import org.mockito.invocation.InvocationOnMock;
 
 public final class CleanUpExpiredDataUseCaseTest {
 
@@ -41,13 +42,7 @@ public final class CleanUpExpiredDataUseCaseTest {
     long insideWindow = now - Duration.ofDays(5).toMillis();
     List<Long> deletedRows = new ArrayList<>(List.of(outsideWindow, insideWindow));
     when(listRepository.purgeDeletedBefore(anyLong()))
-        .thenAnswer(
-            invocation -> {
-              long cutoff = invocation.getArgument(0);
-              int before = deletedRows.size();
-              deletedRows.removeIf(deletedAt -> deletedAt < cutoff);
-              return before - deletedRows.size();
-            });
+        .thenAnswer(invocation -> purgeDeletedRows(invocation, deletedRows));
 
     PurgeDeletedUseCase purge =
         new PurgeDeletedUseCase(
@@ -62,5 +57,12 @@ public final class CleanUpExpiredDataUseCaseTest {
     assertEquals(List.of(insideWindow), deletedRows);
     verify(cacheRepository).deleteExpired(now);
     verify(rejectionRepository).deleteExpired(now);
+  }
+
+  private static int purgeDeletedRows(InvocationOnMock invocation, List<Long> deletedRows) {
+    long cutoff = invocation.getArgument(0);
+    int before = deletedRows.size();
+    deletedRows.removeIf(deletedAt -> deletedAt < cutoff);
+    return before - deletedRows.size();
   }
 }

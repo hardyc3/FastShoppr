@@ -23,6 +23,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -94,6 +95,6 @@ public final class CaptureImageStoreTest {
 
     assertTrue(copy.exists());
     assertEquals(capturesDir.getCanonicalFile(), copy.getParentFile().getCanonicalFile());
-    assertTrue(java.util.Arrays.equals(payload, Files.readAllBytes(copy.toPath())));
+    assertTrue(Arrays.equals(payload, Files.readAllBytes(copy.toPath())));
   }
 }

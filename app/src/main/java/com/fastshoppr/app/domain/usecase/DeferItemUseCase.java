@@ -45,26 +45,27 @@ public final class DeferItemUseCase {
       String itemId, LocalDate targetDate, String targetListName, String confirmedRawTextOrNull) {
     Objects.requireNonNull(targetDate, "targetDate");
     return CompletableFuture.supplyAsync(
-        () -> {
-          ShoppingList targetList =
-              listRepository.getOrCreate(targetDate, targetListName, null, false);
-          ListItem moved = itemRepository.moveToDate(itemId, targetDate, targetList.getName());
-          if (confirmedRawTextOrNull != null) {
-            String newRaw = TextNormalizer.collapseWhitespace(confirmedRawTextOrNull);
-            if (newRaw != null && !newRaw.isBlank()) {
-              ListItem updated =
-                  ListItem.builderFrom(moved)
-                      .rawText(newRaw)
-                      .displayName(newRaw)
-                      .normalizedText(TextNormalizer.normalizeForLookup(newRaw))
-                      .updatedAt(clock.nowMillis())
-                      .build();
-              itemRepository.update(updated);
-              return updated;
-            }
-          }
-          return moved;
-        },
-        executor);
+        () -> deferNow(itemId, targetDate, targetListName, confirmedRawTextOrNull), executor);
+  }
+
+  private ListItem deferNow(
+      String itemId, LocalDate targetDate, String targetListName, String confirmedRawTextOrNull) {
+    ShoppingList targetList = listRepository.getOrCreate(targetDate, targetListName, null, false);
+    ListItem moved = itemRepository.moveToDate(itemId, targetDate, targetList.getName());
+    if (confirmedRawTextOrNull != null) {
+      String newRaw = TextNormalizer.collapseWhitespace(confirmedRawTextOrNull);
+      if (newRaw != null && !newRaw.isBlank()) {
+        ListItem updated =
+            ListItem.builderFrom(moved)
+                .rawText(newRaw)
+                .displayName(newRaw)
+                .normalizedText(TextNormalizer.normalizeForLookup(newRaw))
+                .updatedAt(clock.nowMillis())
+                .build();
+        itemRepository.update(updated);
+        return updated;
+      }
+    }
+    return moved;
   }
 }

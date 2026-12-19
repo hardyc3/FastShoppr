@@ -31,6 +31,7 @@ import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.AisleCacheRepository;
+import com.fastshoppr.app.domain.repository.AisleLookupRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository.LookupOutcome;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.RejectedAisleResultRepository;
@@ -74,7 +75,7 @@ public final class AisleCacheConnectedFlowTest {
 
   private MutableClock clock;
   private FakeStoreLookupService walmartService;
-  private com.fastshoppr.app.domain.repository.AisleLookupRepository lookupRepository;
+  private AisleLookupRepository lookupRepository;
   private MarkAisleIncorrectUseCase markIncorrect;
   private ExecutorService executor;
 
@@ -223,16 +224,17 @@ public final class AisleCacheConnectedFlowTest {
   }
 
   private void clearData() {
-    database.runInTransaction(
-        () -> {
-          database.userDataDao().deleteListItems();
-          database.userDataDao().deleteCaptureSessions();
-          database.userDataDao().deleteShoppingLists();
-          database.userDataDao().deleteSchedules();
-          database.userDataDao().deleteAisleCache();
-          database.userDataDao().deleteRejectedAisleResults();
-        });
+    database.runInTransaction(this::deleteAllRows);
     database.getOpenHelper().getWritableDatabase().execSQL("DELETE FROM stores WHERE isCustom = 1");
+  }
+
+  private void deleteAllRows() {
+    database.userDataDao().deleteListItems();
+    database.userDataDao().deleteCaptureSessions();
+    database.userDataDao().deleteShoppingLists();
+    database.userDataDao().deleteSchedules();
+    database.userDataDao().deleteAisleCache();
+    database.userDataDao().deleteRejectedAisleResults();
   }
 
   private static final class MutableClock implements Clock {

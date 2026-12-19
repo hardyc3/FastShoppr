@@ -59,20 +59,21 @@ public final class UserDataRepositoryImpl implements UserDataRepository {
   @Override
   public CompletableFuture<Void> deleteAllData() {
     CompletableFuture<Void> deleted = new CompletableFuture<>();
-    executor.execute(
-        () -> {
-          try {
-            appRuntimeResetter.resetForDataDeletion();
-            userDataDao.clearUserDataAndReseedStores(seedStores(clock.nowMillis()));
-            settingsRepository.clearAll();
-            captureImageStore.deleteAll();
-            await(webViewStateClearer.clearAll());
-            deleted.complete(null);
-          } catch (Throwable error) {
-            deleted.completeExceptionally(error);
-          }
-        });
+    executor.execute(() -> deleteAllDataOnExecutor(deleted));
     return deleted;
+  }
+
+  private void deleteAllDataOnExecutor(CompletableFuture<Void> deleted) {
+    try {
+      appRuntimeResetter.resetForDataDeletion();
+      userDataDao.clearUserDataAndReseedStores(seedStores(clock.nowMillis()));
+      settingsRepository.clearAll();
+      captureImageStore.deleteAll();
+      await(webViewStateClearer.clearAll());
+      deleted.complete(null);
+    } catch (Throwable error) {
+      deleted.completeExceptionally(error);
+    }
   }
 
   private static void await(CompletableFuture<Void> future) {

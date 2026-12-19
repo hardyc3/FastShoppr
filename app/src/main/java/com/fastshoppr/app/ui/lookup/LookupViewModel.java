@@ -15,6 +15,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.OrganizingCounts;
@@ -273,71 +274,70 @@ public final class LookupViewModel extends ViewModel {
 
   public void loadContext() {
     branchCheckDone.postValue(false);
-    executor.execute(
-        () -> {
-          try {
-            List<ListItem> items = itemRepository.getByList(listId);
-            counts.postValue(OrganizingCounts.from(items));
-            String context = "";
-            StoreBrand baseBrand = null;
-            Set<StoreBrand> presentBrands = new LinkedHashSet<>();
-            StringBuilder details = new StringBuilder();
-            Map<String, int[]> byStore = new LinkedHashMap<>();
-            Map<String, String> storeNames = new LinkedHashMap<>();
-            Map<String, Store> storeCache = new LinkedHashMap<>();
-            for (ListItem item : items) {
-              Store store = resolveStoreForItem(item, storeCache);
-              if (store != null) {
-                presentBrands.add(store.getBrand());
-                if (context.isEmpty()) {
-                  baseBrand = store.getBrand();
-                  String addr = store.getAddressLine();
-                  context = store.getName() + (addr == null || addr.isBlank() ? "" : " — " + addr);
-                }
-                storeNames.putIfAbsent(store.getId(), store.getName());
-                int[] c = byStore.computeIfAbsent(store.getId(), k -> new int[5]);
-                LookupStatus s = item.getLookupStatus();
-                if (s == LookupStatus.FOUND) {
-                  c[0]++;
-                }
-                else if (s == LookupStatus.NEEDS_REVIEW) {
-                  c[1]++;
-                }
-                else if (s == LookupStatus.NOT_FOUND) {
-                  c[2]++;
-                }
-                else if (s == LookupStatus.ERROR) {
-                  c[3]++;
-                }
-                else c[4]++; // pending/queued/in-progress
-              }
-            }
-            for (Map.Entry<String, int[]> e : byStore.entrySet()) {
-              if (details.length() > 0) {
-                details.append("\n");
-              }
-              String name = storeNames.getOrDefault(e.getKey(), "Store");
-              int[] c = e.getValue();
-              details
-                  .append(name)
-                  .append(": found ")
-                  .append(c[0])
-                  .append(", review ")
-                  .append(c[1])
-                  .append(", not found ")
-                  .append(c[2])
-                  .append(", errors ")
-                  .append(c[3])
-                  .append(", pending ")
-                  .append(c[4]);
-            }
-            perStoreDetails.postValue(details.toString());
-            storeContext.postValue(appendSelectedStores(context, baseBrand, presentBrands));
-            publishBranchRequirement(presentBrands);
-          } catch (Exception ignored) {
-            branchCheckDone.postValue(true);
+    executor.execute(this::loadContextInBackground);
+  }
+
+  private void loadContextInBackground() {
+    try {
+      List<ListItem> items = itemRepository.getByList(listId);
+      counts.postValue(OrganizingCounts.from(items));
+      String context = "";
+      StoreBrand baseBrand = null;
+      Set<StoreBrand> presentBrands = new LinkedHashSet<>();
+      StringBuilder details = new StringBuilder();
+      Map<String, int[]> byStore = new LinkedHashMap<>();
+      Map<String, String> storeNames = new LinkedHashMap<>();
+      Map<String, Store> storeCache = new LinkedHashMap<>();
+      for (ListItem item : items) {
+        Store store = resolveStoreForItem(item, storeCache);
+        if (store != null) {
+          presentBrands.add(store.getBrand());
+          if (context.isEmpty()) {
+            baseBrand = store.getBrand();
+            String addr = store.getAddressLine();
+            context = store.getName() + (addr == null || addr.isBlank() ? "" : " — " + addr);
           }
-        });
+          storeNames.putIfAbsent(store.getId(), store.getName());
+          int[] c = byStore.computeIfAbsent(store.getId(), k -> new int[5]);
+          LookupStatus s = item.getLookupStatus();
+          if (s == LookupStatus.FOUND) {
+            c[0]++;
+          } else if (s == LookupStatus.NEEDS_REVIEW) {
+            c[1]++;
+          } else if (s == LookupStatus.NOT_FOUND) {
+            c[2]++;
+          } else if (s == LookupStatus.ERROR) {
+            c[3]++;
+          } else {
+            c[4]++; // pending/queued/in-progress
+          }
+        }
+      }
+      for (Map.Entry<String, int[]> e : byStore.entrySet()) {
+        if (details.length() > 0) {
+          details.append("\n");
+        }
+        String name = storeNames.getOrDefault(e.getKey(), "Store");
+        int[] c = e.getValue();
+        details
+            .append(name)
+            .append(": found ")
+            .append(c[0])
+            .append(", review ")
+            .append(c[1])
+            .append(", not found ")
+            .append(c[2])
+            .append(", errors ")
+            .append(c[3])
+            .append(", pending ")
+            .append(c[4]);
+      }
+      perStoreDetails.postValue(details.toString());
+      storeContext.postValue(appendSelectedStores(context, baseBrand, presentBrands));
+      publishBranchRequirement(presentBrands);
+    } catch (Exception ignored) {
+      branchCheckDone.postValue(true);
+    }
   }
 
   public void organizeNow() {
@@ -351,42 +351,41 @@ public final class LookupViewModel extends ViewModel {
     int generation = ++signPreflightGeneration;
     CompletableFuture<Void> chain =
         CompletableFuture.supplyAsync(() -> itemRepository.getByList(listId), executor)
-            .thenCompose(
-                items -> {
-                  CompletableFuture<Void> sequential = CompletableFuture.completedFuture(null);
-                  for (ListItem item : items) {
-                    if (item == null
-                        || item.isDeleted()
-                        || item.getLookupSource()
-                            == com.fastshoppr.app.domain.model.LookupSource.MANUAL
-                        || (item.getLookupStatus() != LookupStatus.PENDING
-                            && item.getLookupStatus() != LookupStatus.QUEUED
-                            && item.getLookupStatus() != LookupStatus.IN_PROGRESS)) {
-                      continue;
-                    }
-                    sequential =
-                        sequential.thenCompose(
-                            ignored -> {
-                              CompletableFuture<Boolean> matching =
-                                  lookupItemUseCase.matchAisleSignFromForeground(item.getId());
-                              foregroundSignMatches.add(matching);
-                              return matching
-                                  .handle((matched, error) -> (Void) null)
-                                  .whenComplete(
-                                      (ignoredResult, error) ->
-                                          foregroundSignMatches.remove(matching));
-                            });
-                  }
-                  return sequential;
-                });
+            .thenCompose(this::matchAisleSignsSequentially);
     foregroundSignMatches.add(chain);
-    chain.whenComplete(
-        (ignored, error) -> {
-          signPreflightRunning = false;
-          if (generation == signPreflightGeneration) {
-            scheduler.organizeNow(listId);
-          }
-        });
+    chain.whenComplete((ignored, error) -> onSignPreflightComplete(generation, ignored, error));
+  }
+
+  private CompletableFuture<Void> matchAisleSignsSequentially(List<ListItem> items) {
+    CompletableFuture<Void> sequential = CompletableFuture.completedFuture(null);
+    for (ListItem item : items) {
+      if (item == null
+          || item.isDeleted()
+          || item.getLookupSource() == LookupSource.MANUAL
+          || (item.getLookupStatus() != LookupStatus.PENDING
+              && item.getLookupStatus() != LookupStatus.QUEUED
+              && item.getLookupStatus() != LookupStatus.IN_PROGRESS)) {
+        continue;
+      }
+      sequential = sequential.thenCompose(ignored -> matchAisleSignForItem(item));
+    }
+    return sequential;
+  }
+
+  private CompletableFuture<Void> matchAisleSignForItem(ListItem item) {
+    CompletableFuture<Boolean> matching =
+        lookupItemUseCase.matchAisleSignFromForeground(item.getId());
+    foregroundSignMatches.add(matching);
+    return matching
+        .handle((matched, error) -> (Void) null)
+        .whenComplete((ignoredResult, error) -> foregroundSignMatches.remove(matching));
+  }
+
+  private void onSignPreflightComplete(int generation, Void ignored, Throwable error) {
+    signPreflightRunning = false;
+    if (generation == signPreflightGeneration) {
+      scheduler.organizeNow(listId);
+    }
   }
 
   public void retryFailed() {

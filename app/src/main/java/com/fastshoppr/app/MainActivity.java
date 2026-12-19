@@ -22,6 +22,7 @@ import androidx.navigation.fragment.NavHostFragment;
 import com.fastshoppr.app.databinding.ActivityMainBinding;
 import com.fastshoppr.app.domain.usecase.ContinueQueuedLookupsUseCase;
 import com.fastshoppr.app.ui.navigation.NavArguments;
+import com.fastshoppr.app.work.OrganizingContracts;
 import com.fastshoppr.app.work.ScheduleWorkerScheduler;
 import dagger.hilt.android.AndroidEntryPoint;
 import javax.inject.Inject;
@@ -63,8 +64,7 @@ public final class MainActivity extends AppCompatActivity {
     if (intent == null) {
       return;
     }
-    String listId =
-        intent.getStringExtra(com.fastshoppr.app.work.OrganizingContracts.EXTRA_LIST_ID);
+    String listId = intent.getStringExtra(OrganizingContracts.EXTRA_LIST_ID);
     if (listId == null || listId.isBlank()) {
       return;
     }
@@ -79,13 +79,13 @@ public final class MainActivity extends AppCompatActivity {
 
   /** Keeps app content clear of the status bar, navigation bar, and the software keyboard. */
   private static void applySystemBarInsets(View root) {
-    ViewCompat.setOnApplyWindowInsetsListener(
-        root,
-        (view, windowInsets) -> {
-          Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
-          Insets keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
-          view.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, keyboard.bottom));
-          return windowInsets;
-        });
+    ViewCompat.setOnApplyWindowInsetsListener(root, MainActivity::applyWindowInsets);
+  }
+
+  private static WindowInsetsCompat applyWindowInsets(View view, WindowInsetsCompat windowInsets) {
+    Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+    Insets keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+    view.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, keyboard.bottom));
+    return windowInsets;
   }
 }

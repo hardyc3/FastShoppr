@@ -38,6 +38,7 @@ import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.RequestPermissionUseCase;
 import com.fastshoppr.app.testing.FakePermissionPorts;
 import com.fastshoppr.app.testing.FixedClock;
+import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.fastshoppr.app.work.OrganizingProgressStore;
 import com.fastshoppr.app.work.OrganizingScheduler;
@@ -119,23 +120,9 @@ public final class LookupViewModelTest {
     CountDownLatch observed = new CountDownLatch(1);
     viewModel
         .getProgress()
-        .observeForever(
-            value -> {
-              if (value != null) {
-                observedStatus.set(value.status);
-                observed.countDown();
-              }
-            });
+        .observeForever(value -> recordProgress(value, observedStatus, observed));
 
-    Thread thread =
-        new Thread(
-            () -> {
-              try {
-                progressStore.update(expected);
-              } catch (Throwable error) {
-                failure.set(error);
-              }
-            });
+    Thread thread = new Thread(() -> updateProgress(expected, failure));
     thread.start();
     thread.join();
 
@@ -149,13 +136,7 @@ public final class LookupViewModelTest {
     List<PermissionAction> actions = new ArrayList<>();
     viewModel
         .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = event == null ? null : event.getContentIfNotHandled();
-              if (action != null) {
-                actions.add(action);
-              }
-            });
+        .observeForever(event -> recordPermissionAction(event, actions));
 
     permissionStatus.set(false, false);
     viewModel.checkNotificationPermission();
@@ -174,13 +155,7 @@ public final class LookupViewModelTest {
     List<PermissionAction> actions = new ArrayList<>();
     viewModel
         .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = event == null ? null : event.getContentIfNotHandled();
-              if (action != null) {
-                actions.add(action);
-              }
-            });
+        .observeForever(event -> recordPermissionAction(event, actions));
 
     permissionStatus.set(false, true);
     viewModel.checkNotificationPermission();
@@ -306,6 +281,32 @@ public final class LookupViewModelTest {
     assertNull(viewModel.getMissingBranch().getValue());
     assertEquals(Boolean.TRUE, viewModel.getBranchesReady().getValue());
     assertEquals(Boolean.TRUE, viewModel.getBranchCheckDone().getValue());
+  }
+
+  private static void recordProgress(
+      OrganizingProgress value,
+      AtomicReference<String> observedStatus,
+      CountDownLatch observed) {
+    if (value != null) {
+      observedStatus.set(value.status);
+      observed.countDown();
+    }
+  }
+
+  private void updateProgress(OrganizingProgress expected, AtomicReference<Throwable> failure) {
+    try {
+      progressStore.update(expected);
+    } catch (Throwable error) {
+      failure.set(error);
+    }
+  }
+
+  private static void recordPermissionAction(
+      SingleEvent<PermissionAction> event, List<PermissionAction> actions) {
+    PermissionAction action = event == null ? null : event.getContentIfNotHandled();
+    if (action != null) {
+      actions.add(action);
+    }
   }
 
   private static NearbyStore branch(StoreBrand brand) {

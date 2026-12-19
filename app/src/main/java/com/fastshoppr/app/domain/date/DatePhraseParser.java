@@ -21,6 +21,8 @@ import java.util.regex.Pattern;
 /** Deterministic date-phrase parsing for deferral. No Android dependencies. */
 public final class DatePhraseParser {
 
+  public static final String PAST_DATE_NOTE = "Resolved date is before today.";
+
   public enum Anchor {
     TODAY,
     CURRENT_LIST_DATE,
@@ -172,7 +174,7 @@ public final class DatePhraseParser {
       boolean needsConfirmation = rule.needsConfirmation() || past;
       String note = rule.note() == null ? "" : rule.note();
       if (past) {
-        note = appendNote(note, "Resolved date is before today.");
+        note = appendNote(note, PAST_DATE_NOTE);
       }
 
       return Optional.of(

@@ -43,15 +43,7 @@ public final class SingleEventTest {
       @SuppressWarnings("unchecked")
       Future<Void>[] futures = new Future[readers];
       for (int index = 0; index < readers; index++) {
-        futures[index] =
-            pool.submit(
-                () -> {
-                  start.await();
-                  if (event.getContentIfNotHandled() != null) {
-                    deliveries.incrementAndGet();
-                  }
-                  return null;
-                });
+        futures[index] = pool.submit(() -> awaitAndDeliver(start, event, deliveries));
       }
       start.countDown();
       for (Future<Void> future : futures) {
@@ -63,5 +55,15 @@ public final class SingleEventTest {
 
     assertTrue(deliveries.get() <= 1);
     assertEquals(1, deliveries.get());
+  }
+
+  private static Void awaitAndDeliver(
+      CountDownLatch start, SingleEvent<String> event, AtomicInteger deliveries)
+      throws InterruptedException {
+    start.await();
+    if (event.getContentIfNotHandled() != null) {
+      deliveries.incrementAndGet();
+    }
+    return null;
   }
 }

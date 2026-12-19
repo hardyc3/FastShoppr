@@ -53,32 +53,39 @@ public final class AddItemUseCase {
       String quantity,
       ItemSource source) {
     return CompletableFuture.supplyAsync(
-        () -> {
-          ShoppingList list = listRepository.getById(listId);
-          String cleanedDisplayName = TextNormalizer.collapseWhitespace(displayName);
-          if (cleanedDisplayName == null || cleanedDisplayName.isEmpty()) {
-            cleanedDisplayName = rawText;
-          }
-          long now = clock.nowMillis();
-          ListItem item =
-              ListItem.builder()
-                  .id(idGenerator.newId())
-                  .listId(listId)
-                  .storeId(storeId)
-                  .rawText(rawText)
-                  .displayName(cleanedDisplayName)
-                  .normalizedText(TextNormalizer.normalizeForLookup(cleanedDisplayName))
-                  .quantity(quantity)
-                  .targetDate(list.getShoppingDate())
-                  .lookupStatus(LookupStatus.PENDING)
-                  .source(source == null ? ItemSource.TYPED : source)
-                  .sortPosition(itemRepository.nextSortPosition(listId, storeId))
-                  .createdAt(now)
-                  .updatedAt(now)
-                  .build();
-          itemRepository.insert(item);
-          return item;
-        },
-        executor);
+        () -> createItem(listId, storeId, rawText, displayName, quantity, source), executor);
+  }
+
+  private ListItem createItem(
+      String listId,
+      String storeId,
+      String rawText,
+      String displayName,
+      String quantity,
+      ItemSource source) {
+    ShoppingList list = listRepository.getById(listId);
+    String cleanedDisplayName = TextNormalizer.collapseWhitespace(displayName);
+    if (cleanedDisplayName == null || cleanedDisplayName.isEmpty()) {
+      cleanedDisplayName = rawText;
+    }
+    long now = clock.nowMillis();
+    ListItem item =
+        ListItem.builder()
+            .id(idGenerator.newId())
+            .listId(listId)
+            .storeId(storeId)
+            .rawText(rawText)
+            .displayName(cleanedDisplayName)
+            .normalizedText(TextNormalizer.normalizeForLookup(cleanedDisplayName))
+            .quantity(quantity)
+            .targetDate(list.getShoppingDate())
+            .lookupStatus(LookupStatus.PENDING)
+            .source(source == null ? ItemSource.TYPED : source)
+            .sortPosition(itemRepository.nextSortPosition(listId, storeId))
+            .createdAt(now)
+            .updatedAt(now)
+            .build();
+    itemRepository.insert(item);
+    return item;
   }
 }

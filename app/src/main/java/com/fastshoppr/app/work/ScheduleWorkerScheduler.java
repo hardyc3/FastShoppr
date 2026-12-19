@@ -63,18 +63,19 @@ public final class ScheduleWorkerScheduler implements ScheduleCheckTrigger {
   @Override
   public void checkOnAppOpen() {
     // Run inline on background executor so behavior is correct even if periodic work delayed.
-    executor.execute(
-        () -> {
-          try {
-            cleanUpExpiredDataUseCase.run().join();
-          } catch (Exception ignored) {
-            // Best effort; the daily workers retry.
-          }
-          try {
-            createScheduledListUseCase.runIfDue().join();
-          } catch (Exception ignored) {
-          }
-        });
+    executor.execute(this::checkOnAppOpenInBackground);
+  }
+
+  private void checkOnAppOpenInBackground() {
+    try {
+      cleanUpExpiredDataUseCase.run().join();
+    } catch (Exception ignored) {
+      // Best effort; the daily workers retry.
+    }
+    try {
+      createScheduledListUseCase.runIfDue().join();
+    } catch (Exception ignored) {
+    }
   }
 
   public void enqueueImmediateCheck() {

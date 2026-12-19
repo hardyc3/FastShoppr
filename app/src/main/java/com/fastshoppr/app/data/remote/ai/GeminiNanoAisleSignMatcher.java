@@ -60,24 +60,31 @@ public final class GeminiNanoAisleSignMatcher implements AisleSignMatcher {
             promptBuilder.build(itemText, boundedSigns),
             MAX_OUTPUT_TOKENS);
     track(result);
-    generated.whenComplete(
-        (output, error) -> {
-          if (result.isCancelled()) {
-            return;
-          }
-          if (error != null || output == null) {
-            result.complete(new AisleSignMatch.Unavailable());
-            return;
-          }
-          result.complete(validator.validate(output, boundedSigns));
-        });
-    result.whenComplete(
-        (match, error) -> {
-          if (result.isCancelled()) {
-            generated.cancel(true);
-          }
-        });
+    generated.whenComplete((output, error) -> completeMatch(result, output, error, boundedSigns));
+    result.whenComplete((match, error) -> cancelGeneratedIfCancelled(result, generated));
     return result;
+  }
+
+  private void completeMatch(
+      CompletableFuture<AisleSignMatch> result,
+      String output,
+      Throwable error,
+      List<AisleSign> boundedSigns) {
+    if (result.isCancelled()) {
+      return;
+    }
+    if (error != null || output == null) {
+      result.complete(new AisleSignMatch.Unavailable());
+      return;
+    }
+    result.complete(validator.validate(output, boundedSigns));
+  }
+
+  private static void cancelGeneratedIfCancelled(
+      CompletableFuture<AisleSignMatch> result, CompletableFuture<String> generated) {
+    if (result.isCancelled()) {
+      generated.cancel(true);
+    }
   }
 
   private <T> CompletableFuture<T> track(CompletableFuture<T> future) {

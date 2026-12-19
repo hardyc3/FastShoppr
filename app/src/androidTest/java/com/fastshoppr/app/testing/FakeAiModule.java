@@ -21,6 +21,7 @@ import com.fastshoppr.app.domain.model.AiAvailability;
 import com.fastshoppr.app.domain.model.AisleSign;
 import com.fastshoppr.app.domain.model.AisleSignMatch;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
+import com.google.gson.Gson;
 import dagger.Module;
 import dagger.Provides;
 import dagger.hilt.components.SingletonComponent;
@@ -63,13 +64,13 @@ public final class FakeAiModule {
 
   @Provides
   @Singleton
-  static AisleSignPromptBuilder provideAisleSignPromptBuilder(com.google.gson.Gson gson) {
+  static AisleSignPromptBuilder provideAisleSignPromptBuilder(Gson gson) {
     return new AisleSignPromptBuilder(gson);
   }
 
   @Provides
   @Singleton
-  static AisleSignOutputValidator provideAisleSignOutputValidator(com.google.gson.Gson gson) {
+  static AisleSignOutputValidator provideAisleSignOutputValidator(Gson gson) {
     return new AisleSignOutputValidator(gson);
   }
 

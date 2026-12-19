@@ -71,11 +71,12 @@ public final class AisleSignRepositoryImpl implements AisleSignRepository {
 
   @Override
   public void saveReplacing(AisleSign sign) {
-    database.runInTransaction(
-        () -> {
-          dao.softDeleteByStoreAndAisle(sign.getStoreId(), sign.getAisle(), sign.getCreatedAt());
-          dao.insert(AisleSignMapper.toEntity(sign, gson));
-        });
+    database.runInTransaction(() -> saveReplacingInTransaction(sign));
+  }
+
+  private void saveReplacingInTransaction(AisleSign sign) {
+    dao.softDeleteByStoreAndAisle(sign.getStoreId(), sign.getAisle(), sign.getCreatedAt());
+    dao.insert(AisleSignMapper.toEntity(sign, gson));
   }
 
   @Override

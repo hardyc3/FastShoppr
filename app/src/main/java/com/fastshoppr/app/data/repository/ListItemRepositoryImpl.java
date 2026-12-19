@@ -151,55 +151,53 @@ public final class ListItemRepositoryImpl implements ListItemRepository {
   @Override
   public ListItem moveToDate(String itemId, LocalDate targetDate, String targetListName) {
     return database.runInTransaction(
-        () -> {
-          ListItemEntity item = itemDao.getById(itemId);
-          if (item == null) {
-            throw new NotFoundException("Item not found: " + itemId);
-          }
+        () -> moveToDateInTransaction(itemId, targetDate, targetListName));
+  }
 
-          String date = targetDate.format(DATE_FORMAT);
-          ShoppingListEntity targetList = listDao.findActiveByDate(date);
-          if (targetList == null) {
-            long now = clock.nowMillis();
-            ShoppingList draft =
-                new ShoppingList(
-                    idGenerator.newId(),
-                    targetListName,
-                    targetDate,
-                    null,
-                    false,
-                    false,
-                    null,
-                    now,
-                    now);
-            targetList = ShoppingListMapper.toEntity(draft);
-            listDao.insert(targetList);
-          }
+  private ListItem moveToDateInTransaction(
+      String itemId, LocalDate targetDate, String targetListName) {
+    ListItemEntity item = itemDao.getById(itemId);
+    if (item == null) {
+      throw new NotFoundException("Item not found: " + itemId);
+    }
 
-          Integer max = itemDao.getMaxSortPosition(targetList.id, item.storeId);
-          int sortPosition = max == null ? 0 : max + 1;
-          itemDao.moveToDate(itemId, targetList.id, date, sortPosition, clock.nowMillis());
-          return ListItemMapper.toDomain(itemDao.getById(itemId));
-        });
+    String date = targetDate.format(DATE_FORMAT);
+    ShoppingListEntity targetList = listDao.findActiveByDate(date);
+    if (targetList == null) {
+      long now = clock.nowMillis();
+      ShoppingList draft =
+          new ShoppingList(
+              idGenerator.newId(), targetListName, targetDate, null, false, false, null, now, now);
+      targetList = ShoppingListMapper.toEntity(draft);
+      listDao.insert(targetList);
+    }
+
+    Integer max = itemDao.getMaxSortPosition(targetList.id, item.storeId);
+    int sortPosition = max == null ? 0 : max + 1;
+    itemDao.moveToDate(itemId, targetList.id, date, sortPosition, clock.nowMillis());
+    return ListItemMapper.toDomain(itemDao.getById(itemId));
   }
 
   @Override
   public int moveUncheckedItemsToList(
       String sourceListId, String targetListId, LocalDate targetDate) {
     return database.runInTransaction(
-        () -> {
-          List<ListItemEntity> unchecked = itemDao.getUncheckedByList(sourceListId);
-          String date = targetDate.format(DATE_FORMAT);
-          int moved = 0;
-          long now = clock.nowMillis();
-          for (ListItemEntity item : unchecked) {
-            Integer max = itemDao.getMaxSortPosition(targetListId, item.storeId);
-            int sortPosition = max == null ? 0 : max + 1;
-            itemDao.moveToDate(item.id, targetListId, date, sortPosition, now);
-            moved++;
-          }
-          return moved;
-        });
+        () -> moveUncheckedItemsToListInTransaction(sourceListId, targetListId, targetDate));
+  }
+
+  private int moveUncheckedItemsToListInTransaction(
+      String sourceListId, String targetListId, LocalDate targetDate) {
+    List<ListItemEntity> unchecked = itemDao.getUncheckedByList(sourceListId);
+    String date = targetDate.format(DATE_FORMAT);
+    int moved = 0;
+    long now = clock.nowMillis();
+    for (ListItemEntity item : unchecked) {
+      Integer max = itemDao.getMaxSortPosition(targetListId, item.storeId);
+      int sortPosition = max == null ? 0 : max + 1;
+      itemDao.moveToDate(item.id, targetListId, date, sortPosition, now);
+      moved++;
+    }
+    return moved;
   }
 
   @Override

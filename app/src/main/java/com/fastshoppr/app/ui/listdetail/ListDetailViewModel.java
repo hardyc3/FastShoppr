@@ -15,10 +15,12 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.concurrent.MainThreadScheduler;
+import com.fastshoppr.app.domain.date.DatePhraseParser;
 import com.fastshoppr.app.domain.date.LocalDateTimes;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.SortDirection;
 import com.fastshoppr.app.domain.model.Store;
@@ -40,6 +42,7 @@ import com.fastshoppr.app.domain.usecase.LookupItemUseCase;
 import com.fastshoppr.app.domain.usecase.MarkAisleIncorrectUseCase;
 import com.fastshoppr.app.domain.usecase.MoveItemToDateUseCase;
 import com.fastshoppr.app.domain.usecase.ResolveDatePhraseUseCase;
+import com.fastshoppr.app.domain.usecase.ResolveDatePhraseUseCase.Result;
 import com.fastshoppr.app.domain.usecase.ReviewLookupCandidatesUseCase;
 import com.fastshoppr.app.domain.usecase.ReviewLookupCandidatesUseCase.LabeledCandidate;
 import com.fastshoppr.app.domain.usecase.ReviewLookupCandidatesUseCase.Labels;
@@ -58,6 +61,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -256,7 +260,7 @@ public final class ListDetailViewModel extends ViewModel {
     if (item == null) {
       return;
     }
-    if (item.getLookupSource() == com.fastshoppr.app.domain.model.LookupSource.MANUAL) {
+    if (item.getLookupSource() == LookupSource.MANUAL) {
       itemActionEvents.postValue(new SingleEvent<>(new ItemActionEvent.ShowSetAisle(item, true)));
       return;
     }
@@ -301,60 +305,60 @@ public final class ListDetailViewModel extends ViewModel {
     LocalDate currentListDate = list != null ? list.getShoppingDate() : today;
     resolveDatePhraseUseCase
         .resolve(trimmed, currentListDate, today)
-        .whenComplete(
-            (opt, err) -> {
-              if (err == null && opt != null && opt.isPresent()) {
-                var r = opt.get();
-                if (r.resolvedDate().isPresent()) {
-                  var p = r.parsed();
-                  LocalDate targetListDate = r.resolvedDate().get();
-                  String existingTargetListId = null;
-                  if (r.nearestList().isPresent()
-                      && r.nearestList().get().existingList().isPresent()) {
-                    existingTargetListId = r.nearestList().get().existingList().get().getId();
-                    targetListDate = r.nearestList().get().existingList().get().getShoppingDate();
-                  } else if (r.nearestList().isPresent()) {
-                    targetListDate = r.nearestList().get().targetDate();
-                  }
-                  boolean needsConfirm =
-                      p.needsConfirmation()
-                          || (r.nearestList().isPresent()
-                              && r.nearestList().get().needsConfirmation());
-                  String note = p.note();
-                  if (r.nearestList().isPresent() && r.nearestList().get().needsConfirmation()) {
-                    note =
-                        (note == null || note.isBlank())
-                            ? "Resolved date is before today."
-                            : note + " Resolved date is before today.";
-                  }
-                  events.postValue(
-                      new SingleEvent<>(
-                          new ListDetailUiEvent.RequestDeferral(
-                              storeId,
-                              trimmed,
-                              p.itemText(),
-                              p.phrase(),
-                              r.resolvedDate().get(),
-                              targetListDate,
-                              existingTargetListId,
-                              needsConfirm,
-                              note)));
-                  return;
-                }
-                if (r.requiresSchedule() || (r.parsed() != null && r.parsed().requiresSchedule())) {
-                  var p = r.parsed();
-                  events.postValue(
-                      new SingleEvent<>(
-                          new ListDetailUiEvent.NeedsScheduleDate(
-                              storeId,
-                              trimmed,
-                              p == null ? trimmed : p.itemText(),
-                              p == null ? "" : p.phrase())));
-                  return;
-                }
-              }
-              addItemNow(storeId, trimmed);
-            });
+        .whenComplete((opt, err) -> onDatePhraseResolved(storeId, trimmed, opt, err));
+  }
+
+  private void onDatePhraseResolved(
+      String storeId, String trimmed, Optional<Result> opt, Throwable err) {
+    if (err == null && opt != null && opt.isPresent()) {
+      var r = opt.get();
+      if (r.resolvedDate().isPresent()) {
+        var p = r.parsed();
+        LocalDate targetListDate = r.resolvedDate().get();
+        String existingTargetListId = null;
+        if (r.nearestList().isPresent() && r.nearestList().get().existingList().isPresent()) {
+          existingTargetListId = r.nearestList().get().existingList().get().getId();
+          targetListDate = r.nearestList().get().existingList().get().getShoppingDate();
+        } else if (r.nearestList().isPresent()) {
+          targetListDate = r.nearestList().get().targetDate();
+        }
+        boolean needsConfirm =
+            p.needsConfirmation()
+                || (r.nearestList().isPresent() && r.nearestList().get().needsConfirmation());
+        String note = p.note();
+        if (r.nearestList().isPresent() && r.nearestList().get().needsConfirmation()) {
+          note =
+              (note == null || note.isBlank())
+                  ? DatePhraseParser.PAST_DATE_NOTE
+                  : note + " " + DatePhraseParser.PAST_DATE_NOTE;
+        }
+        events.postValue(
+            new SingleEvent<>(
+                new ListDetailUiEvent.RequestDeferral(
+                    storeId,
+                    trimmed,
+                    p.itemText(),
+                    p.phrase(),
+                    r.resolvedDate().get(),
+                    targetListDate,
+                    existingTargetListId,
+                    needsConfirm,
+                    note)));
+        return;
+      }
+      if (r.requiresSchedule() || (r.parsed() != null && r.parsed().requiresSchedule())) {
+        var p = r.parsed();
+        events.postValue(
+            new SingleEvent<>(
+                new ListDetailUiEvent.NeedsScheduleDate(
+                    storeId,
+                    trimmed,
+                    p == null ? trimmed : p.itemText(),
+                    p == null ? "" : p.phrase())));
+        return;
+      }
+    }
+    addItemNow(storeId, trimmed);
   }
 
   public void confirmDeferredAdd(
@@ -378,118 +382,126 @@ public final class ListDetailViewModel extends ViewModel {
     final String finalStoreId = storeId;
     final String finalItemText = finalText;
     executor.execute(
-        () -> {
-          try {
-            ShoppingList targetList;
-            if (existingId != null && !existingId.isBlank()) {
-              targetList = listRepository.getById(existingId);
-            } else {
-              targetList = listRepository.getOrCreate(date, listName, null, false);
-            }
-            addItemUseCase
-                .add(targetList.getId(), finalStoreId, finalItemText, null, null, ItemSource.TYPED)
-                .whenComplete(
-                    (item, error) -> {
-                      if (error != null) {
-                        postError(UiError.DEFER_FAILED);
-                        return;
-                      }
-                      settingsRepository.setLastUsedStoreId(finalStoreId);
-                      mainThread.post(
-                          () -> {
-                            savedStateHandle.remove(draftKey(finalStoreId));
-                            addGeneration++;
-                            rebuild();
-                          });
-                      postMessage(UiMessage.ITEM_DEFERRED);
-                    });
-          } catch (Exception e) {
-            postError(UiError.DEFER_FAILED);
-          }
-        });
+        () -> persistDeferredAdd(finalStoreId, finalItemText, date, existingId, listName));
+  }
+
+  private void persistDeferredAdd(
+      String finalStoreId,
+      String finalItemText,
+      LocalDate date,
+      String existingId,
+      String listName) {
+    try {
+      ShoppingList targetList;
+      if (existingId != null && !existingId.isBlank()) {
+        targetList = listRepository.getById(existingId);
+      } else {
+        targetList = listRepository.getOrCreate(date, listName, null, false);
+      }
+      addItemUseCase
+          .add(targetList.getId(), finalStoreId, finalItemText, null, null, ItemSource.TYPED)
+          .whenComplete((item, error) -> onDeferredAddComplete(item, error, finalStoreId));
+    } catch (Exception e) {
+      postError(UiError.DEFER_FAILED);
+    }
+  }
+
+  private void onDeferredAddComplete(ListItem item, Throwable error, String finalStoreId) {
+    if (error != null) {
+      postError(UiError.DEFER_FAILED);
+      return;
+    }
+    settingsRepository.setLastUsedStoreId(finalStoreId);
+    mainThread.post(() -> completeDeferredAddOnMainThread(finalStoreId));
+    postMessage(UiMessage.ITEM_DEFERRED);
+  }
+
+  private void completeDeferredAddOnMainThread(String finalStoreId) {
+    savedStateHandle.remove(draftKey(finalStoreId));
+    addGeneration++;
+    rebuild();
   }
 
   private void addItemNow(String storeId, String trimmed) {
     addItemUseCase
         .add(listId, storeId, trimmed, null, null, ItemSource.TYPED)
-        .whenComplete(
-            (item, error) -> {
-              if (error != null) {
-                postError(UiError.ADD_FAILED);
-                return;
-              }
-              settingsRepository.setLastUsedStoreId(storeId);
-              if (organizingScheduler != null) {
-                organizingScheduler.scheduleAfterSave(listId);
-              }
-              mainThread.post(
-                  () -> {
-                    savedStateHandle.remove(draftKey(storeId));
-                    addGeneration++;
-                    rebuild();
-                  });
-              postMessage(UiMessage.ITEM_ADDED);
-            });
+        .whenComplete((item, error) -> onItemAdded(storeId, item, error));
+  }
+
+  private void onItemAdded(String storeId, ListItem item, Throwable error) {
+    if (error != null) {
+      postError(UiError.ADD_FAILED);
+      return;
+    }
+    settingsRepository.setLastUsedStoreId(storeId);
+    if (organizingScheduler != null) {
+      organizingScheduler.scheduleAfterSave(listId);
+    }
+    mainThread.post(() -> completeItemAddOnMainThread(storeId));
+    postMessage(UiMessage.ITEM_ADDED);
+  }
+
+  private void completeItemAddOnMainThread(String storeId) {
+    savedStateHandle.remove(draftKey(storeId));
+    addGeneration++;
+    rebuild();
   }
 
   public void setChecked(String itemId, boolean checked) {
-    toggleItemCheckedUseCase
-        .setChecked(itemId, checked)
-        .whenComplete(
-            (ignored, error) -> {
-              if (error != null) {
-                postError(UiError.SAVE_FAILED);
-              }
-            });
+    toggleItemCheckedUseCase.setChecked(itemId, checked).whenComplete(this::onItemCheckedComplete);
+  }
+
+  private void onItemCheckedComplete(Void ignored, Throwable error) {
+    if (error != null) {
+      postError(UiError.SAVE_FAILED);
+    }
   }
 
   public void deleteItem(String itemId) {
-    deleteItemUseCase
-        .delete(itemId)
-        .whenComplete(
-            (ignored, error) -> {
-              if (error != null) {
-                postError(UiError.DELETE_FAILED);
-                return;
-              }
-              postMessage(UiMessage.ITEM_DELETED);
-            });
+    deleteItemUseCase.delete(itemId).whenComplete(this::onItemDeleteComplete);
+  }
+
+  private void onItemDeleteComplete(Void ignored, Throwable error) {
+    if (error != null) {
+      postError(UiError.DELETE_FAILED);
+      return;
+    }
+    postMessage(UiMessage.ITEM_DELETED);
   }
 
   public void setAisle(String itemId, String aisle, String bay) {
-    setItemAisleUseCase
-        .setAisle(itemId, aisle, bay)
-        .whenComplete(
-            (item, error) -> {
-              if (error != null) {
-                postError(UiError.SAVE_FAILED);
-              }
-            });
+    setItemAisleUseCase.setAisle(itemId, aisle, bay).whenComplete(this::onItemAisleComplete);
+  }
+
+  private void onItemAisleComplete(ListItem item, Throwable error) {
+    if (error != null) {
+      postError(UiError.SAVE_FAILED);
+    }
   }
 
   public void refreshLookup(String itemId) {
     lookupItemUseCase
         .lookup(itemId, true)
-        .whenComplete(
-            (outcome, error) -> {
-              if (error != null) {
-                postError(UiError.SAVE_FAILED);
-              }
-            });
+        .whenComplete((outcome, error) -> onLookupRefreshed(error));
+  }
+
+  private void onLookupRefreshed(Throwable error) {
+    if (error != null) {
+      postError(UiError.SAVE_FAILED);
+    }
   }
 
   /** Applies a user-confirmed lookup candidate shown from a persisted Multiple result. */
   public void applyLookupCandidate(String itemId, StoreLookupResult.Found candidate) {
-    applyLookupCandidateUseCase
-        .apply(itemId, candidate)
-        .whenComplete(
-            (item, error) -> {
-              if (error != null) {
-                postError(UiError.SAVE_FAILED);
-                return;
-              }
-              postMessage(UiMessage.AISLE_SAVED);
-            });
+    applyLookupCandidateUseCase.apply(itemId, candidate).whenComplete(this::onCandidateApplied);
+  }
+
+  private void onCandidateApplied(ListItem item, Throwable error) {
+    if (error != null) {
+      postError(UiError.SAVE_FAILED);
+      return;
+    }
+    postMessage(UiMessage.AISLE_SAVED);
   }
 
   public void markAisleIncorrect(String itemId, String correctedAisle, String correctedBay) {
@@ -499,25 +511,27 @@ public final class ListDetailViewModel extends ViewModel {
     }
     markAisleIncorrectUseCase
         .mark(itemId, correctedAisle, correctedBay)
-        .whenComplete(
-            (item, error) -> {
-              if (error != null) {
-                postError(UiError.SAVE_FAILED);
-              }
-            });
+        .whenComplete(this::onAisleMarkedIncorrect);
+  }
+
+  private void onAisleMarkedIncorrect(ListItem item, Throwable error) {
+    if (error != null) {
+      postError(UiError.SAVE_FAILED);
+    }
   }
 
   public void deferItem(String itemId, LocalDate targetDate, String targetListName) {
     moveItemToDateUseCase
         .move(itemId, targetDate, targetListName)
-        .whenComplete(
-            (item, error) -> {
-              if (error != null) {
-                postError(UiError.DEFER_FAILED);
-                return;
-              }
-              postMessage(UiMessage.ITEM_DEFERRED);
-            });
+        .whenComplete(this::onItemDeferred);
+  }
+
+  private void onItemDeferred(ListItem item, Throwable error) {
+    if (error != null) {
+      postError(UiError.DEFER_FAILED);
+      return;
+    }
+    postMessage(UiMessage.ITEM_DEFERRED);
   }
 
   private void onListChanged(ShoppingList shoppingList) {
@@ -667,20 +681,22 @@ public final class ListDetailViewModel extends ViewModel {
             false,
             clock.nowMillis(),
             clock.nowMillis());
-    executor.execute(
-        () -> {
-          try {
-            storeRepository.save(store);
-            mainThread.post(
-                () -> {
-                  pendingStoreId = store.getId();
-                  pendingStore = store;
-                  rebuild();
-                });
-          } catch (Exception e) {
-            postError(UiError.SAVE_FAILED);
-          }
-        });
+    executor.execute(() -> saveCustomStore(store));
+  }
+
+  private void saveCustomStore(Store store) {
+    try {
+      storeRepository.save(store);
+      mainThread.post(() -> showPendingStore(store));
+    } catch (Exception e) {
+      postError(UiError.SAVE_FAILED);
+    }
+  }
+
+  private void showPendingStore(Store store) {
+    pendingStoreId = store.getId();
+    pendingStore = store;
+    rebuild();
   }
 
   /** Shows an existing store as a section on this list without creating a duplicate store. */
@@ -688,27 +704,22 @@ public final class ListDetailViewModel extends ViewModel {
     if (store == null) {
       return;
     }
-    mainThread.post(
-        () -> {
-          pendingStoreId = store.getId();
-          pendingStore = store;
-          rebuild();
-        });
+    mainThread.post(() -> showPendingStore(store));
     if (!StoreLocatorPages.supports(store.getBrand())) {
       return;
     }
-    executor.execute(
-        () -> {
-          try {
-            if (getSelectedStores.execute(store.getBrand()) == null) {
-              events.postValue(
-                  new SingleEvent<>(
-                      new ListDetailUiEvent.NavigateToBranchPicker(store.getBrand())));
-            }
-          } catch (RuntimeException ignored) {
-            // Branch context is optional; the store stays added and manual aisles still work.
-          }
-        });
+    executor.execute(() -> checkSelectedStoreForBrand(store));
+  }
+
+  private void checkSelectedStoreForBrand(Store store) {
+    try {
+      if (getSelectedStores.execute(store.getBrand()) == null) {
+        events.postValue(
+            new SingleEvent<>(new ListDetailUiEvent.NavigateToBranchPicker(store.getBrand())));
+      }
+    } catch (RuntimeException ignored) {
+      // Branch context is optional; the store stays added and manual aisles still work.
+    }
   }
 
   private String getDraft(String storeId) {

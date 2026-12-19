@@ -16,6 +16,7 @@ import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -28,6 +29,7 @@ import org.jsoup.nodes.Element;
 /** Parses public retail search pages and the first product page they link to. */
 public final class RetailPageParser {
 
+  private static final String HTTPS_SCHEME = "https";
   private static final Pattern AISLE_BAY =
       Pattern.compile(
           "(?i)\\baisle\\s*[:#]?\\s*([A-Z0-9.-]+)(?:\\s*[,/\\-]?\\s*bay\\s*[:#]?\\s*([A-Z0-9.-]+))?");
@@ -105,7 +107,7 @@ public final class RetailPageParser {
   }
 
   private static Set<String> tokens(String value) {
-    Set<String> out = new java.util.LinkedHashSet<>();
+    Set<String> out = new LinkedHashSet<>();
     if (value == null) {
       return out;
     }
@@ -209,7 +211,7 @@ public final class RetailPageParser {
     }
     try {
       URI uri = URI.create(url);
-      if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+      if (!HTTPS_SCHEME.equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
         return false;
       }
       String actualHost = uri.getHost().toLowerCase(Locale.US);

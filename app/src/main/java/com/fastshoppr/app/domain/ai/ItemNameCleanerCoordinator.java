@@ -53,18 +53,19 @@ public final class ItemNameCleanerCoordinator {
     }
     return aiCleaner
         .clean(request)
-        .thenApply(
-            result -> {
-              if (result instanceof CleanItemResult.Unavailable) {
-                return new CleanupOutcome(
-                    rulesCleaner.cleanText(request.getRawText()), AiCleanupSource.RULES);
-              }
-              return new CleanupOutcome(result, AiCleanupSource.ON_DEVICE_AI);
-            })
-        .exceptionally(
-            error ->
-                new CleanupOutcome(
-                    rulesCleaner.cleanText(request.getRawText()), AiCleanupSource.RULES));
+        .thenApply(result -> resolveOutcome(request, result))
+        .exceptionally(error -> rulesOutcome(request));
+  }
+
+  private CleanupOutcome resolveOutcome(CleanItemRequest request, CleanItemResult result) {
+    if (result instanceof CleanItemResult.Unavailable) {
+      return rulesOutcome(request);
+    }
+    return new CleanupOutcome(result, AiCleanupSource.ON_DEVICE_AI);
+  }
+
+  private CleanupOutcome rulesOutcome(CleanItemRequest request) {
+    return new CleanupOutcome(rulesCleaner.cleanText(request.getRawText()), AiCleanupSource.RULES);
   }
 
   public CompletableFuture<Void> downloadModel(Consumer<Long> progressBytes) {

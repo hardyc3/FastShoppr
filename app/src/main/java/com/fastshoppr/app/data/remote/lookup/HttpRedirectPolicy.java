@@ -19,13 +19,15 @@ public final class HttpRedirectPolicy {
   /** Reverse proxies commonly add one hop; more than this is treated as a lookup failure. */
   public static final int MAX_REDIRECTS = 3;
 
+  private static final String HTTPS_SCHEME = "https";
+
   private HttpRedirectPolicy() {}
 
   /**
    * Returns true when {@code redirected} stays on HTTPS and within {@code original}'s host family.
    */
   public static boolean isAllowed(HttpUrl original, HttpUrl redirected) {
-    if (original == null || redirected == null || !"https".equals(redirected.scheme())) {
+    if (original == null || redirected == null || !HTTPS_SCHEME.equals(redirected.scheme())) {
       return false;
     }
     String originalHost = original.host().toLowerCase(Locale.US);

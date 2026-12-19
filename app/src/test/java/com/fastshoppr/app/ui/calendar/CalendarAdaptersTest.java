@@ -19,6 +19,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.ShoppingListSummary;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.Test;
@@ -73,13 +75,13 @@ public final class CalendarAdaptersTest {
    */
   private static void assertSameCallback(
       DiffUtil.ItemCallback<?> expected, ListAdapter<?, ?> adapter) throws Exception {
-    java.lang.reflect.Field differField = ListAdapter.class.getDeclaredField("mDiffer");
+    Field differField = ListAdapter.class.getDeclaredField("mDiffer");
     differField.setAccessible(true);
     Object differ = differField.get(adapter);
-    java.lang.reflect.Field configField = differ.getClass().getDeclaredField("mConfig");
+    Field configField = differ.getClass().getDeclaredField("mConfig");
     configField.setAccessible(true);
     Object config = configField.get(differ);
-    java.lang.reflect.Method getCallback = config.getClass().getMethod("getDiffCallback");
+    Method getCallback = config.getClass().getMethod("getDiffCallback");
     assertEquals(expected, getCallback.invoke(config));
   }
 

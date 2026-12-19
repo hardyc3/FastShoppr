@@ -15,6 +15,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.model.AisleSign;
+import com.fastshoppr.app.domain.model.SortDirection;
 import com.fastshoppr.app.domain.repository.AisleSignRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.text.TextNormalizer;
@@ -83,60 +84,62 @@ public final class AisleSignsViewModel extends ViewModel {
             current == null ? List.of() : current.signs(),
             true,
             false));
-    executor.execute(
-        () -> {
-          try {
-            String storeName = storeRepository.getById(storeId).getName();
-            List<AisleSign> signs =
-                listSigns.execute(storeId, com.fastshoppr.app.domain.model.SortDirection.ASC);
-            state.postValue(new UiState(storeName, signs, false, false));
-          } catch (RuntimeException error) {
-            state.postValue(new UiState("", List.of(), false, true));
-          }
-        });
+    executor.execute(this::loadInBackground);
+  }
+
+  private void loadInBackground() {
+    try {
+      String storeName = storeRepository.getById(storeId).getName();
+      List<AisleSign> signs = listSigns.execute(storeId, SortDirection.ASC);
+      state.postValue(new UiState(storeName, signs, false, false));
+    } catch (RuntimeException error) {
+      state.postValue(new UiState("", List.of(), false, true));
+    }
   }
 
   public void delete(String signId) {
-    executor.execute(
-        () -> {
-          try {
-            deleteSign.execute(signId);
-            operationEvent.postValue(new SingleEvent<>(true));
-            load();
-          } catch (RuntimeException error) {
-            operationEvent.postValue(new SingleEvent<>(false));
-          }
-        });
+    executor.execute(() -> deleteInBackground(signId));
+  }
+
+  private void deleteInBackground(String signId) {
+    try {
+      deleteSign.execute(signId);
+      operationEvent.postValue(new SingleEvent<>(true));
+      load();
+    } catch (RuntimeException error) {
+      operationEvent.postValue(new SingleEvent<>(false));
+    }
   }
 
   public void update(String signId, String aisle, String bay, String categoryText) {
-    executor.execute(
-        () -> {
-          try {
-            AisleSign existing = signRepository.getById(signId);
-            if (existing == null || existing.isDeleted()) {
-              throw new IllegalArgumentException("Aisle sign is no longer active");
-            }
-            String normalized = TextNormalizer.normalizeForLookup(categoryText);
-            List<String> tokens =
-                normalized.isBlank() ? List.of() : Arrays.asList(normalized.split("\\s+"));
-            signRepository.update(
-                new AisleSign(
-                    existing.getId(),
-                    existing.getStoreId(),
-                    existing.getRawOcrText(),
-                    tokens,
-                    aisle,
-                    bay,
-                    existing.getConfidence(),
-                    existing.getCreatedAt(),
-                    clock.nowMillis(),
-                    null));
-            operationEvent.postValue(new SingleEvent<>(true));
-            load();
-          } catch (RuntimeException error) {
-            operationEvent.postValue(new SingleEvent<>(false));
-          }
-        });
+    executor.execute(() -> updateInBackground(signId, aisle, bay, categoryText));
+  }
+
+  private void updateInBackground(String signId, String aisle, String bay, String categoryText) {
+    try {
+      AisleSign existing = signRepository.getById(signId);
+      if (existing == null || existing.isDeleted()) {
+        throw new IllegalArgumentException("Aisle sign is no longer active");
+      }
+      String normalized = TextNormalizer.normalizeForLookup(categoryText);
+      List<String> tokens =
+          normalized.isBlank() ? List.of() : Arrays.asList(normalized.split("\\s+"));
+      signRepository.update(
+          new AisleSign(
+              existing.getId(),
+              existing.getStoreId(),
+              existing.getRawOcrText(),
+              tokens,
+              aisle,
+              bay,
+              existing.getConfidence(),
+              existing.getCreatedAt(),
+              clock.nowMillis(),
+              null));
+      operationEvent.postValue(new SingleEvent<>(true));
+      load();
+    } catch (RuntimeException error) {
+      operationEvent.postValue(new SingleEvent<>(false));
+    }
   }
 }

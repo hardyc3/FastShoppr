@@ -59,6 +59,13 @@ public class WalmartWebViewLookupService implements StoreLookupService {
 
   private static final long TIMEOUT_MS = 20_000L;
   private static final long EXTRACT_DELAY_MS = 1_500L;
+  private static final String HTTPS_SCHEME = "https";
+  private static final String ABOUT_BLANK = "about:blank";
+  private static final String NULL_JSON_LITERAL = "null";
+  private static final String WALMART_WWW_HOST = "www.walmart.com";
+  private static final String WALMART_HOST = "walmart.com";
+  private static final String SEARCH_URL_PREFIX = "https://www.walmart.com/search?q=";
+  private static final String IN_STORE_FACET = "&facet=fulfillment_method_in_store:In-store";
 
   private final Context appContext;
   private final ExecutorService executor;
@@ -113,35 +120,7 @@ public class WalmartWebViewLookupService implements StoreLookupService {
     final AtomicReference<String> lastFinishedUrl = new AtomicReference<>();
     final AtomicReference<Runnable> pendingExtraction = new AtomicReference<>();
     final AtomicReference<Runnable> pendingTimeout = new AtomicReference<>();
-    Runnable cleanup =
-        () -> {
-          if (!tornDown.compareAndSet(false, true)) {
-            // teardown is idempotent; only the first terminal path runs it
-            return;
-          }
-          Runnable extraction = pendingExtraction.get();
-          if (extraction != null) {
-            mainHandler.removeCallbacks(extraction);
-          }
-          Runnable timeout = pendingTimeout.get();
-          if (timeout != null) {
-            mainHandler.removeCallbacks(timeout);
-          }
-          try {
-            webView.stopLoading();
-            webView.loadUrl("about:blank");
-            webView.clearHistory();
-            webView.clearFormData();
-            webView.removeAllViews();
-            webView.destroy();
-            // Cookies and the HTTP cache are intentionally kept so a user-picked store context
-            // (D-032) survives between lookups and repeated assets are not re-downloaded.
-            // "Forget store" wipes cookies/DOM storage through the shared
-            // ForgetSelectedStoreUseCase -> WebViewStateClearer path.
-          } catch (Exception ignored) {
-            // best-effort teardown
-          }
-        };
+    Runnable cleanup = () -> tearDownLookup(webView, tornDown, pendingExtraction, pendingTimeout);
     // Any terminal path, including caller cancellation, must tear the WebView down.
     future.whenComplete((result, error) -> mainHandler.post(cleanup));
 
@@ -179,10 +158,7 @@ public class WalmartWebViewLookupService implements StoreLookupService {
               mainHandler.removeCallbacks(pending);
             }
             Runnable extraction =
-                () -> {
-                  pendingExtraction.set(null);
-                  extract(view, request, future, cleanup);
-                };
+                () -> extractPending(view, request, future, cleanup, pendingExtraction);
             pendingExtraction.set(extraction);
             mainHandler.postDelayed(extraction, EXTRACT_DELAY_MS);
           }
@@ -229,22 +205,68 @@ public class WalmartWebViewLookupService implements StoreLookupService {
     } catch (UnsupportedEncodingException e) {
       q = request.getNormalizedText().replace(" ", "+");
     }
-    String url =
-        "https://www.walmart.com/search?q=" + q + "&facet=fulfillment_method_in_store:In-store";
+    String url = SEARCH_URL_PREFIX + q + IN_STORE_FACET;
     webView.loadUrl(url);
 
-    Runnable timeout =
-        () -> {
-          pendingTimeout.set(null);
-          if (!future.isDone()) {
-            future.complete(
-                new StoreLookupResult.Error(
-                    new AppError.NetworkUnavailable("Walmart lookup timed out.")));
-            cleanup.run();
-          }
-        };
+    Runnable timeout = () -> handleLookupTimeout(future, cleanup, pendingTimeout);
     pendingTimeout.set(timeout);
     mainHandler.postDelayed(timeout, TIMEOUT_MS);
+  }
+
+  private void tearDownLookup(
+      WebView webView,
+      AtomicBoolean tornDown,
+      AtomicReference<Runnable> pendingExtraction,
+      AtomicReference<Runnable> pendingTimeout) {
+    if (!tornDown.compareAndSet(false, true)) {
+      // teardown is idempotent; only the first terminal path runs it
+      return;
+    }
+    Runnable extraction = pendingExtraction.get();
+    if (extraction != null) {
+      mainHandler.removeCallbacks(extraction);
+    }
+    Runnable timeout = pendingTimeout.get();
+    if (timeout != null) {
+      mainHandler.removeCallbacks(timeout);
+    }
+    try {
+      webView.stopLoading();
+      webView.loadUrl(ABOUT_BLANK);
+      webView.clearHistory();
+      webView.clearFormData();
+      webView.removeAllViews();
+      webView.destroy();
+      // Cookies and the HTTP cache are intentionally kept so a user-picked store context
+      // (D-032) survives between lookups and repeated assets are not re-downloaded.
+      // "Forget store" wipes cookies/DOM storage through the shared
+      // ForgetSelectedStoreUseCase -> WebViewStateClearer path.
+    } catch (Exception ignored) {
+      // best-effort teardown
+    }
+  }
+
+  private void extractPending(
+      WebView view,
+      StoreLookupRequest request,
+      CompletableFuture<StoreLookupResult> future,
+      Runnable cleanup,
+      AtomicReference<Runnable> pendingExtraction) {
+    pendingExtraction.set(null);
+    extract(view, request, future, cleanup);
+  }
+
+  private void handleLookupTimeout(
+      CompletableFuture<StoreLookupResult> future,
+      Runnable cleanup,
+      AtomicReference<Runnable> pendingTimeout) {
+    pendingTimeout.set(null);
+    if (!future.isDone()) {
+      future.complete(
+          new StoreLookupResult.Error(
+              new AppError.NetworkUnavailable("Walmart lookup timed out.")));
+      cleanup.run();
+    }
   }
 
   /** Visible for tests and the store picker: only HTTPS Walmart navigation is allowed. */
@@ -252,12 +274,12 @@ public class WalmartWebViewLookupService implements StoreLookupService {
     if (url == null) {
       return false;
     }
-    if ("about:blank".equals(url)) {
+    if (ABOUT_BLANK.equals(url)) {
       return true;
     }
     try {
       URI uri = new URI(url);
-      if (!"https".equalsIgnoreCase(uri.getScheme())) {
+      if (!HTTPS_SCHEME.equalsIgnoreCase(uri.getScheme())) {
         return false;
       }
       String host = uri.getHost();
@@ -265,7 +287,7 @@ public class WalmartWebViewLookupService implements StoreLookupService {
         return false;
       }
       host = host.toLowerCase(Locale.US);
-      return host.equals("www.walmart.com") || host.equals("walmart.com");
+      return host.equals(WALMART_WWW_HOST) || host.equals(WALMART_HOST);
     } catch (Exception e) {
       return false;
     }
@@ -287,35 +309,38 @@ public class WalmartWebViewLookupService implements StoreLookupService {
               + "if(s&&s.textContent){return s.textContent;}"
               + "return document.documentElement ? document.documentElement.outerHTML : '';"
               + "})()",
-          value -> {
-            if (future.isDone()) {
-              return;
-            }
-            // hand the JS payload to the worker pool; parsing MB-sized pages on the UI thread
-            // causes visible jank
-            executor.execute(
-                () -> {
-                  try {
-                    String content = decodeJsString(value);
-                    StoreLookupResult result =
-                        downgradeUnverifiedStoreContext(
-                            WalmartAisleExtractor.extractFromPage(content));
-                    future.complete(result);
-                  } catch (Exception e) {
-                    future.complete(
-                        new StoreLookupResult.Error(
-                            new AppError.ParserFailed("Could not read Walmart page.")));
-                  } finally {
-                    mainHandler.post(cleanup);
-                  }
-                });
-          });
+          value -> handleExtractedPage(value, future, cleanup));
     } catch (Exception e) {
       if (!future.isDone()) {
         future.complete(
             new StoreLookupResult.Error(new AppError.UnknownError("Walmart lookup failed.")));
       }
       cleanup.run();
+    }
+  }
+
+  private void handleExtractedPage(
+      String value, CompletableFuture<StoreLookupResult> future, Runnable cleanup) {
+    if (future.isDone()) {
+      return;
+    }
+    // hand the JS payload to the worker pool; parsing MB-sized pages on the UI thread
+    // causes visible jank
+    executor.execute(() -> parsePageResult(value, future, cleanup));
+  }
+
+  private void parsePageResult(
+      String value, CompletableFuture<StoreLookupResult> future, Runnable cleanup) {
+    try {
+      String content = decodeJsString(value);
+      StoreLookupResult result =
+          downgradeUnverifiedStoreContext(WalmartAisleExtractor.extractFromPage(content));
+      future.complete(result);
+    } catch (Exception e) {
+      future.complete(
+          new StoreLookupResult.Error(new AppError.ParserFailed("Could not read Walmart page.")));
+    } finally {
+      mainHandler.post(cleanup);
     }
   }
 
@@ -352,7 +377,7 @@ public class WalmartWebViewLookupService implements StoreLookupService {
    * for a {@code null} JS value.
    */
   static String decodeJsString(String value) {
-    if (value == null || "null".equals(value)) {
+    if (value == null || NULL_JSON_LITERAL.equals(value)) {
       return "";
     }
     try {

@@ -34,6 +34,8 @@ import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupSource;
+import com.fastshoppr.app.domain.model.NearbyStore;
+import com.fastshoppr.app.domain.model.NearbyStoreSource;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.SortDirection;
 import com.fastshoppr.app.domain.model.Store;
@@ -63,7 +65,9 @@ import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.common.UiMessage;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.fastshoppr.app.work.OrganizingScheduler;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -404,7 +408,7 @@ public final class ListDetailViewModelTest {
     loadReady();
     when(getSelectedStores.execute(StoreBrand.WALMART))
         .thenReturn(
-            new com.fastshoppr.app.domain.model.NearbyStore(
+            new NearbyStore(
                 "walmart-1",
                 StoreBrand.WALMART,
                 "Walmart",
@@ -414,7 +418,7 @@ public final class ListDetailViewModelTest {
                 null,
                 null,
                 null,
-                com.fastshoppr.app.domain.model.NearbyStoreSource.MANUAL));
+                NearbyStoreSource.MANUAL));
 
     viewModel.addStore(store("walmart-1", "Walmart", StoreBrand.WALMART));
 
@@ -468,10 +472,7 @@ public final class ListDetailViewModelTest {
 
   @Test
   public void todayUsesInjectedClock() {
-    LocalDate expected =
-        java.time.Instant.ofEpochMilli(1_000L)
-            .atZone(java.time.ZoneId.systemDefault())
-            .toLocalDate();
+    LocalDate expected = Instant.ofEpochMilli(1_000L).atZone(ZoneId.systemDefault()).toLocalDate();
 
     assertEquals(expected, viewModel.today());
   }

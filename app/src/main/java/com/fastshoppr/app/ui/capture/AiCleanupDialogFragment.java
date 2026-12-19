@@ -11,6 +11,7 @@
 package com.fastshoppr.app.ui.capture;
 
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -69,20 +70,18 @@ public final class AiCleanupDialogFragment extends DialogFragment
     if (window != null) {
       window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
-    viewModel
-        .getCleanupState()
-        .observe(
-            this,
-            state -> {
-              render(state);
-              if (!cleanupRequested
-                  && (state.getStatus() == ReviewViewModel.CleanupStatus.IDLE
-                      || (state.getStatus() == ReviewViewModel.CleanupStatus.FINISHED
-                          && state.getSuggestions().isEmpty()))) {
-                cleanupRequested = true;
-                viewModel.startCleanup();
-              }
-            });
+    viewModel.getCleanupState().observe(this, this::onCleanupStateChanged);
+  }
+
+  private void onCleanupStateChanged(ReviewViewModel.CleanupState state) {
+    render(state);
+    if (!cleanupRequested
+        && (state.getStatus() == ReviewViewModel.CleanupStatus.IDLE
+            || (state.getStatus() == ReviewViewModel.CleanupStatus.FINISHED
+                && state.getSuggestions().isEmpty()))) {
+      cleanupRequested = true;
+      viewModel.startCleanup();
+    }
   }
 
   private void render(ReviewViewModel.CleanupState state) {
@@ -165,11 +164,14 @@ public final class AiCleanupDialogFragment extends DialogFragment
         .setNegativeButton(R.string.cancel, null)
         .setPositiveButton(
             R.string.ai_cleanup_accept,
-            (dialog, which) -> {
-              String text = input.getText() == null ? "" : input.getText().toString();
-              viewModel.acceptSuggestionAs(suggestion, text);
-            })
+            (dialog, which) -> acceptEditedSuggestion(suggestion, input))
         .show();
+  }
+
+  private void acceptEditedSuggestion(
+      ReviewViewModel.CleanupSuggestion suggestion, AppCompatEditText input) {
+    String text = input.getText() == null ? "" : input.getText().toString();
+    viewModel.acceptSuggestionAs(suggestion, text);
   }
 
   @Override
@@ -178,7 +180,7 @@ public final class AiCleanupDialogFragment extends DialogFragment
   }
 
   @Override
-  public void onCancel(@NonNull android.content.DialogInterface dialog) {
+  public void onCancel(@NonNull DialogInterface dialog) {
     if (viewModel != null) {
       viewModel.cancelCleanup();
     }

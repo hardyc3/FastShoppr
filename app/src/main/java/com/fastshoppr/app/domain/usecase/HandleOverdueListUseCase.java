@@ -52,35 +52,36 @@ public final class HandleOverdueListUseCase {
   public CompletableFuture<Void> apply(
       Action action, String pastListId, String targetListIdOrNull, LocalDate createDateOrNull) {
     return CompletableFuture.runAsync(
-        () -> {
-          if (action == Action.KEEP) {
-            return;
-          }
-          if (action == Action.MISSED) {
-            // archive list (missed representation) - items stay in archived list, not carried
-            // forward
-            listRepository.archive(pastListId);
-            return;
-          }
-          if (action == Action.MOVE_UNCHECKED) {
-            ShoppingList target;
-            if (targetListIdOrNull != null) {
-              target = listRepository.getById(targetListIdOrNull);
-            } else if (createDateOrNull != null) {
-              target =
-                  listRepository.getOrCreate(
-                      createDateOrNull,
-                      defaultListNames.scheduledListName(createDateOrNull),
-                      null,
-                      false);
-            } else {
-              throw new IllegalArgumentException("target required");
-            }
-            itemRepository.moveUncheckedItemsToList(
-                pastListId, target.getId(), target.getShoppingDate());
-          }
-        },
-        executor);
+        () -> applyNow(action, pastListId, targetListIdOrNull, createDateOrNull), executor);
+  }
+
+  private void applyNow(
+      Action action, String pastListId, String targetListIdOrNull, LocalDate createDateOrNull) {
+    if (action == Action.KEEP) {
+      return;
+    }
+    if (action == Action.MISSED) {
+      // archive list (missed representation) - items stay in archived list, not carried
+      // forward
+      listRepository.archive(pastListId);
+      return;
+    }
+    if (action == Action.MOVE_UNCHECKED) {
+      ShoppingList target;
+      if (targetListIdOrNull != null) {
+        target = listRepository.getById(targetListIdOrNull);
+      } else if (createDateOrNull != null) {
+        target =
+            listRepository.getOrCreate(
+                createDateOrNull,
+                defaultListNames.scheduledListName(createDateOrNull),
+                null,
+                false);
+      } else {
+        throw new IllegalArgumentException("target required");
+      }
+      itemRepository.moveUncheckedItemsToList(pastListId, target.getId(), target.getShoppingDate());
+    }
   }
 
   public LocalDate today() {

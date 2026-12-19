@@ -34,14 +34,17 @@ import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentAisleSignCaptureBinding;
+import com.fastshoppr.app.domain.model.AisleSignCandidate;
 import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.ui.common.AppSettingsOpener;
+import com.fastshoppr.app.ui.common.SingleEvent;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.util.concurrent.ListenableFuture;
 import dagger.hilt.android.AndroidEntryPoint;
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import javax.inject.Inject;
@@ -57,8 +60,7 @@ public final class AisleSignCaptureFragment extends Fragment {
   private ImageCapture imageCapture;
   private boolean permissionDenied;
   private boolean permissionRequested;
-  private java.util.List<com.fastshoppr.app.domain.model.AisleSignCandidate> shownCandidates =
-      java.util.List.of();
+  private List<AisleSignCandidate> shownCandidates = List.of();
 
   @Inject CaptureImageStorage imageStore;
   @Inject ExecutorService executor;
@@ -69,16 +71,17 @@ public final class AisleSignCaptureFragment extends Fragment {
     super.onCreate(savedInstanceState);
     cameraPermissionLauncher =
         registerForActivityResult(
-            new ActivityResultContracts.RequestPermission(),
-            granted -> {
-              if (granted) {
-                permissionDenied = false;
-                ensureCamera();
-              } else {
-                permissionDenied = true;
-                renderPermission();
-              }
-            });
+            new ActivityResultContracts.RequestPermission(), this::handleCameraPermissionResult);
+  }
+
+  private void handleCameraPermissionResult(boolean granted) {
+    if (granted) {
+      permissionDenied = false;
+      ensureCamera();
+    } else {
+      permissionDenied = true;
+      renderPermission();
+    }
   }
 
   @Nullable
@@ -108,26 +111,21 @@ public final class AisleSignCaptureFragment extends Fragment {
     binding.btnDiscard.setOnClickListener(v -> viewModel.discard());
     binding.btnSaveSigns.setOnClickListener(v -> viewModel.save(adapter.drafts()));
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
-    viewModel
-        .getFinishedEvent()
-        .observe(
-            getViewLifecycleOwner(),
-            event -> {
-              Boolean success = event.getContentIfNotHandled();
-              if (success == null || binding == null) {
-                return;
-              }
-              if (success) {
-                Navigation.findNavController(binding.getRoot()).popBackStack();
-              } else {
-                Snackbar.make(
-                        binding.getRoot(),
-                        R.string.aisle_sign_operation_failed,
-                        Snackbar.LENGTH_LONG)
-                    .show();
-              }
-            });
+    viewModel.getFinishedEvent().observe(getViewLifecycleOwner(), this::handleFinishedEvent);
     updatePermissionUi();
+  }
+
+  private void handleFinishedEvent(SingleEvent<Boolean> event) {
+    Boolean success = event.getContentIfNotHandled();
+    if (success == null || binding == null) {
+      return;
+    }
+    if (success) {
+      Navigation.findNavController(binding.getRoot()).popBackStack();
+    } else {
+      Snackbar.make(binding.getRoot(), R.string.aisle_sign_operation_failed, Snackbar.LENGTH_LONG)
+          .show();
+    }
   }
 
   @Override
@@ -163,15 +161,15 @@ public final class AisleSignCaptureFragment extends Fragment {
           .setTitle(R.string.camera_permission_title)
           .setMessage(R.string.aisle_sign_camera_permission_rationale)
           .setNegativeButton(android.R.string.cancel, null)
-          .setPositiveButton(
-              R.string.ok,
-              (dialog, which) -> {
-                permissionRequested = true;
-                cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
-              })
+          .setPositiveButton(R.string.ok, (dialog, which) -> requestCameraPermission())
           .show();
       return;
     }
+    permissionRequested = true;
+    cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+  }
+
+  private void requestCameraPermission() {
     permissionRequested = true;
     cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
   }
@@ -207,21 +205,22 @@ public final class AisleSignCaptureFragment extends Fragment {
     ListenableFuture<ProcessCameraProvider> future =
         ProcessCameraProvider.getInstance(requireContext());
     future.addListener(
-        () -> {
-          if (binding == null || !isAdded()) {
-            return;
-          }
-          try {
-            cameraProvider = future.get();
-            bindCamera();
-          } catch (ExecutionException | RuntimeException error) {
-            showError(R.string.camera_unavailable);
-          } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
-            showError(R.string.camera_unavailable);
-          }
-        },
-        ContextCompat.getMainExecutor(requireContext()));
+        () -> handleCameraProviderReady(future), ContextCompat.getMainExecutor(requireContext()));
+  }
+
+  private void handleCameraProviderReady(ListenableFuture<ProcessCameraProvider> future) {
+    if (binding == null || !isAdded()) {
+      return;
+    }
+    try {
+      cameraProvider = future.get();
+      bindCamera();
+    } catch (ExecutionException | RuntimeException error) {
+      showError(R.string.camera_unavailable);
+    } catch (InterruptedException error) {
+      Thread.currentThread().interrupt();
+      showError(R.string.camera_unavailable);
+    }
   }
 
   private void bindCamera() {
@@ -251,18 +250,19 @@ public final class AisleSignCaptureFragment extends Fragment {
       return;
     }
     binding.btnCapture.setEnabled(false);
-    executor.execute(
-        () -> {
-          File photo;
-          try {
-            photo = imageStore.newImageFile();
-          } catch (IOException | RuntimeException error) {
-            mainHandler.post(() -> showError(R.string.camera_capture_failed));
-            mainHandler.post(() -> binding.btnCapture.setEnabled(true));
-            return;
-          }
-          mainHandler.post(() -> startCapture(photo));
-        });
+    executor.execute(this::preparePhotoCapture);
+  }
+
+  private void preparePhotoCapture() {
+    File photo;
+    try {
+      photo = imageStore.newImageFile();
+    } catch (IOException | RuntimeException error) {
+      mainHandler.post(() -> showError(R.string.camera_capture_failed));
+      mainHandler.post(() -> binding.btnCapture.setEnabled(true));
+      return;
+    }
+    mainHandler.post(() -> startCapture(photo));
   }
 
   private void startCapture(File photo) {

@@ -48,67 +48,75 @@ public final class UpdateItemUseCase {
       String aisle,
       String bay) {
     return CompletableFuture.supplyAsync(
-        () -> {
-          ListItem existing = itemRepository.getById(itemId);
-          String cleanedDisplayName = TextNormalizer.collapseWhitespace(displayName);
-          if (cleanedDisplayName == null || cleanedDisplayName.isEmpty()) {
-            cleanedDisplayName = rawText;
-          }
+        () -> updateNow(itemId, rawText, displayName, quantity, storeId, aisle, bay), executor);
+  }
 
-          ItemLocation location = ItemLocation.of(aisle, bay);
-          boolean locationChanged =
-              !Objects.equals(existing.getAisle(), location.aisle())
-                  || !Objects.equals(existing.getBay(), location.bay());
-          boolean storeChanged = !Objects.equals(existing.getStoreId(), storeId);
+  private ListItem updateNow(
+      String itemId,
+      String rawText,
+      String displayName,
+      String quantity,
+      String storeId,
+      String aisle,
+      String bay) {
+    ListItem existing = itemRepository.getById(itemId);
+    String cleanedDisplayName = TextNormalizer.collapseWhitespace(displayName);
+    if (cleanedDisplayName == null || cleanedDisplayName.isEmpty()) {
+      cleanedDisplayName = rawText;
+    }
 
-          ListItem.Builder updated =
-              ListItem.builderFrom(existing)
-                  .rawText(rawText)
-                  .displayName(cleanedDisplayName)
-                  .normalizedText(TextNormalizer.normalizeForLookup(cleanedDisplayName))
-                  .quantity(quantity)
-                  .storeId(storeId)
-                  .updatedAt(clock.nowMillis());
+    ItemLocation location = ItemLocation.of(aisle, bay);
+    boolean locationChanged =
+        !Objects.equals(existing.getAisle(), location.aisle())
+            || !Objects.equals(existing.getBay(), location.bay());
+    boolean storeChanged = !Objects.equals(existing.getStoreId(), storeId);
 
-          if (storeChanged) {
-            updated
-                .aisle(null)
-                .bay(null)
-                .matchedProductName(null)
-                .matchedProductUrl(null)
-                .matchConfidence(null)
-                .lookupStatus(location.lookupStatus())
-                .lookupSource(location.lookupSource())
-                .lookupError(null)
-                .matchCandidatesJson(null);
-          } else if (locationChanged) {
-            updated
-                .aisle(location.aisle())
-                .bay(location.bay())
-                .matchedProductName(location.isPresent() ? existing.getMatchedProductName() : null)
-                .matchedProductUrl(location.isPresent() ? existing.getMatchedProductUrl() : null)
-                .matchConfidence(location.isPresent() ? existing.getMatchConfidence() : null)
-                .lookupStatus(location.lookupStatus())
-                .lookupSource(location.lookupSource())
-                .lookupError(null)
-                .matchCandidatesJson(null);
-          }
+    ListItem.Builder updated =
+        ListItem.builderFrom(existing)
+            .rawText(rawText)
+            .displayName(cleanedDisplayName)
+            .normalizedText(TextNormalizer.normalizeForLookup(cleanedDisplayName))
+            .quantity(quantity)
+            .storeId(storeId)
+            .updatedAt(clock.nowMillis());
 
-          int sortPosition = existing.getSortPosition();
-          if (storeChanged) {
-            sortPosition = itemRepository.nextSortPosition(existing.getListId(), storeId);
-          }
-          updated.sortPosition(sortPosition);
+    if (storeChanged) {
+      updated
+          .aisle(null)
+          .bay(null)
+          .matchedProductName(null)
+          .matchedProductUrl(null)
+          .matchConfidence(null)
+          .lookupStatus(location.lookupStatus())
+          .lookupSource(location.lookupSource())
+          .lookupError(null)
+          .matchCandidatesJson(null);
+    } else if (locationChanged) {
+      updated
+          .aisle(location.aisle())
+          .bay(location.bay())
+          .matchedProductName(location.isPresent() ? existing.getMatchedProductName() : null)
+          .matchedProductUrl(location.isPresent() ? existing.getMatchedProductUrl() : null)
+          .matchConfidence(location.isPresent() ? existing.getMatchConfidence() : null)
+          .lookupStatus(location.lookupStatus())
+          .lookupSource(location.lookupSource())
+          .lookupError(null)
+          .matchCandidatesJson(null);
+    }
 
-          ListItem result = updated.build();
-          itemRepository.update(result);
+    int sortPosition = existing.getSortPosition();
+    if (storeChanged) {
+      sortPosition = itemRepository.nextSortPosition(existing.getListId(), storeId);
+    }
+    updated.sortPosition(sortPosition);
 
-          boolean manualSave = location.isPresent() && (storeChanged || locationChanged);
-          if (manualSave) {
-            return applyManualAisleUseCase.applyToExisting(result, aisle, bay);
-          }
-          return result;
-        },
-        executor);
+    ListItem result = updated.build();
+    itemRepository.update(result);
+
+    boolean manualSave = location.isPresent() && (storeChanged || locationChanged);
+    if (manualSave) {
+      return applyManualAisleUseCase.applyToExisting(result, aisle, bay);
+    }
+    return result;
   }
 }

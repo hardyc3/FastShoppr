@@ -44,13 +44,13 @@ public final class CleanUpExpiredDataUseCase {
 
   /** Returns the number of soft-deleted rows removed. */
   public CompletableFuture<Integer> run() {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          long now = clock.nowMillis();
-          cacheRepository.deleteExpired(now);
-          rejectionRepository.deleteExpired(now);
-          return purgeDeletedUseCase.purgeExpired().join();
-        },
-        executor);
+    return CompletableFuture.supplyAsync(this::cleanUpNow, executor);
+  }
+
+  private Integer cleanUpNow() {
+    long now = clock.nowMillis();
+    cacheRepository.deleteExpired(now);
+    rejectionRepository.deleteExpired(now);
+    return purgeDeletedUseCase.purgeExpired().join();
   }
 }

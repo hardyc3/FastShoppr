@@ -26,6 +26,7 @@ import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.model.LookupSource;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
+import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 import okhttp3.Call;
@@ -34,6 +35,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import org.junit.Test;
+import org.mockito.invocation.InvocationOnMock;
 
 public class RetailHttpLookupServiceTest {
 
@@ -61,11 +63,7 @@ public class RetailHttpLookupServiceTest {
 
   private static ExecutorService synchronousExecutor() {
     ExecutorService executor = mock(ExecutorService.class);
-    doAnswer(
-            invocation -> {
-              invocation.getArgument(0, Runnable.class).run();
-              return null;
-            })
+    doAnswer(RetailHttpLookupServiceTest::runRunnable)
         .when(executor)
         .execute(any(Runnable.class));
     return executor;
@@ -133,11 +131,7 @@ public class RetailHttpLookupServiceTest {
     Response productResponse = mock(Response.class);
     ResponseBody productBody = mock(ResponseBody.class);
     AtomicInteger callCount = new AtomicInteger();
-    doAnswer(
-            inv -> {
-              int c = callCount.getAndIncrement();
-              return c == 0 ? searchResponse : productResponse;
-            })
+    doAnswer(inv -> nextCallResponse(callCount, searchResponse, productResponse))
         .when(call)
         .execute();
     doReturn(call).when(client).newCall(any(Request.class));
@@ -189,14 +183,7 @@ public class RetailHttpLookupServiceTest {
     Response searchResponse = mock(Response.class);
     ResponseBody searchBody = mock(ResponseBody.class);
     AtomicInteger callCount = new AtomicInteger();
-    doAnswer(
-            inv -> {
-              int c = callCount.getAndIncrement();
-              if (c == 0) {
-                return searchResponse;
-              }
-              throw new java.io.IOException("down");
-            })
+    doAnswer(inv -> nextCallOrThrow(callCount, searchResponse))
         .when(call)
         .execute();
     doReturn(call).when(client).newCall(any(Request.class));
@@ -226,11 +213,7 @@ public class RetailHttpLookupServiceTest {
     Response productResponse = mock(Response.class);
     ResponseBody productBody = mock(ResponseBody.class);
     AtomicInteger callCount = new AtomicInteger();
-    doAnswer(
-            inv -> {
-              int c = callCount.getAndIncrement();
-              return c == 0 ? searchResponse : productResponse;
-            })
+    doAnswer(inv -> nextCallResponse(callCount, searchResponse, productResponse))
         .when(call)
         .execute();
     doReturn(call).when(client).newCall(any(Request.class));
@@ -286,11 +269,7 @@ public class RetailHttpLookupServiceTest {
     ResponseBody searchBody = mock(ResponseBody.class);
     Response productResponse = mock(Response.class);
     AtomicInteger callCount = new AtomicInteger();
-    doAnswer(
-            inv -> {
-              int c = callCount.getAndIncrement();
-              return c == 0 ? searchResponse : productResponse;
-            })
+    doAnswer(inv -> nextCallResponse(callCount, searchResponse, productResponse))
         .when(call)
         .execute();
     doReturn(call).when(client).newCall(any(Request.class));
@@ -303,5 +282,25 @@ public class RetailHttpLookupServiceTest {
     doReturn(code).when(productResponse).code();
     doReturn(false).when(productResponse).isSuccessful();
     return client;
+  }
+
+  private static Object runRunnable(InvocationOnMock invocation) {
+    invocation.getArgument(0, Runnable.class).run();
+    return null;
+  }
+
+  private static Response nextCallResponse(
+      AtomicInteger callCount, Response searchResponse, Response productResponse) {
+    int c = callCount.getAndIncrement();
+    return c == 0 ? searchResponse : productResponse;
+  }
+
+  private static Response nextCallOrThrow(AtomicInteger callCount, Response searchResponse)
+      throws IOException {
+    int c = callCount.getAndIncrement();
+    if (c == 0) {
+      return searchResponse;
+    }
+    throw new IOException("down");
   }
 }

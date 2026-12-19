@@ -45,11 +45,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnitRunner;
 
@@ -163,7 +165,7 @@ public final class InkCaptureViewModelTest {
     verify(captureRepository, never()).insert(any());
     ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
     verify(captureRepository)
-        .updateDraft(org.mockito.ArgumentMatchers.eq("cap-existing"), json.capture(), any());
+        .updateDraft(ArgumentMatchers.eq("cap-existing"), json.capture(), any());
     List<CapturedLine> draft = draftCodec.decode(json.getValue());
     assertEquals(2, draft.size());
     assertEquals("eggs", draft.get(0).getText());
@@ -238,7 +240,7 @@ public final class InkCaptureViewModelTest {
         findEvent(InkCaptureViewModel.InkUiEvent.ShowError.class);
     assertNotNull(error);
     assertEquals(UiError.SAVE_FAILED, error.error());
-    org.junit.Assert.assertNull(findEvent(InkCaptureViewModel.InkUiEvent.NavigateToReview.class));
+    Assert.assertNull(findEvent(InkCaptureViewModel.InkUiEvent.NavigateToReview.class));
   }
 
   @Test
