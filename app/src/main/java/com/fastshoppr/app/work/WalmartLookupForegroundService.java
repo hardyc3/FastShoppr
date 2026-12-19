@@ -150,7 +150,7 @@ public class WalmartLookupForegroundService extends Service {
         if (cur.getLookupStatus() != LookupStatus.IN_PROGRESS) {
           try {
             ListItem ip =
-                com.fastshoppr.app.domain.model.ListItem.builderFrom(cur)
+                ListItem.builderFrom(cur)
                     .lookupStatus(LookupStatus.IN_PROGRESS)
                     .lookupError(null)
                     .updatedAt(clock.nowMillis())
@@ -220,7 +220,7 @@ public class WalmartLookupForegroundService extends Service {
         if (s == LookupStatus.IN_PROGRESS || s == LookupStatus.QUEUED) {
           try {
             ListItem updated =
-                com.fastshoppr.app.domain.model.ListItem.builderFrom(item)
+                ListItem.builderFrom(item)
                     .lookupStatus(LookupStatus.PENDING)
                     .updatedAt(now)
                     .build();

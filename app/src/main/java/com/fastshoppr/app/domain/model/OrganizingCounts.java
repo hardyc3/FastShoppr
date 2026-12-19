@@ -43,19 +43,17 @@ public final class OrganizingCounts {
         LookupStatus s = item.getLookupStatus();
         if (s == LookupStatus.FOUND) {
           found++;
-        }
-        else if (s == LookupStatus.NEEDS_REVIEW) {
+        } else if (s == LookupStatus.NEEDS_REVIEW) {
           needsReview++;
-        }
-        else if (s == LookupStatus.NOT_FOUND) {
+        } else if (s == LookupStatus.NOT_FOUND) {
           notFound++;
-        }
-        else if (s == LookupStatus.ERROR) {
+        } else if (s == LookupStatus.ERROR) {
           errors++;
-        }
-        else if (s == LookupStatus.PENDING
+        } else if (s == LookupStatus.PENDING
             || s == LookupStatus.QUEUED
-            || s == LookupStatus.IN_PROGRESS) pending++;
+            || s == LookupStatus.IN_PROGRESS) {
+          pending++;
+        }
       }
     }
     return new OrganizingCounts(found, needsReview, notFound, errors, pending);

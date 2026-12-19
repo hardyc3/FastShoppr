@@ -97,14 +97,15 @@ public final class StoreRepositoryImpl implements StoreRepository {
 
   @Override
   public void setDefault(String id) {
-    database.runInTransaction(
-        () -> {
-          long now = clock.nowMillis();
-          storeDao.clearDefaultExcept(id, now);
-          if (storeDao.setDefault(id, now) == 0) {
-            throw new NotFoundException("Active store not found: " + id);
-          }
-        });
+    database.runInTransaction(() -> setDefaultInTransaction(id));
+  }
+
+  private void setDefaultInTransaction(String id) {
+    long now = clock.nowMillis();
+    storeDao.clearDefaultExcept(id, now);
+    if (storeDao.setDefault(id, now) == 0) {
+      throw new NotFoundException("Active store not found: " + id);
+    }
   }
 
   @Override
@@ -131,50 +132,48 @@ public final class StoreRepositoryImpl implements StoreRepository {
 
   @Override
   public void softDelete(String id) {
-    database.runInTransaction(
-        () -> {
-          long deletedAt = clock.nowMillis();
-          if (storeDao.softDelete(id, deletedAt) == 0) {
-            throw new NotFoundException("Active store not found: " + id);
-          }
-          aisleSignDao.softDeleteByStore(id, deletedAt);
-          rejectedAisleResultDao.softDeleteByStore(id, deletedAt);
-        });
+    database.runInTransaction(() -> softDeleteInTransaction(id));
+  }
+
+  private void softDeleteInTransaction(String id) {
+    long deletedAt = clock.nowMillis();
+    if (storeDao.softDelete(id, deletedAt) == 0) {
+      throw new NotFoundException("Active store not found: " + id);
+    }
+    aisleSignDao.softDeleteByStore(id, deletedAt);
+    rejectedAisleResultDao.softDeleteByStore(id, deletedAt);
   }
 
   @Override
   public void restoreDeleted(String id) {
-    database.runInTransaction(
-        () -> {
-          StoreEntity entity = storeDao.getById(id);
-          if (entity == null || entity.deletedAt == null) {
-            throw new NotFoundException("Deleted store not found: " + id);
-          }
-          long now = clock.nowMillis();
-          if (now - entity.deletedAt > RESTORE_WINDOW_MILLIS) {
-            throw new IllegalStateException("Store restore window has expired");
-          }
-          storeDao.restoreDeleted(id, entity.deletedAt, now);
-          aisleSignDao.restoreByStoreAndDeletedAt(id, entity.deletedAt, now);
-          rejectedAisleResultDao.restoreByStoreAndDeletedAt(id, entity.deletedAt);
-        });
+    database.runInTransaction(() -> restoreDeletedInTransaction(id));
+  }
+
+  private void restoreDeletedInTransaction(String id) {
+    StoreEntity entity = storeDao.getById(id);
+    if (entity == null || entity.deletedAt == null) {
+      throw new NotFoundException("Deleted store not found: " + id);
+    }
+    long now = clock.nowMillis();
+    if (now - entity.deletedAt > RESTORE_WINDOW_MILLIS) {
+      throw new IllegalStateException("Store restore window has expired");
+    }
+    storeDao.restoreDeleted(id, entity.deletedAt, now);
+    aisleSignDao.restoreByStoreAndDeletedAt(id, entity.deletedAt, now);
+    rejectedAisleResultDao.restoreByStoreAndDeletedAt(id, entity.deletedAt);
   }
 
   @Override
   public int purgeDeletedBefore(long cutoffMillis) {
-    return database.runInTransaction(
-        () -> {
-          int signs = aisleSignDao.purgeDeletedBefore(cutoffMillis);
-          int caches = aisleCacheDao.deleteByDeletedStoresBefore(cutoffMillis);
-          int rejections = rejectedAisleResultDao.deleteByDeletedStoresBefore(cutoffMillis);
-          int redactedStores =
-              storeDao.redactExpiredWithItemReferences(cutoffMillis, clock.nowMillis());
-          return signs
-              + caches
-              + rejections
-              + redactedStores
-              + storeDao.purgeDeletedBefore(cutoffMillis);
-        });
+    return database.runInTransaction(() -> purgeDeletedBeforeInTransaction(cutoffMillis));
+  }
+
+  private int purgeDeletedBeforeInTransaction(long cutoffMillis) {
+    int signs = aisleSignDao.purgeDeletedBefore(cutoffMillis);
+    int caches = aisleCacheDao.deleteByDeletedStoresBefore(cutoffMillis);
+    int rejections = rejectedAisleResultDao.deleteByDeletedStoresBefore(cutoffMillis);
+    int redactedStores = storeDao.redactExpiredWithItemReferences(cutoffMillis, clock.nowMillis());
+    return signs + caches + rejections + redactedStores + storeDao.purgeDeletedBefore(cutoffMillis);
   }
 
   @Override

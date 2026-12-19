@@ -42,13 +42,14 @@ public final class LookupItemUseCase {
     CompletableFuture<Boolean> future =
         CompletableFuture.supplyAsync(
             () -> lookupRepository.matchAisleSign(itemId, true), executor);
-    future.whenComplete(
-        (matched, error) -> {
-          if (future.isCancelled()) {
-            lookupRepository.cancelAisleSignMatching();
-          }
-        });
+    future.whenComplete((matched, error) -> cancelSignMatchingIfCancelled(future));
     return future;
+  }
+
+  private void cancelSignMatchingIfCancelled(CompletableFuture<Boolean> future) {
+    if (future.isCancelled()) {
+      lookupRepository.cancelAisleSignMatching();
+    }
   }
 
   public void cancelForegroundSignMatching() {

@@ -94,16 +94,15 @@ public final class OrganizingStateInstrumentationTest {
     for (ListItemEntity e : after) {
       if (LookupStatus.FOUND.equals(e.lookupStatus)) {
         found++;
-      }
-      else if (LookupStatus.NEEDS_REVIEW.equals(e.lookupStatus)) {
+      } else if (LookupStatus.NEEDS_REVIEW.equals(e.lookupStatus)) {
         review++;
-      }
-      else if (LookupStatus.ERROR.equals(e.lookupStatus)) {
+      } else if (LookupStatus.ERROR.equals(e.lookupStatus)) {
         errors++;
-      }
-      else if (LookupStatus.PENDING.equals(e.lookupStatus)
+      } else if (LookupStatus.PENDING.equals(e.lookupStatus)
           || LookupStatus.QUEUED.equals(e.lookupStatus)
-          || LookupStatus.IN_PROGRESS.equals(e.lookupStatus)) pending++;
+          || LookupStatus.IN_PROGRESS.equals(e.lookupStatus)) {
+        pending++;
+      }
     }
     assertEquals(1, found);
     assertEquals(1, review);

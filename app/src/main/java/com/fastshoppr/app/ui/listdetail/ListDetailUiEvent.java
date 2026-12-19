@@ -13,6 +13,7 @@ package com.fastshoppr.app.ui.listdetail;
 import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.common.UiMessage;
+import java.time.LocalDate;
 
 public sealed interface ListDetailUiEvent
     permits ListDetailUiEvent.ShowError,
@@ -30,8 +31,8 @@ public sealed interface ListDetailUiEvent
       String originalText,
       String itemTextWithoutPhrase,
       String phrase,
-      java.time.LocalDate resolvedDate,
-      java.time.LocalDate targetListDate,
+      LocalDate resolvedDate,
+      LocalDate targetListDate,
       String existingTargetListId,
       boolean needsConfirmation,
       String note)

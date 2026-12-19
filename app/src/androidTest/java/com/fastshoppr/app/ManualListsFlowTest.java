@@ -41,6 +41,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.ViewInteraction;
@@ -90,6 +91,7 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
+import org.hamcrest.Matchers;
 import org.hamcrest.TypeSafeMatcher;
 import org.junit.Before;
 import org.junit.Rule;
@@ -161,7 +163,7 @@ public final class ManualListsFlowTest {
       // Empty list shows no store sections until a store is added.
       waitForText(R.string.no_stores);
       onFocusedView(withId(R.id.add_store_button)).perform(click());
-      androidx.test.espresso.Espresso.onView(withId(R.id.store_name_input))
+      Espresso.onView(withId(R.id.store_name_input))
           .inRoot(isDialog())
           .perform(replaceText("Corner Market"), pressImeActionButton());
 
@@ -565,20 +567,19 @@ public final class ManualListsFlowTest {
 
   private static List<ListDetailRow> snapshotRows(ActivityScenario<MainActivity> scenario) {
     List<ListDetailRow> rows = new ArrayList<>();
-    scenario.onActivity(
-        activity -> {
-          RecyclerView recycler = activity.findViewById(R.id.list_detail_recycler);
-          ListDetailAdapter adapter = (ListDetailAdapter) recycler.getAdapter();
-          rows.addAll(adapter.getCurrentList());
-        });
+    scenario.onActivity(activity -> appendAdapterRows(activity, rows));
     return rows;
+  }
+
+  private static void appendAdapterRows(MainActivity activity, List<ListDetailRow> rows) {
+    RecyclerView recycler = activity.findViewById(R.id.list_detail_recycler);
+    ListDetailAdapter adapter = (ListDetailAdapter) recycler.getAdapter();
+    rows.addAll(adapter.getCurrentList());
   }
 
   private static int itemRowIndex(List<ListDetailRow> rows, String rawText) {
     for (int i = 0; i < rows.size(); i++) {
-      if (rows.get(i) {
-        instanceof ListDetailRow.Item item
-      }
+      if (rows.get(i) instanceof ListDetailRow.Item item
           && item.item().getRawText().equals(rawText)) {
         return i;
       }
@@ -622,9 +623,7 @@ public final class ManualListsFlowTest {
                         hasDescendant(
                             allOf(
                                 withId(R.id.item_checkbox),
-                                checked
-                                    ? isChecked()
-                                    : org.hamcrest.Matchers.not(isChecked())))))));
+                                checked ? isChecked() : Matchers.not(isChecked())))))));
   }
 
   private static ViewAction clickChildViewWithId(int viewId) {

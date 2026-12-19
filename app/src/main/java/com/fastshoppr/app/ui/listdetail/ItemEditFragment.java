@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentItemEditBinding;
+import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.ui.common.DatePickerUtil;
 import com.fastshoppr.app.ui.common.DateText;
 import com.fastshoppr.app.ui.common.SingleEvent;
@@ -135,13 +136,15 @@ public final class ItemEditFragment extends Fragment {
         requireContext(),
         state.getStores(),
         state.getSelectedStoreId(),
-        store -> {
-          if (!store.getId().equals(state.getSelectedStoreId())) {
-            binding.aisleInput.setText("");
-            binding.bayInput.setText("");
-          }
-          viewModel.selectStore(store.getId());
-        });
+        store -> onStoreSelected(store, state.getSelectedStoreId()));
+  }
+
+  private void onStoreSelected(Store store, String selectedStoreId) {
+    if (!store.getId().equals(selectedStoreId)) {
+      binding.aisleInput.setText("");
+      binding.bayInput.setText("");
+    }
+    viewModel.selectStore(store.getId());
   }
 
   private void showDatePicker() {

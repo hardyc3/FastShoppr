@@ -30,12 +30,16 @@ import com.fastshoppr.app.domain.error.NotFoundException;
 import com.fastshoppr.app.domain.model.CapturedLine;
 import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ListItem;
+import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.time.Clock;
 import com.google.gson.Gson;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
 
 public final class CaptureRepositoryImplTest {
 
@@ -47,12 +51,7 @@ public final class CaptureRepositoryImplTest {
     FastShopprDatabase database = mock(FastShopprDatabase.class);
     CaptureSessionDao captureDao = mock(CaptureSessionDao.class);
     ListItemDao listItemDao = mock(ListItemDao.class);
-    doAnswer(
-            invocation -> {
-              Runnable body = invocation.getArgument(0);
-              body.run();
-              return null;
-            })
+    doAnswer(CaptureRepositoryImplTest::runInTransaction)
         .when(database)
         .runInTransaction(any(Runnable.class));
     when(listItemDao.getMaxSortPosition("list-1", "store-1")).thenReturn(2);
@@ -74,7 +73,7 @@ public final class CaptureRepositoryImplTest {
             null,
             null,
             null,
-            com.fastshoppr.app.domain.model.LookupStatus.PENDING,
+            LookupStatus.PENDING,
             null,
             null,
             ItemSource.CAMERA_OCR,
@@ -97,11 +96,7 @@ public final class CaptureRepositoryImplTest {
     FastShopprDatabase database = mock(FastShopprDatabase.class);
     CaptureSessionDao captureDao = mock(CaptureSessionDao.class);
     ListItemDao listItemDao = mock(ListItemDao.class);
-    doAnswer(
-            invocation -> {
-              ((Runnable) invocation.getArgument(0)).run();
-              return null;
-            })
+    doAnswer(CaptureRepositoryImplTest::runInTransaction)
         .when(database)
         .runInTransaction(any(Runnable.class));
     when(listItemDao.getMaxSortPosition("list-1", "store-1")).thenReturn(4);
@@ -112,9 +107,8 @@ public final class CaptureRepositoryImplTest {
     ListItem b = reviewedItem("i2", "store-1", "b");
     txRepository.saveReviewed("cap-1", List.of(a, b), 1000L);
 
-    org.mockito.ArgumentCaptor<ListItemEntity> captor =
-        org.mockito.ArgumentCaptor.forClass(ListItemEntity.class);
-    org.mockito.Mockito.verify(listItemDao, org.mockito.Mockito.times(2)).insert(captor.capture());
+    ArgumentCaptor<ListItemEntity> captor = ArgumentCaptor.forClass(ListItemEntity.class);
+    Mockito.verify(listItemDao, Mockito.times(2)).insert(captor.capture());
     assertEquals(5, captor.getAllValues().get(0).sortPosition);
     assertEquals(6, captor.getAllValues().get(1).sortPosition);
   }
@@ -172,6 +166,12 @@ public final class CaptureRepositoryImplTest {
         NotFoundException.class, () -> repository.updateDraft("missing", "draft-json", null));
   }
 
+  private static Object runInTransaction(InvocationOnMock invocation) {
+    Runnable body = invocation.getArgument(0);
+    body.run();
+    return null;
+  }
+
   private static CaptureRepositoryImpl repository(
       FastShopprDatabase database, CaptureSessionDao captureDao, ListItemDao listItemDao) {
     return new CaptureRepositoryImpl(
@@ -193,7 +193,7 @@ public final class CaptureRepositoryImplTest {
         null,
         null,
         null,
-        com.fastshoppr.app.domain.model.LookupStatus.PENDING,
+        LookupStatus.PENDING,
         null,
         null,
         ItemSource.CAMERA_OCR,

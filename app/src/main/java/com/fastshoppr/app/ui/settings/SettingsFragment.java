@@ -19,6 +19,7 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
@@ -27,6 +28,7 @@ import com.fastshoppr.app.databinding.FragmentSettingsBinding;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
+import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.StoreBrandLabel;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.google.android.material.button.MaterialButton;
@@ -87,56 +89,51 @@ public final class SettingsFragment extends Fragment {
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
     viewModel
         .getStoreMessageEvent()
-        .observe(
-            getViewLifecycleOwner(),
-            event -> {
-              SettingsViewModel.StoreMessage message = event.getContentIfNotHandled();
-              if (message == null || binding == null) {
-                return;
-              }
-              int messageRes =
-                  message == SettingsViewModel.StoreMessage.STORE_CLEAR_FAILED
-                      ? R.string.settings_store_clear_failed_message
-                      : R.string.settings_store_removed_message;
-              Snackbar.make(binding.getRoot(), messageRes, Snackbar.LENGTH_LONG).show();
-            });
+        .observe(getViewLifecycleOwner(), this::handleStoreMessageEvent);
     viewModel
         .getInkModelDeleteEvent()
-        .observe(
-            getViewLifecycleOwner(),
-            event -> {
-              Boolean success = event.getContentIfNotHandled();
-              if (success == null || binding == null) {
-                return;
-              }
-              Snackbar.make(
-                      binding.getRoot(),
-                      success
-                          ? R.string.settings_ink_model_delete_success
-                          : R.string.settings_ink_model_delete_failed,
-                      Snackbar.LENGTH_LONG)
-                  .show();
-            });
-    viewModel
-        .getDeleteEvent()
-        .observe(
-            getViewLifecycleOwner(),
-            event -> {
-              Boolean success = event.getContentIfNotHandled();
-              if (success == null || binding == null) {
-                return;
-              }
-              if (success) {
-                Navigation.findNavController(binding.getRoot()).popBackStack();
-              } else {
-                Snackbar.make(
-                        binding.getRoot(),
-                        R.string.settings_delete_all_failed,
-                        Snackbar.LENGTH_LONG)
-                    .show();
-              }
-            });
+        .observe(getViewLifecycleOwner(), this::handleInkModelDeleteEvent);
+    viewModel.getDeleteEvent().observe(getViewLifecycleOwner(), this::handleDeleteEvent);
     viewModel.load();
+  }
+
+  private void handleStoreMessageEvent(SingleEvent<SettingsViewModel.StoreMessage> event) {
+    SettingsViewModel.StoreMessage message = event.getContentIfNotHandled();
+    if (message == null || binding == null) {
+      return;
+    }
+    int messageRes =
+        message == SettingsViewModel.StoreMessage.STORE_CLEAR_FAILED
+            ? R.string.settings_store_clear_failed_message
+            : R.string.settings_store_removed_message;
+    Snackbar.make(binding.getRoot(), messageRes, Snackbar.LENGTH_LONG).show();
+  }
+
+  private void handleInkModelDeleteEvent(SingleEvent<Boolean> event) {
+    Boolean success = event.getContentIfNotHandled();
+    if (success == null || binding == null) {
+      return;
+    }
+    Snackbar.make(
+            binding.getRoot(),
+            success
+                ? R.string.settings_ink_model_delete_success
+                : R.string.settings_ink_model_delete_failed,
+            Snackbar.LENGTH_LONG)
+        .show();
+  }
+
+  private void handleDeleteEvent(SingleEvent<Boolean> event) {
+    Boolean success = event.getContentIfNotHandled();
+    if (success == null || binding == null) {
+      return;
+    }
+    if (success) {
+      Navigation.findNavController(binding.getRoot()).popBackStack();
+    } else {
+      Snackbar.make(binding.getRoot(), R.string.settings_delete_all_failed, Snackbar.LENGTH_LONG)
+          .show();
+    }
   }
 
   @Override
@@ -180,25 +177,27 @@ public final class SettingsFragment extends Fragment {
       options.addView(option);
       brandByOption.put(option.getId(), brands.get(index));
     }
-    androidx.appcompat.app.AlertDialog dialog =
+    AlertDialog dialog =
         new MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.settings_store_forget_title)
             .setView(dialogView)
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(
                 R.string.settings_store_remove,
-                (selectedDialog, which) -> {
-                  StoreBrand brand = brandByOption.get(options.getCheckedRadioButtonId());
-                  if (brand != null) {
-                    viewModel.forgetStore(brand);
-                  }
-                })
+                (selectedDialog, which) -> forgetSelectedStore(brandByOption, options))
             .show();
     if (!brands.isEmpty()) {
       int firstId = options.getChildAt(0).getId();
       options.check(firstId);
     }
-    dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+  }
+
+  private void forgetSelectedStore(Map<Integer, StoreBrand> brandByOption, RadioGroup options) {
+    StoreBrand brand = brandByOption.get(options.getCheckedRadioButtonId());
+    if (brand != null) {
+      viewModel.forgetStore(brand);
+    }
   }
 
   private void confirmDeleteAllData() {

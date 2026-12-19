@@ -15,6 +15,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.model.AisleSignCandidate;
+import com.fastshoppr.app.domain.model.RecognizedLine;
 import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.ImageTextRecognitionRepository;
 import com.fastshoppr.app.domain.usecase.CaptureAisleSignsUseCase;
@@ -93,28 +94,29 @@ public final class AisleSignCaptureViewModel extends ViewModel {
     recognitionRepository
         .recognize(path)
         .whenCompleteAsync(
-            (lines, error) -> {
-              if (request != generation) {
-                imageStore.delete(path);
-                return;
-              }
-              if (error != null) {
-                imageStore.delete(path);
-                imagePath = null;
-                state.postValue(new UiState(List.of(), false, false, Error.OCR_FAILED));
-                return;
-              }
-              List<AisleSignCandidate> candidates =
-                  captureSigns.execute(lines == null ? List.of() : lines);
-              if (candidates.isEmpty()) {
-                imageStore.delete(path);
-                imagePath = null;
-                state.postValue(new UiState(List.of(), false, false, Error.EMPTY_OCR));
-                return;
-              }
-              state.postValue(new UiState(candidates, false, false, null));
-            },
-            executor);
+            (lines, error) -> handleRecognitionResult(request, path, lines, error), executor);
+  }
+
+  private void handleRecognitionResult(
+      long request, String path, List<RecognizedLine> lines, Throwable error) {
+    if (request != generation) {
+      imageStore.delete(path);
+      return;
+    }
+    if (error != null) {
+      imageStore.delete(path);
+      imagePath = null;
+      state.postValue(new UiState(List.of(), false, false, Error.OCR_FAILED));
+      return;
+    }
+    List<AisleSignCandidate> candidates = captureSigns.execute(lines == null ? List.of() : lines);
+    if (candidates.isEmpty()) {
+      imageStore.delete(path);
+      imagePath = null;
+      state.postValue(new UiState(List.of(), false, false, Error.EMPTY_OCR));
+      return;
+    }
+    state.postValue(new UiState(candidates, false, false, null));
   }
 
   public void save(List<SaveAisleSignsUseCase.AisleSignCandidateDraft> drafts) {
@@ -131,20 +133,21 @@ public final class AisleSignCaptureViewModel extends ViewModel {
       return;
     }
     state.postValue(new UiState(currentCandidates(), false, true, null));
-    executor.execute(
-        () -> {
-          try {
-            saveSigns.execute(storeId, drafts);
-            discardCurrentImage();
-            state.postValue(new UiState(List.of(), false, false, null));
-            finishedEvent.postValue(new SingleEvent<>(true));
-          } catch (RuntimeException error) {
-            state.postValue(new UiState(currentCandidates(), false, false, Error.SAVE_FAILED));
-            finishedEvent.postValue(new SingleEvent<>(false));
-          } finally {
-            saving.set(false);
-          }
-        });
+    executor.execute(() -> executeSave(drafts));
+  }
+
+  private void executeSave(List<SaveAisleSignsUseCase.AisleSignCandidateDraft> drafts) {
+    try {
+      saveSigns.execute(storeId, drafts);
+      discardCurrentImage();
+      state.postValue(new UiState(List.of(), false, false, null));
+      finishedEvent.postValue(new SingleEvent<>(true));
+    } catch (RuntimeException error) {
+      state.postValue(new UiState(currentCandidates(), false, false, Error.SAVE_FAILED));
+      finishedEvent.postValue(new SingleEvent<>(false));
+    } finally {
+      saving.set(false);
+    }
   }
 
   public void discard() {

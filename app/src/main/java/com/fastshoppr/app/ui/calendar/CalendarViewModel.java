@@ -98,11 +98,12 @@ public final class CalendarViewModel extends ViewModel {
     monthRegistration =
         listRepository
             .observeActiveSummariesInRange(start, end)
-            .subscribe(
-                summaries -> {
-                  monthSummaries = summaries == null ? List.of() : summaries;
-                  rebuild();
-                });
+            .subscribe(summaries -> onMonthSummariesChanged(summaries));
+    rebuild();
+  }
+
+  private void onMonthSummariesChanged(List<ShoppingListSummary> summaries) {
+    monthSummaries = summaries == null ? List.of() : summaries;
     rebuild();
   }
 
@@ -115,11 +116,12 @@ public final class CalendarViewModel extends ViewModel {
     upcomingRegistration =
         listRepository
             .observeActiveSummariesInRange(start, end)
-            .subscribe(
-                summaries -> {
-                  upcomingSummaries = summaries == null ? List.of() : summaries;
-                  rebuild();
-                });
+            .subscribe(summaries -> onUpcomingSummariesChanged(summaries));
+  }
+
+  private void onUpcomingSummariesChanged(List<ShoppingListSummary> summaries) {
+    upcomingSummaries = summaries == null ? List.of() : summaries;
+    rebuild();
   }
 
   private void rebuild() {

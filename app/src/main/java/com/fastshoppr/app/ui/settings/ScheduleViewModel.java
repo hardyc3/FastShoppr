@@ -40,6 +40,10 @@ public final class ScheduleViewModel extends ViewModel {
   private static final PlatformPermission PERMISSION = PlatformPermission.POST_NOTIFICATIONS;
   private static final String KEY_PERMISSION_PREVIOUSLY_REQUESTED = "schedulePermissionRequested";
   private static final String KEY_RATIONALE_ACKNOWLEDGED = "scheduleRationaleAcknowledged";
+  static final String MESSAGE_DISABLED = "disabled";
+  static final String MESSAGE_FAILED = "failed";
+  static final String MESSAGE_CONFLICT = "conflict";
+  static final String MESSAGE_SAVED = "saved";
 
   public static final class SaveEvent {
     public final boolean success;
@@ -176,23 +180,24 @@ public final class ScheduleViewModel extends ViewModel {
   }
 
   public void load() {
-    executor.execute(
-        () -> {
-          ShoppingSchedule active = scheduleRepository.getActive();
-          if (active == null) {
-            state.postValue(
-                new ScheduleUiState(false, 1, IntervalUnit.WEEKS, defaultNextDate(), false, null));
-          } else {
-            state.postValue(
-                new ScheduleUiState(
-                    active.isEnabled(),
-                    active.getIntervalValue(),
-                    active.getIntervalUnit(),
-                    active.getNextShoppingDate(),
-                    active.isNotifyOnCreate(),
-                    null));
-          }
-        });
+    executor.execute(this::loadFromRepository);
+  }
+
+  private void loadFromRepository() {
+    ShoppingSchedule active = scheduleRepository.getActive();
+    if (active == null) {
+      state.postValue(
+          new ScheduleUiState(false, 1, IntervalUnit.WEEKS, defaultNextDate(), false, null));
+    } else {
+      state.postValue(
+          new ScheduleUiState(
+              active.isEnabled(),
+              active.getIntervalValue(),
+              active.getIntervalUnit(),
+              active.getNextShoppingDate(),
+              active.isNotifyOnCreate(),
+              null));
+    }
   }
 
   /** Stores the form decision in the ViewModel and asks for permission only when required. */
@@ -231,62 +236,62 @@ public final class ScheduleViewModel extends ViewModel {
   }
 
   private void commit(PendingSave request) {
-    executor.execute(
-        () -> {
-          try {
-            ShoppingSchedule active = scheduleRepository.getActive();
-            if (!request.enabled()) {
-              if (active != null) {
-                ShoppingSchedule disabled =
-                    new ShoppingSchedule(
-                        active.getId(),
-                        active.getIntervalValue(),
-                        active.getIntervalUnit(),
-                        active.getNextShoppingDate(),
-                        false,
-                        active.isNotifyOnCreate(),
-                        active.getLastCreatedDate(),
-                        active.getCreatedAt(),
-                        clock.nowMillis());
-                scheduleRepository.update(disabled);
-              }
-              events.postValue(new SaveEvent(true, "disabled", false, null));
-              load();
-              return;
-            }
-            createScheduleUseCase
-                .create(
-                    request.intervalValue(),
-                    request.unit(),
-                    request.date(),
-                    request.notifyOnCreate(),
-                    request.conflictAction())
-                .whenComplete(
-                    (result, createError) -> {
-                      if (createError != null) {
-                        events.postValue(
-                            new SaveEvent(
-                                false,
-                                createError.getMessage() == null
-                                    ? "failed"
-                                    : createError.getMessage(),
-                                false,
-                                null));
-                        return;
-                      }
-                      if (result instanceof CreateScheduleResult.DecisionRequired dr) {
-                        events.postValue(new SaveEvent(false, "conflict", true, dr.existing()));
-                        return;
-                      }
-                      scheduleWorkerScheduler.enqueueImmediateCheck();
-                      events.postValue(new SaveEvent(true, "saved", false, null));
-                      load();
-                    });
-          } catch (Exception e) {
-            events.postValue(
-                new SaveEvent(
-                    false, e.getMessage() == null ? "failed" : e.getMessage(), false, null));
-          }
-        });
+    executor.execute(() -> commitInBackground(request));
+  }
+
+  private void commitInBackground(PendingSave request) {
+    try {
+      ShoppingSchedule active = scheduleRepository.getActive();
+      if (!request.enabled()) {
+        if (active != null) {
+          ShoppingSchedule disabled =
+              new ShoppingSchedule(
+                  active.getId(),
+                  active.getIntervalValue(),
+                  active.getIntervalUnit(),
+                  active.getNextShoppingDate(),
+                  false,
+                  active.isNotifyOnCreate(),
+                  active.getLastCreatedDate(),
+                  active.getCreatedAt(),
+                  clock.nowMillis());
+          scheduleRepository.update(disabled);
+        }
+        events.postValue(new SaveEvent(true, MESSAGE_DISABLED, false, null));
+        load();
+        return;
+      }
+      createScheduleUseCase
+          .create(
+              request.intervalValue(),
+              request.unit(),
+              request.date(),
+              request.notifyOnCreate(),
+              request.conflictAction())
+          .whenComplete(this::handleCreateResult);
+    } catch (Exception e) {
+      events.postValue(
+          new SaveEvent(
+              false, e.getMessage() == null ? MESSAGE_FAILED : e.getMessage(), false, null));
+    }
+  }
+
+  private void handleCreateResult(CreateScheduleResult result, Throwable createError) {
+    if (createError != null) {
+      events.postValue(
+          new SaveEvent(
+              false,
+              createError.getMessage() == null ? MESSAGE_FAILED : createError.getMessage(),
+              false,
+              null));
+      return;
+    }
+    if (result instanceof CreateScheduleResult.DecisionRequired dr) {
+      events.postValue(new SaveEvent(false, MESSAGE_CONFLICT, true, dr.existing()));
+      return;
+    }
+    scheduleWorkerScheduler.enqueueImmediateCheck();
+    events.postValue(new SaveEvent(true, MESSAGE_SAVED, false, null));
+    load();
   }
 }

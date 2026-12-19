@@ -39,6 +39,7 @@ import java.util.function.Consumer;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.invocation.InvocationOnMock;
 
 public final class SettingsViewModelTest {
 
@@ -135,12 +136,7 @@ public final class SettingsViewModelTest {
         .thenReturn(CompletableFuture.completedFuture(new AiAvailability.Downloadable()));
     CompletableFuture<Void> download = new CompletableFuture<>();
     when(cleanerCoordinator.downloadModel(any()))
-        .thenAnswer(
-            invocation -> {
-              Consumer<Long> progress = invocation.getArgument(0);
-              progress.accept(2_048L);
-              return download;
-            });
+        .thenAnswer(invocation -> answerDownloadModel(invocation, download));
     viewModel.load();
 
     viewModel.downloadModel();
@@ -260,6 +256,13 @@ public final class SettingsViewModelTest {
     viewModel.deleteAllData();
 
     assertFalse(viewModel.getDeleteEvent().getValue().getContentIfNotHandled());
+  }
+
+  private static CompletableFuture<Void> answerDownloadModel(
+      InvocationOnMock invocation, CompletableFuture<Void> download) {
+    Consumer<Long> progress = invocation.getArgument(0);
+    progress.accept(2_048L);
+    return download;
   }
 
   private void assertMapped(AiAvailability availability, SettingsViewModel.AiStatus expected) {

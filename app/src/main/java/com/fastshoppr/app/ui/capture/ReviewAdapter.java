@@ -119,39 +119,36 @@ final class ReviewAdapter
       confidenceText = binding.confidenceText;
       storeButton = binding.storeButton;
       dateButton = binding.dateButton;
-      checkBox.setOnCheckedChangeListener(
-          (button, checked) -> {
-            int position = getBindingAdapterPosition();
-            if (position != RecyclerView.NO_POSITION) {
-              listener.onLineSelected(position, checked);
-            }
-          });
-      storeButton.setOnClickListener(
-          v -> {
-            int position = getBindingAdapterPosition();
-            if (position != RecyclerView.NO_POSITION) {
-              listener.onStoreClicked(position);
-            }
-          });
-      dateButton.setOnClickListener(
-          v -> {
-            int position = getBindingAdapterPosition();
-            if (position != RecyclerView.NO_POSITION) {
-              listener.onDateClicked(position);
-            }
-          });
+      checkBox.setOnCheckedChangeListener((button, checked) -> handleCheckedChanged(checked));
+      storeButton.setOnClickListener(v -> handleStoreClicked());
+      dateButton.setOnClickListener(v -> handleDateClicked());
+    }
+
+    private void handleCheckedChanged(boolean checked) {
+      int position = getBindingAdapterPosition();
+      if (position != RecyclerView.NO_POSITION) {
+        listener.onLineSelected(position, checked);
+      }
+    }
+
+    private void handleStoreClicked() {
+      int position = getBindingAdapterPosition();
+      if (position != RecyclerView.NO_POSITION) {
+        listener.onStoreClicked(position);
+      }
+    }
+
+    private void handleDateClicked() {
+      int position = getBindingAdapterPosition();
+      if (position != RecyclerView.NO_POSITION) {
+        listener.onDateClicked(position);
+      }
     }
 
     private void bind(ReviewViewModel.ReviewLine line) {
       checkBox.setOnCheckedChangeListener(null);
       checkBox.setChecked(line.isSelected());
-      checkBox.setOnCheckedChangeListener(
-          (button, checked) -> {
-            int position = getBindingAdapterPosition();
-            if (position != RecyclerView.NO_POSITION) {
-              listener.onLineSelected(position, checked);
-            }
-          });
+      checkBox.setOnCheckedChangeListener((button, checked) -> handleCheckedChanged(checked));
       bindText(line);
       bindConfidence(line);
       bindDisplayName(line);

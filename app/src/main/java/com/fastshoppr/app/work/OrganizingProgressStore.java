@@ -13,8 +13,11 @@ package com.fastshoppr.app.work;
 import androidx.annotation.Nullable;
 import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.observation.Observable;
+import com.fastshoppr.app.domain.observation.Registration;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -33,12 +36,14 @@ public final class OrganizingProgressStore {
   public OrganizingProgressStore() {}
 
   public Observable<OrganizingProgress> observe(String listId) {
-    return observer -> {
-      Subscription subscription = new Subscription(listId, observer);
-      subscriptions.add(subscription);
-      observer.accept(current(listId));
-      return () -> subscriptions.remove(subscription);
-    };
+    return observer -> subscribe(listId, observer);
+  }
+
+  private Registration subscribe(String listId, Consumer<OrganizingProgress> observer) {
+    Subscription subscription = new Subscription(listId, observer);
+    subscriptions.add(subscription);
+    observer.accept(current(listId));
+    return () -> subscriptions.remove(subscription);
   }
 
   /**
@@ -98,8 +103,8 @@ public final class OrganizingProgressStore {
   private record Subscription(String listId, Consumer<OrganizingProgress> observer) {}
 
   private static final class ListIds {
-    private static java.util.Set<String> of(CopyOnWriteArrayList<Subscription> subscriptions) {
-      java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+    private static Set<String> of(CopyOnWriteArrayList<Subscription> subscriptions) {
+      Set<String> ids = new LinkedHashSet<>();
       for (Subscription subscription : subscriptions) {
         ids.add(subscription.listId);
       }

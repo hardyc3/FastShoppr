@@ -35,6 +35,8 @@ import com.fastshoppr.app.domain.model.RecognizedLine;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
+import com.fastshoppr.app.domain.observation.Observable;
+import com.fastshoppr.app.domain.observation.Registration;
 import com.fastshoppr.app.domain.port.CaptureImageStorage;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
 import com.fastshoppr.app.domain.repository.InkRecognitionRepository;
@@ -42,20 +44,27 @@ import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
+import com.fastshoppr.app.domain.usecase.DeleteAllDataUseCase;
+import com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase;
+import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.SaveReviewedItemsUseCase;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.ui.navigation.NavArguments;
+import com.fastshoppr.app.ui.settings.SettingsViewModel;
 import com.fastshoppr.app.work.OrganizingScheduler;
 import com.google.gson.Gson;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.Mockito;
 
 /**
  * End-to-end draft persistence across the handwriting and review screens, using a fake repository
@@ -218,24 +227,21 @@ public final class HandwritingDraftRoundTripTest {
 
   @Test
   public void inkModelDeletionReportsResultAndLeavesSettingsUsable() {
-    com.fastshoppr.app.domain.usecase.DeleteAllDataUseCase deleteAllData =
-        mock(com.fastshoppr.app.domain.usecase.DeleteAllDataUseCase.class);
-    com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase forgetStore =
-        mock(com.fastshoppr.app.domain.usecase.ForgetSelectedStoreUseCase.class);
-    com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase getStores =
-        mock(com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase.class);
-    org.mockito.Mockito.when(getStores.execute()).thenReturn(java.util.Collections.emptyMap());
+    DeleteAllDataUseCase deleteAllData = mock(DeleteAllDataUseCase.class);
+    ForgetSelectedStoreUseCase forgetStore = mock(ForgetSelectedStoreUseCase.class);
+    GetSelectedStoresUseCase getStores = mock(GetSelectedStoresUseCase.class);
+    Mockito.when(getStores.execute()).thenReturn(Collections.emptyMap());
     FakeInkRecognitionRepository ink = new FakeInkRecognitionRepository();
     ink.deferDeletion();
-    com.fastshoppr.app.ui.settings.SettingsViewModel viewModel =
-        new com.fastshoppr.app.ui.settings.SettingsViewModel(
+    SettingsViewModel viewModel =
+        new SettingsViewModel(
             settingsRepository,
-            mock(com.fastshoppr.app.domain.ai.ItemNameCleanerCoordinator.class),
+            mock(ItemNameCleanerCoordinator.class),
             deleteAllData,
             forgetStore,
             getStores,
             ink,
-            new com.fastshoppr.app.testing.DirectExecutorService());
+            new DirectExecutorService());
 
     List<Boolean> results = new ArrayList<>();
     viewModel
@@ -246,14 +252,14 @@ public final class HandwritingDraftRoundTripTest {
 
     assertTrue(ink.deleteCalled);
     assertEquals(
-        com.fastshoppr.app.ui.settings.SettingsViewModel.InkModelDeleteStatus.DELETING,
+        SettingsViewModel.InkModelDeleteStatus.DELETING,
         viewModel.getState().getValue().getInkModelDeleteStatus());
 
     ink.finishDeletion();
 
     assertEquals(List.of(Boolean.TRUE), results);
     assertEquals(
-        com.fastshoppr.app.ui.settings.SettingsViewModel.InkModelDeleteStatus.DELETED,
+        SettingsViewModel.InkModelDeleteStatus.DELETED,
         viewModel.getState().getValue().getInkModelDeleteStatus());
 
     viewModel.setAiCleanupEnabled(true);
@@ -332,12 +338,13 @@ public final class HandwritingDraftRoundTripTest {
     }
 
     @Override
-    public com.fastshoppr.app.domain.observation.Observable<List<CaptureSession>> observeByList(
-        String listId) {
-      return observer -> {
-        observer.accept(List.of());
-        return () -> {};
-      };
+    public Observable<List<CaptureSession>> observeByList(String listId) {
+      return InMemoryCaptureRepository::observeEmpty;
+    }
+
+    private static Registration observeEmpty(Consumer<List<CaptureSession>> observer) {
+      observer.accept(List.of());
+      return () -> {};
     }
 
     @Override

@@ -15,6 +15,9 @@ import static org.junit.Assert.fail;
 
 import android.os.Bundle;
 import android.os.SystemClock;
+import androidx.fragment.app.Fragment;
+import androidx.navigation.NavController;
+import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.core.app.ActivityScenario;
@@ -31,6 +34,7 @@ import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import dagger.hilt.android.testing.HiltAndroidRule;
 import dagger.hilt.android.testing.HiltAndroidTest;
+import java.io.IOException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.inject.Inject;
@@ -111,7 +115,7 @@ public final class LargeListInstrumentationTest {
       if (sqlite != null) {
         try {
           sqlite.close();
-        } catch (java.io.IOException ignored) {
+        } catch (IOException ignored) {
         }
       }
     }
@@ -141,9 +145,7 @@ public final class LargeListInstrumentationTest {
             activity ->
                 currentDescription.set(
                     activity.findViewById(R.id.sort_toggle_button).getContentDescription()));
-        if (currentDescription.get() {
-          != null
-        }
+        if (currentDescription.get() != null
             && !currentDescription.get().equals(initialDescription.get())) {
           updatedDescription = currentDescription.get();
           break;
@@ -155,25 +157,27 @@ public final class LargeListInstrumentationTest {
       assertTrue("sort toggle did not change direction", updatedDescription != null);
       assertTrue("sort toggle took " + elapsed + " ms", elapsed < 1_000L);
       waitForRows(scenario);
-      scenario.onActivity(
-          activity -> {
-            RecyclerView view = activity.findViewById(R.id.list_detail_recycler);
-            view.scrollToPosition(ITEM_COUNT);
-          });
+      scenario.onActivity(activity -> scrollRecyclerToPosition(activity, ITEM_COUNT));
     }
   }
 
   private static void navigate(
       ActivityScenario<MainActivity> scenario, int destinationId, Bundle args) {
-    scenario.onActivity(
-        activity -> {
-          androidx.fragment.app.Fragment host =
-              activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
-          assertTrue(host instanceof androidx.navigation.fragment.NavHostFragment);
-          androidx.navigation.NavController navController =
-              ((androidx.navigation.fragment.NavHostFragment) host).getNavController();
-          navController.navigate(destinationId, args);
-        });
+    scenario.onActivity(activity -> navigateActivity(activity, destinationId, args));
+  }
+
+  private static void navigateActivity(
+      MainActivity activity, int destinationId, Bundle args) {
+    Fragment host =
+        activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    assertTrue(host instanceof NavHostFragment);
+    NavController navController = ((NavHostFragment) host).getNavController();
+    navController.navigate(destinationId, args);
+  }
+
+  private static void scrollRecyclerToPosition(MainActivity activity, int position) {
+    RecyclerView view = activity.findViewById(R.id.list_detail_recycler);
+    view.scrollToPosition(position);
   }
 
   private static void waitForRows(ActivityScenario<MainActivity> scenario) {
@@ -189,14 +193,15 @@ public final class LargeListInstrumentationTest {
 
   private static int adapterItemCount(ActivityScenario<MainActivity> scenario) {
     AtomicInteger count = new AtomicInteger(-1);
-    scenario.onActivity(
-        activity -> {
-          RecyclerView recycler = activity.findViewById(R.id.list_detail_recycler);
-          count.set(
-              recycler == null || recycler.getAdapter() == null
-                  ? -1
-                  : recycler.getAdapter().getItemCount());
-        });
+    scenario.onActivity(activity -> updateAdapterItemCount(activity, count));
     return count.get();
+  }
+
+  private static void updateAdapterItemCount(MainActivity activity, AtomicInteger count) {
+    RecyclerView recycler = activity.findViewById(R.id.list_detail_recycler);
+    count.set(
+        recycler == null || recycler.getAdapter() == null
+            ? -1
+            : recycler.getAdapter().getItemCount());
   }
 }

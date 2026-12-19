@@ -67,17 +67,16 @@ public final class TypedCaptureViewModel extends ViewModel {
       return;
     }
     state.setValue(new TypedCaptureUiState(true));
-    createTypedCaptureUseCase
-        .create(listId, typedText)
-        .whenComplete(
-            (captureId, error) -> {
-              state.postValue(new TypedCaptureUiState(false));
-              if (error != null || captureId == null) {
-                postEvent(new TypedCaptureUiEvent.ShowError(UiError.SAVE_FAILED));
-                return;
-              }
-              postEvent(new TypedCaptureUiEvent.NavigateToReview(captureId));
-            });
+    createTypedCaptureUseCase.create(listId, typedText).whenComplete(this::handleCaptureComplete);
+  }
+
+  private void handleCaptureComplete(String captureId, Throwable error) {
+    state.postValue(new TypedCaptureUiState(false));
+    if (error != null || captureId == null) {
+      postEvent(new TypedCaptureUiEvent.ShowError(UiError.SAVE_FAILED));
+      return;
+    }
+    postEvent(new TypedCaptureUiEvent.NavigateToReview(captureId));
   }
 
   private void postEvent(TypedCaptureUiEvent event) {

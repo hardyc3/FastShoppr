@@ -33,28 +33,28 @@ public final class AdvanceScheduleUseCase {
   }
 
   public CompletableFuture<ShoppingSchedule> advance(String scheduleId) {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          ShoppingSchedule schedule = scheduleRepository.getById(scheduleId);
-          LocalDate nextDate =
-              switch (schedule.getIntervalUnit()) {
-                case DAYS -> schedule.getNextShoppingDate().plusDays(schedule.getIntervalValue());
-                case WEEKS -> schedule.getNextShoppingDate().plusWeeks(schedule.getIntervalValue());
-              };
-          ShoppingSchedule advanced =
-              new ShoppingSchedule(
-                  schedule.getId(),
-                  schedule.getIntervalValue(),
-                  schedule.getIntervalUnit(),
-                  nextDate,
-                  schedule.isEnabled(),
-                  schedule.isNotifyOnCreate(),
-                  schedule.getNextShoppingDate(),
-                  schedule.getCreatedAt(),
-                  clock.nowMillis());
-          scheduleRepository.update(advanced);
-          return advanced;
-        },
-        executor);
+    return CompletableFuture.supplyAsync(() -> advanceNow(scheduleId), executor);
+  }
+
+  private ShoppingSchedule advanceNow(String scheduleId) {
+    ShoppingSchedule schedule = scheduleRepository.getById(scheduleId);
+    LocalDate nextDate =
+        switch (schedule.getIntervalUnit()) {
+          case DAYS -> schedule.getNextShoppingDate().plusDays(schedule.getIntervalValue());
+          case WEEKS -> schedule.getNextShoppingDate().plusWeeks(schedule.getIntervalValue());
+        };
+    ShoppingSchedule advanced =
+        new ShoppingSchedule(
+            schedule.getId(),
+            schedule.getIntervalValue(),
+            schedule.getIntervalUnit(),
+            nextDate,
+            schedule.isEnabled(),
+            schedule.isNotifyOnCreate(),
+            schedule.getNextShoppingDate(),
+            schedule.getCreatedAt(),
+            clock.nowMillis());
+    scheduleRepository.update(advanced);
+    return advanced;
   }
 }

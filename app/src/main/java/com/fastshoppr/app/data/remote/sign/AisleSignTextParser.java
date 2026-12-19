@@ -16,6 +16,7 @@ import com.fastshoppr.app.domain.port.AisleSignOcrParser;
 import com.fastshoppr.app.domain.text.TextNormalizer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
@@ -62,7 +63,7 @@ public final class AisleSignTextParser implements AisleSignOcrParser {
     Matcher leading = LEADING_AISLE.matcher(cleaned);
     Matcher aisleMatcher = labelled.find() ? labelled : (leading.find() ? leading : null);
     if (aisleMatcher != null) {
-      String aisle = aisleMatcher.group(1).toUpperCase(java.util.Locale.US);
+      String aisle = aisleMatcher.group(1).toUpperCase(Locale.US);
       String remaining =
           (cleaned.substring(0, aisleMatcher.start()) + " " + cleaned.substring(aisleMatcher.end()))
               .trim();

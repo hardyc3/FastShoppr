@@ -22,7 +22,6 @@ public final class NavArguments {
   public static final String BRAND = "brand";
   public static final String STORE_ID = "storeId";
 
-  public static final String PLACEHOLDER_LIST_ID = "placeholder-list";
   public static final String PLACEHOLDER_CAPTURE_ID = "placeholder-capture";
 
   private NavArguments() {}

@@ -18,9 +18,11 @@ import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -44,6 +46,8 @@ import java.util.List;
 /** Shows a retailer's public locator and saves the branch the user confirms. */
 @AndroidEntryPoint
 public final class BranchPickerFragment extends Fragment {
+
+  private static final String ABOUT_BLANK = "about:blank";
 
   private FragmentBranchPickerBinding binding;
   private BranchPickerViewModel viewModel;
@@ -83,17 +87,16 @@ public final class BranchPickerFragment extends Fragment {
     binding.branchBrandSpinner.setAdapter(adapter);
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
     binding.branchBrandSpinner.setOnItemSelectedListener(
-        new android.widget.AdapterView.OnItemSelectedListener() {
+        new AdapterView.OnItemSelectedListener() {
           @Override
-          public void onItemSelected(
-              android.widget.AdapterView<?> parent, View itemView, int position, long id) {
+          public void onItemSelected(AdapterView<?> parent, View itemView, int position, long id) {
             if (position >= 0 && position < brands.size()) {
               viewModel.selectBrand(brands.get(position));
             }
           }
 
           @Override
-          public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+          public void onNothingSelected(AdapterView<?> parent) {}
         });
 
     configureWebView();
@@ -143,7 +146,7 @@ public final class BranchPickerFragment extends Fragment {
 
           @Override
           public void onReceivedHttpError(
-              WebView view, WebResourceRequest request, android.webkit.WebResourceResponse error) {
+              WebView view, WebResourceRequest request, WebResourceResponse error) {
             if (request != null && request.isForMainFrame() && error != null) {
               int code = error.getStatusCode();
               if (code == 403 || code == 429 || code == 503) {
@@ -233,7 +236,7 @@ public final class BranchPickerFragment extends Fragment {
     loadedBrand = null;
     BranchPickerViewModel.PickerState state = currentState;
     if (state == null) {
-      webView.loadUrl("about:blank");
+      webView.loadUrl(ABOUT_BLANK);
       return;
     }
     loadedBrand = state.getBrand();
@@ -260,7 +263,7 @@ public final class BranchPickerFragment extends Fragment {
     if (binding != null) {
       WebView webView = binding.branchPickerWebView;
       webView.stopLoading();
-      webView.loadUrl("about:blank");
+      webView.loadUrl(ABOUT_BLANK);
       webView.clearHistory();
       webView.removeAllViews();
       webView.destroy();

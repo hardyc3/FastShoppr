@@ -26,6 +26,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.fastshoppr.app.data.remote.lookup.RateLimiter;
 import com.fastshoppr.app.data.remote.lookup.StoreLookupSupport;
 import com.fastshoppr.app.domain.error.AppError;
+import com.fastshoppr.app.domain.lookup.LookupCandidatesCodec;
 import com.fastshoppr.app.domain.lookup.StoreLookupRequest;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.lookup.StoreLookupService;
@@ -58,6 +59,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -374,8 +376,7 @@ public class AisleLookupRepositoryImplTest {
 
     assertEquals(LookupStatus.NEEDS_REVIEW, outcome.item.getLookupStatus());
     List<StoreLookupResult.Found> candidates =
-        com.fastshoppr.app.domain.lookup.LookupCandidatesCodec.decode(
-            outcome.item.getMatchCandidatesJson());
+        LookupCandidatesCodec.decode(outcome.item.getMatchCandidatesJson());
     assertEquals(2, candidates.size());
     assertEquals("A2", candidates.get(1).getAisle());
   }
@@ -858,26 +859,32 @@ public class AisleLookupRepositoryImplTest {
 
     @Override
     public Observable<List<ListItem>> observeByList(String listId) {
-      return observer -> {
-        observer.accept(new ArrayList<>(items.values()));
-        return () -> {};
-      };
+      return this::observeItems;
     }
 
     @Override
     public Observable<List<ListItem>> observeByListAndStore(String listId, String storeId) {
-      return observer -> {
-        observer.accept(List.of());
-        return () -> {};
-      };
+      return FakeItemRepository::observeEmptyItems;
     }
 
     @Override
     public Observable<ListItem> observeById(String id) {
-      return observer -> {
-        observer.accept(items.get(id));
-        return () -> {};
-      };
+      return observer -> observeItem(observer, id);
+    }
+
+    private Registration observeItems(Consumer<List<ListItem>> observer) {
+      observer.accept(new ArrayList<>(items.values()));
+      return () -> {};
+    }
+
+    private static Registration observeEmptyItems(Consumer<List<ListItem>> observer) {
+      observer.accept(List.of());
+      return () -> {};
+    }
+
+    private Registration observeItem(Consumer<ListItem> observer, String id) {
+      observer.accept(items.get(id));
+      return () -> {};
     }
 
     @Override
@@ -993,10 +1000,12 @@ public class AisleLookupRepositoryImplTest {
 
     @Override
     public Observable<List<Store>> observeActive() {
-      return observer -> {
-        observer.accept(new ArrayList<>(stores.values()));
-        return () -> {};
-      };
+      return this::observeStores;
+    }
+
+    private Registration observeStores(Consumer<List<Store>> observer) {
+      observer.accept(new ArrayList<>(stores.values()));
+      return () -> {};
     }
 
     @Override

@@ -37,6 +37,7 @@ import com.fastshoppr.app.domain.usecase.MoveItemToDateUseCase;
 import com.fastshoppr.app.domain.usecase.UpdateItemUseCase;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.testing.FakeObservable;
+import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import java.time.LocalDate;
@@ -75,15 +76,7 @@ public final class ItemEditViewModelTest {
     when(itemRepository.observeById("item-1")).thenReturn(itemStream);
     when(storeRepository.observeActive()).thenReturn(storesStream);
     viewModel = createViewModel();
-    viewModel
-        .getEvents()
-        .observeForever(
-            event -> {
-              ItemEditUiEvent content = event.getContentIfNotHandled();
-              if (content != null) {
-                events.add(content);
-              }
-            });
+    viewModel.getEvents().observeForever(this::recordEvent);
   }
 
   @After
@@ -228,6 +221,13 @@ public final class ItemEditViewModelTest {
 
     assertEquals(0, itemStream.subscriberCount());
     assertEquals(0, storesStream.subscriberCount());
+  }
+
+  private void recordEvent(SingleEvent<ItemEditUiEvent> event) {
+    ItemEditUiEvent content = event.getContentIfNotHandled();
+    if (content != null) {
+      events.add(content);
+    }
   }
 
   private ItemEditViewModel createViewModel() {

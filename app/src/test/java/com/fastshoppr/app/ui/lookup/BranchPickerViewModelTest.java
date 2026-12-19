@@ -20,6 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
+import androidx.lifecycle.Observer;
 import androidx.lifecycle.SavedStateHandle;
 import com.fastshoppr.app.data.remote.storelocator.BranchPageExtractor;
 import com.fastshoppr.app.domain.id.IdGenerator;
@@ -36,11 +37,13 @@ import com.fastshoppr.app.testing.DirectExecutorService;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.google.gson.Gson;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 /** Tests the WebView branch-picker state machine without a real WebView or network. */
 public final class BranchPickerViewModelTest {
@@ -155,8 +158,7 @@ public final class BranchPickerViewModelTest {
         branchPageJson("Saved Branch", "42 Federal Blvd", "Denver", "CO", "80211"));
     viewModel.savePendingBranch();
 
-    org.mockito.ArgumentCaptor<NearbyStore> captor =
-        org.mockito.ArgumentCaptor.forClass(NearbyStore.class);
+    ArgumentCaptor<NearbyStore> captor = ArgumentCaptor.forClass(NearbyStore.class);
     verify(saveSelectedStore).execute(captor.capture());
     NearbyStore captured = captor.getValue();
     assertEquals(StoreBrand.WALMART, captured.getBrand());
@@ -250,12 +252,12 @@ public final class BranchPickerViewModelTest {
   }
 
   private static final class RecordingEvents
-      implements androidx.lifecycle.Observer<SingleEvent<BranchPickerViewModel.PickerEvent>> {
+      implements Observer<SingleEvent<BranchPickerViewModel.PickerEvent>> {
 
-    private final List<BranchPage> previews = new java.util.ArrayList<>();
-    private final List<BranchPickerViewModel.PickerMessage> messages = new java.util.ArrayList<>();
-    private final List<StoreBrand> saveCompleted = new java.util.ArrayList<>();
-    private final List<StoreBrand> branchRemoved = new java.util.ArrayList<>();
+    private final List<BranchPage> previews = new ArrayList<>();
+    private final List<BranchPickerViewModel.PickerMessage> messages = new ArrayList<>();
+    private final List<StoreBrand> saveCompleted = new ArrayList<>();
+    private final List<StoreBrand> branchRemoved = new ArrayList<>();
 
     @Override
     public void onChanged(SingleEvent<BranchPickerViewModel.PickerEvent> wrapper) {

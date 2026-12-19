@@ -34,6 +34,9 @@ public final class WalmartAisleExtractor {
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern AISLE_TOKEN =
       Pattern.compile("(?i)\\b(?:aisle|location)\\s*[:#]?\\s*([A-Z0-9-]{1,10})\\b");
+  private static final String KEY_LOCATION = "location";
+  private static final String KEY_LOCATION_UPPER = "Location";
+  private static final String KEY_PRODUCT_LOCATION = "productLocation";
 
   /**
    * Calculates confidence from observable extraction evidence. Higher confidence when extraction
@@ -175,9 +178,9 @@ public final class WalmartAisleExtractor {
       if (dv != null && !dv.isBlank()) {
         out.add(dv.trim());
       }
-      JsonElement locArr = obj.get("productLocation");
+      JsonElement locArr = obj.get(KEY_PRODUCT_LOCATION);
       if (locArr == null) {
-        locArr = obj.get("Location");
+        locArr = obj.get(KEY_LOCATION_UPPER);
       }
       if (locArr != null && locArr.isJsonArray()) {
         for (JsonElement le : locArr.getAsJsonArray()) {
@@ -278,12 +281,12 @@ public final class WalmartAisleExtractor {
       if (locDisplay != null && aisle == null) {
         aisle = locDisplay;
       }
-      JsonElement locArr = obj.get("Location");
+      JsonElement locArr = obj.get(KEY_LOCATION_UPPER);
       if (locArr == null) {
-        locArr = obj.get("location");
+        locArr = obj.get(KEY_LOCATION);
       }
       if (locArr == null) {
-        locArr = obj.get("productLocation");
+        locArr = obj.get(KEY_PRODUCT_LOCATION);
       }
       boolean handledLocation = false;
       if (locArr != null && locArr.isJsonArray()) {
@@ -344,10 +347,7 @@ public final class WalmartAisleExtractor {
       }
 
       for (String key : obj.keySet()) {
-        if (handledLocation
-            && ("Location".equals(key)
-                || "location".equals(key)
-                || "productLocation".equals(key))) {
+        if (handledLocation && isLocationKey(key)) {
           continue;
         }
         collectFromJson(obj.get(key), out);
@@ -360,6 +360,10 @@ public final class WalmartAisleExtractor {
         collectFromJson(e, out);
       }
     }
+  }
+
+  private static boolean isLocationKey(String key) {
+    return KEY_LOCATION.equalsIgnoreCase(key) || KEY_PRODUCT_LOCATION.equalsIgnoreCase(key);
   }
 
   private static String firstString(JsonObject obj, String... keys) {

@@ -24,6 +24,9 @@ import okhttp3.Request;
 public final class NetworkModule {
 
   private static final String USER_AGENT = "FastShoppr/1.0 (Android; aisle lookup)";
+  private static final String USER_AGENT_HEADER = "User-Agent";
+  private static final String ACCEPT_LANGUAGE_HEADER = "Accept-Language";
+  private static final String ACCEPT_LANGUAGE_VALUE = "en-US,en;q=0.9";
 
   private NetworkModule() {}
 
@@ -44,10 +47,10 @@ public final class NetworkModule {
   /** Adds shared headers without overwriting a caller-supplied user agent. */
   static Request withDefaultHeaders(Request request) {
     Request.Builder builder = request.newBuilder();
-    if (request.header("User-Agent") == null) {
-      builder.header("User-Agent", USER_AGENT);
+    if (request.header(USER_AGENT_HEADER) == null) {
+      builder.header(USER_AGENT_HEADER, USER_AGENT);
     }
-    return builder.header("Accept-Language", "en-US,en;q=0.9").build();
+    return builder.header(ACCEPT_LANGUAGE_HEADER, ACCEPT_LANGUAGE_VALUE).build();
   }
 
   public static String userAgent() {

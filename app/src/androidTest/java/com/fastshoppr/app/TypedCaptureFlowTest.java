@@ -69,28 +69,8 @@ public final class TypedCaptureFlowTest {
 
       String[] captureId = new String[1];
       TestWait.waitFor(
-          () ->
-              scenario.onActivity(
-                  activity -> {
-                    NavController controller = controller(activity);
-                    assertNotNull(controller.getCurrentDestination());
-                    assertEquals(R.id.review, controller.getCurrentDestination().getId());
-                    Bundle arguments = controller.getCurrentBackStackEntry().getArguments();
-                    assertNotNull(arguments);
-                    captureId[0] = arguments.getString(NavArguments.CAPTURE_ID);
-                    assertNotNull(captureId[0]);
-                    assertFalse(NavArguments.PLACEHOLDER_CAPTURE_ID.equals(captureId[0]));
-                  }));
-      TestWait.waitFor(
-          () -> {
-            CaptureSession session = captureRepository.getById(captureId[0]);
-            assertEquals(ItemSource.TYPED, session.getSource());
-            List<CapturedLine> lines =
-                captureRepository.decodeDraft(session.getRecognizedLinesJson());
-            assertEquals(2, lines.size());
-            assertEquals("milk", lines.get(0).getText());
-            assertEquals("eggs", lines.get(1).getText());
-          });
+          () -> scenario.onActivity(activity -> assertReviewCaptureId(activity, captureId)));
+      TestWait.waitFor(() -> assertStoredTypedCapture(captureId[0]));
     }
   }
 
@@ -106,13 +86,7 @@ public final class TypedCaptureFlowTest {
     try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
       navigate(scenario, R.id.review, NavArguments.forCapture("typed-flow-cap"));
       TestWait.waitFor(
-          () ->
-              scenario.onActivity(
-                  activity -> {
-                    NavController controller = controller(activity);
-                    assertNotNull(controller.getCurrentDestination());
-                    assertEquals(R.id.review, controller.getCurrentDestination().getId());
-                  }));
+          () -> scenario.onActivity(activity -> assertCurrentDestination(activity, R.id.review)));
       onView(withId(R.id.textField)).check(matches(isDisplayed()));
       onView(withId(R.id.textField)).perform(replaceText("edited milk"));
 
@@ -120,29 +94,57 @@ public final class TypedCaptureFlowTest {
       onView(withId(R.id.btnAddLine)).perform(click());
 
       TestWait.waitFor(
-          () ->
-              scenario.onActivity(
-                  activity -> {
-                    NavController controller = controller(activity);
-                    assertNotNull(controller.getCurrentDestination());
-                    assertEquals(R.id.capture_ink, controller.getCurrentDestination().getId());
-                    Bundle arguments = controller.getCurrentBackStackEntry().getArguments();
-                    assertNotNull(arguments);
-                    assertEquals(listId, arguments.getString(NavArguments.LIST_ID));
-                    assertEquals("typed-flow-cap", arguments.getString(NavArguments.CAPTURE_ID));
-                  }));
-      TestWait.waitFor(
-          () -> {
-            CaptureSession updated = captureRepository.getById("typed-flow-cap");
-            List<CapturedLine> lines =
-                captureRepository.decodeDraft(updated.getRecognizedLinesJson());
-            assertEquals("edited milk", lines.get(0).getText());
-          });
+          () -> scenario.onActivity(activity -> assertCaptureInkDestination(activity, listId)));
+      TestWait.waitFor(this::assertEditedLinePersisted);
     }
   }
 
+  private static void assertReviewCaptureId(MainActivity activity, String[] captureId) {
+    NavController controller = controller(activity);
+    assertNotNull(controller.getCurrentDestination());
+    assertEquals(R.id.review, controller.getCurrentDestination().getId());
+    Bundle arguments = controller.getCurrentBackStackEntry().getArguments();
+    assertNotNull(arguments);
+    captureId[0] = arguments.getString(NavArguments.CAPTURE_ID);
+    assertNotNull(captureId[0]);
+    assertFalse(NavArguments.PLACEHOLDER_CAPTURE_ID.equals(captureId[0]));
+  }
+
+  private void assertStoredTypedCapture(String captureId) {
+    CaptureSession session = captureRepository.getById(captureId);
+    assertEquals(ItemSource.TYPED, session.getSource());
+    List<CapturedLine> lines =
+        captureRepository.decodeDraft(session.getRecognizedLinesJson());
+    assertEquals(2, lines.size());
+    assertEquals("milk", lines.get(0).getText());
+    assertEquals("eggs", lines.get(1).getText());
+  }
+
+  private static void assertCurrentDestination(MainActivity activity, int destinationId) {
+    NavController controller = controller(activity);
+    assertNotNull(controller.getCurrentDestination());
+    assertEquals(destinationId, controller.getCurrentDestination().getId());
+  }
+
+  private static void assertCaptureInkDestination(MainActivity activity, String listId) {
+    NavController controller = controller(activity);
+    assertNotNull(controller.getCurrentDestination());
+    assertEquals(R.id.capture_ink, controller.getCurrentDestination().getId());
+    Bundle arguments = controller.getCurrentBackStackEntry().getArguments();
+    assertNotNull(arguments);
+    assertEquals(listId, arguments.getString(NavArguments.LIST_ID));
+    assertEquals("typed-flow-cap", arguments.getString(NavArguments.CAPTURE_ID));
+  }
+
+  private void assertEditedLinePersisted() {
+    CaptureSession updated = captureRepository.getById("typed-flow-cap");
+    List<CapturedLine> lines =
+        captureRepository.decodeDraft(updated.getRecognizedLinesJson());
+    assertEquals("edited milk", lines.get(0).getText());
+  }
+
   private static void navigate(
-      ActivityScenario<MainActivity> scenario, int destination, android.os.Bundle arguments) {
+      ActivityScenario<MainActivity> scenario, int destination, Bundle arguments) {
     scenario.onActivity(activity -> controller(activity).navigate(destination, arguments));
   }
 

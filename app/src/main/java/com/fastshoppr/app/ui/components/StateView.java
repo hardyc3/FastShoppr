@@ -12,6 +12,7 @@ package com.fastshoppr.app.ui.components;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -25,7 +26,7 @@ public final class StateView extends LinearLayout {
   public StateView(Context context, @Nullable AttributeSet attrs) {
     super(context, attrs);
     setOrientation(VERTICAL);
-    setGravity(android.view.Gravity.CENTER);
+    setGravity(Gravity.CENTER);
     int padding = (int) (24 * getResources().getDisplayMetrics().density);
     setPadding(padding, padding, padding, padding);
     binding = ViewStateBinding.inflate(LayoutInflater.from(context), this);

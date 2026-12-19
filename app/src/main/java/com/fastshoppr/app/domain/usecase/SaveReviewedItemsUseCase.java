@@ -45,27 +45,29 @@ public final class SaveReviewedItemsUseCase {
   public CompletableFuture<Void> save(
       String captureId, String listId, ItemSource source, List<ReviewedItem> reviewedItems) {
     return CompletableFuture.runAsync(
-        () -> {
-          long now = clock.nowMillis();
-          List<ListItem> items = new ArrayList<>(reviewedItems.size());
-          for (ReviewedItem reviewed : reviewedItems) {
-            items.add(
-                ListItem.builder()
-                    .id(idGenerator.newId())
-                    .listId(listId)
-                    .storeId(reviewed.storeId())
-                    .rawText(reviewed.text())
-                    .displayName(reviewed.displayName())
-                    .targetDate(reviewed.targetDate())
-                    .source(source)
-                    .isChecked(false)
-                    .sortPosition(0)
-                    .createdAt(now)
-                    .updatedAt(now)
-                    .build());
-          }
-          captureRepository.saveReviewed(captureId, items, now);
-        },
-        executor);
+        () -> saveNow(captureId, listId, source, reviewedItems), executor);
+  }
+
+  private void saveNow(
+      String captureId, String listId, ItemSource source, List<ReviewedItem> reviewedItems) {
+    long now = clock.nowMillis();
+    List<ListItem> items = new ArrayList<>(reviewedItems.size());
+    for (ReviewedItem reviewed : reviewedItems) {
+      items.add(
+          ListItem.builder()
+              .id(idGenerator.newId())
+              .listId(listId)
+              .storeId(reviewed.storeId())
+              .rawText(reviewed.text())
+              .displayName(reviewed.displayName())
+              .targetDate(reviewed.targetDate())
+              .source(source)
+              .isChecked(false)
+              .sortPosition(0)
+              .createdAt(now)
+              .updatedAt(now)
+              .build());
+    }
+    captureRepository.saveReviewed(captureId, items, now);
   }
 }

@@ -16,10 +16,13 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import androidx.fragment.app.Fragment;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
 import com.fastshoppr.app.data.remote.lookup.RateLimiter;
+import com.fastshoppr.app.data.remote.lookup.StoreLookupSupport;
 import com.fastshoppr.app.data.repository.AisleLookupRepositoryImpl;
+import com.fastshoppr.app.di.PermissionModule;
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.lookup.StoreLookupResult;
 import com.fastshoppr.app.domain.lookup.StoreLookupService;
@@ -45,12 +48,17 @@ import com.fastshoppr.app.testing.FakeClock;
 import com.fastshoppr.app.testing.FakeStoreLookupService;
 import com.fastshoppr.app.testing.StoreLabelMatchers;
 import com.fastshoppr.app.ui.common.PermissionLauncherBinder;
+import dagger.Binds;
+import dagger.Module;
+import dagger.hilt.InstallIn;
 import dagger.hilt.android.testing.HiltAndroidRule;
 import dagger.hilt.android.testing.HiltAndroidTest;
 import dagger.hilt.android.testing.UninstallModules;
+import dagger.hilt.components.SingletonComponent;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import org.junit.After;
@@ -61,7 +69,7 @@ import org.junit.runner.RunWith;
 
 @HiltAndroidTest
 @RunWith(AndroidJUnit4.class)
-@UninstallModules(com.fastshoppr.app.di.PermissionModule.class)
+@UninstallModules(PermissionModule.class)
 public final class StoreLookupFlowTest {
 
   @Rule public final HiltAndroidRule hiltRule = new HiltAndroidRule(this);
@@ -74,7 +82,7 @@ public final class StoreLookupFlowTest {
   @Inject AisleCacheRepository cacheRepository;
   @Inject IdGenerator idGenerator;
   @Inject RateLimiter rateLimiter;
-  @Inject com.fastshoppr.app.data.remote.lookup.StoreLookupSupport lookupSupport;
+  @Inject StoreLookupSupport lookupSupport;
   @Inject FakeNotificationPermissionState permissionState;
 
   private AisleLookupRepository lookupRepository;
@@ -293,15 +301,16 @@ public final class StoreLookupFlowTest {
   }
 
   private void clearData() {
-    database.runInTransaction(
-        () -> {
-          database.userDataDao().deleteListItems();
-          database.userDataDao().deleteCaptureSessions();
-          database.userDataDao().deleteShoppingLists();
-          database.userDataDao().deleteSchedules();
-          database.userDataDao().deleteAisleCache();
-        });
+    database.runInTransaction(this::deleteAllRows);
     database.getOpenHelper().getWritableDatabase().execSQL("DELETE FROM stores WHERE isCustom = 1");
+  }
+
+  private void deleteAllRows() {
+    database.userDataDao().deleteListItems();
+    database.userDataDao().deleteCaptureSessions();
+    database.userDataDao().deleteShoppingLists();
+    database.userDataDao().deleteSchedules();
+    database.userDataDao().deleteAisleCache();
   }
 
   private static NearbyStore branch(StoreBrand brand) {
@@ -358,32 +367,31 @@ public final class StoreLookupFlowTest {
     }
 
     @Override
-    public void request(
-        PlatformPermission permission, java.util.function.Consumer<Boolean> result) {
+    public void request(PlatformPermission permission, Consumer<Boolean> result) {
       result.accept(state.isGranted(permission));
     }
 
     @Override
-    public void bind(PlatformPermission permission, androidx.fragment.app.Fragment fragment) {}
+    public void bind(PlatformPermission permission, Fragment fragment) {}
 
     @Override
-    public void unbind(PlatformPermission permission, androidx.fragment.app.Fragment fragment) {}
+    public void unbind(PlatformPermission permission, Fragment fragment) {}
   }
 
-  @dagger.Module
-  @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent.class)
+  @Module
+  @InstallIn(SingletonComponent.class)
   abstract static class FakePermissionModule {
 
-    @dagger.Binds
+    @Binds
     @Singleton
     abstract PermissionStatus bindPermissionStatus(FakeNotificationPermissionState implementation);
 
-    @dagger.Binds
+    @Binds
     @Singleton
     abstract PermissionRequester bindPermissionRequester(
         FakeNotificationPermissionRequester implementation);
 
-    @dagger.Binds
+    @Binds
     @Singleton
     abstract PermissionLauncherBinder bindPermissionLauncherBinder(
         FakeNotificationPermissionRequester implementation);

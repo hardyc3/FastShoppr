@@ -14,6 +14,7 @@ import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
+import androidx.room.Transaction;
 import com.fastshoppr.app.data.local.entity.RejectedAisleResultEntity;
 import java.util.List;
 
@@ -45,7 +46,7 @@ public interface RejectedAisleResultDao {
           + "ORDER BY rejectedAt DESC, id DESC LIMIT -1 OFFSET :keep")
   List<String> idsBeyondCap(String storeId, String normalizedQuery, int keep);
 
-  @androidx.room.Transaction
+  @Transaction
   default void rejectAndCap(RejectedAisleResultEntity row, int keep) {
     RejectedAisleResultEntity existing =
         findByFingerprintIncludingDeleted(row.storeId, row.normalizedQuery, row.fingerprint);

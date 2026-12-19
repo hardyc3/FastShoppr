@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentAisleSignsBinding;
 import com.fastshoppr.app.domain.model.AisleSign;
+import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
@@ -79,24 +80,20 @@ public final class AisleSignsFragment extends Fragment {
                     NavArguments.forStore(viewModel.getStoreId())));
     binding.btnRetry.setOnClickListener(v -> viewModel.load());
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
-    viewModel
-        .getOperationEvent()
-        .observe(
-            getViewLifecycleOwner(),
-            event -> {
-              Boolean success = event.getContentIfNotHandled();
-              if (success == null || binding == null) {
-                return;
-              }
-              Snackbar.make(
-                      binding.getRoot(),
-                      success
-                          ? R.string.aisle_sign_operation_success
-                          : R.string.aisle_sign_operation_failed,
-                      Snackbar.LENGTH_LONG)
-                  .show();
-            });
+    viewModel.getOperationEvent().observe(getViewLifecycleOwner(), this::handleOperationEvent);
     viewModel.load();
+  }
+
+  private void handleOperationEvent(SingleEvent<Boolean> event) {
+    Boolean success = event.getContentIfNotHandled();
+    if (success == null || binding == null) {
+      return;
+    }
+    Snackbar.make(
+            binding.getRoot(),
+            success ? R.string.aisle_sign_operation_success : R.string.aisle_sign_operation_failed,
+            Snackbar.LENGTH_LONG)
+        .show();
   }
 
   @Override
@@ -150,19 +147,19 @@ public final class AisleSignsFragment extends Fragment {
         .setView(content)
         .setNegativeButton(R.string.cancel, null)
         .setPositiveButton(
-            R.string.save,
-            (dialog, which) -> {
-              String value = aisle.getText().toString().trim();
-              if (value.isEmpty()) {
-                Snackbar.make(
-                        binding.getRoot(), R.string.aisle_sign_aisle_required, Snackbar.LENGTH_LONG)
-                    .show();
-                return;
-              }
-              viewModel.update(
-                  sign.getId(), value, bay.getText().toString(), categories.getText().toString());
-            })
+            R.string.save, (dialog, which) -> submitEdit(sign, aisle, bay, categories))
         .show();
+  }
+
+  private void submitEdit(AisleSign sign, EditText aisle, EditText bay, EditText categories) {
+    String value = aisle.getText().toString().trim();
+    if (value.isEmpty()) {
+      Snackbar.make(binding.getRoot(), R.string.aisle_sign_aisle_required, Snackbar.LENGTH_LONG)
+          .show();
+      return;
+    }
+    viewModel.update(
+        sign.getId(), value, bay.getText().toString(), categories.getText().toString());
   }
 
   private EditText editField(String hint, String value) {

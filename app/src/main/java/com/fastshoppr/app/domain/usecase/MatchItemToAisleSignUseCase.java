@@ -72,22 +72,25 @@ public final class MatchItemToAisleSignUseCase {
     }
     return aiMatcher
         .availability()
-        .thenCompose(
-            availability -> {
-              if (availability instanceof AiAvailability.Available) {
-                return aiMatcher.match(itemText, signs);
-              }
-              return CompletableFuture.completedFuture(
-                  deterministicMatcher.matchNow(itemText, signs));
-            })
-        .thenApply(
-            result -> {
-              if (result instanceof AisleSignMatch.Unavailable) {
-                return deterministicMatcher.matchNow(itemText, signs);
-              }
-              return result;
-            })
+        .thenCompose(availability -> matchWithAvailability(itemText, signs, availability))
+        .thenApply(result -> fallbackWhenUnavailable(itemText, signs, result))
         .exceptionally(error -> deterministicMatcher.matchNow(itemText, signs));
+  }
+
+  private CompletableFuture<AisleSignMatch> matchWithAvailability(
+      String itemText, List<AisleSign> signs, AiAvailability availability) {
+    if (availability instanceof AiAvailability.Available) {
+      return aiMatcher.match(itemText, signs);
+    }
+    return CompletableFuture.completedFuture(deterministicMatcher.matchNow(itemText, signs));
+  }
+
+  private AisleSignMatch fallbackWhenUnavailable(
+      String itemText, List<AisleSign> signs, AisleSignMatch result) {
+    if (result instanceof AisleSignMatch.Unavailable) {
+      return deterministicMatcher.matchNow(itemText, signs);
+    }
+    return result;
   }
 
   public void cancel() {
