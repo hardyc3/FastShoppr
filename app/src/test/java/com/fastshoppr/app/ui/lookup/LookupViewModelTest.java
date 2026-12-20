@@ -284,9 +284,7 @@ public final class LookupViewModelTest {
   }
 
   private static void recordProgress(
-      OrganizingProgress value,
-      AtomicReference<String> observedStatus,
-      CountDownLatch observed) {
+      OrganizingProgress value, AtomicReference<String> observedStatus, CountDownLatch observed) {
     if (value != null) {
       observedStatus.set(value.status);
       observed.countDown();

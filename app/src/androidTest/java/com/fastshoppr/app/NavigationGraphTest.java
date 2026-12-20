@@ -34,8 +34,7 @@ public final class NavigationGraphTest {
   @Test
   public void everyPlaceholderDestinationIsReachable() {
     try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-      scenario.onActivity(
-          activity -> assertAllPlaceholderDestinationsReachable(activity));
+      scenario.onActivity(activity -> assertAllPlaceholderDestinationsReachable(activity));
     }
   }
 

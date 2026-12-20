@@ -63,9 +63,7 @@ public class RetailHttpLookupServiceTest {
 
   private static ExecutorService synchronousExecutor() {
     ExecutorService executor = mock(ExecutorService.class);
-    doAnswer(RetailHttpLookupServiceTest::runRunnable)
-        .when(executor)
-        .execute(any(Runnable.class));
+    doAnswer(RetailHttpLookupServiceTest::runRunnable).when(executor).execute(any(Runnable.class));
     return executor;
   }
 
@@ -183,9 +181,7 @@ public class RetailHttpLookupServiceTest {
     Response searchResponse = mock(Response.class);
     ResponseBody searchBody = mock(ResponseBody.class);
     AtomicInteger callCount = new AtomicInteger();
-    doAnswer(inv -> nextCallOrThrow(callCount, searchResponse))
-        .when(call)
-        .execute();
+    doAnswer(inv -> nextCallOrThrow(callCount, searchResponse)).when(call).execute();
     doReturn(call).when(client).newCall(any(Request.class));
     doReturn(200).when(searchResponse).code();
     doReturn(true).when(searchResponse).isSuccessful();
