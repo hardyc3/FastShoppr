@@ -113,8 +113,7 @@ public final class TypedCaptureFlowTest {
   private void assertStoredTypedCapture(String captureId) {
     CaptureSession session = captureRepository.getById(captureId);
     assertEquals(ItemSource.TYPED, session.getSource());
-    List<CapturedLine> lines =
-        captureRepository.decodeDraft(session.getRecognizedLinesJson());
+    List<CapturedLine> lines = captureRepository.decodeDraft(session.getRecognizedLinesJson());
     assertEquals(2, lines.size());
     assertEquals("milk", lines.get(0).getText());
     assertEquals("eggs", lines.get(1).getText());
@@ -138,8 +137,7 @@ public final class TypedCaptureFlowTest {
 
   private void assertEditedLinePersisted() {
     CaptureSession updated = captureRepository.getById("typed-flow-cap");
-    List<CapturedLine> lines =
-        captureRepository.decodeDraft(updated.getRecognizedLinesJson());
+    List<CapturedLine> lines = captureRepository.decodeDraft(updated.getRecognizedLinesJson());
     assertEquals("edited milk", lines.get(0).getText());
   }
 

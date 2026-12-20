@@ -42,9 +42,7 @@ public final class SelectedStoreRepositoryImplTest {
     when(preferences.getSelectedStoreJson(any()))
         .thenAnswer(
             call -> values.get("selected_store_" + ((StoreBrand) call.getArgument(0)).name()));
-    doAnswer(this::storeSelectedJson)
-        .when(preferences)
-        .setSelectedStoreJson(any(), any());
+    doAnswer(this::storeSelectedJson).when(preferences).setSelectedStoreJson(any(), any());
     repository = new SelectedStoreRepositoryImpl(preferences, new Gson());
   }
 
@@ -162,9 +160,7 @@ public final class SelectedStoreRepositoryImplTest {
   }
 
   private Object storeSelectedJson(InvocationOnMock call) {
-    values.put(
-        "selected_store_" + ((StoreBrand) call.getArgument(0)).name(),
-        call.getArgument(1));
+    values.put("selected_store_" + ((StoreBrand) call.getArgument(0)).name(), call.getArgument(1));
     return null;
   }
 

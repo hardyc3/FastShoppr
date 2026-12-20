@@ -163,9 +163,7 @@ public final class OverdueDialogTest {
 
   private static boolean isOverdueDialogVisible() {
     try {
-      onView(withText(R.string.overdue_title))
-          .inRoot(isDialog())
-          .check(matches(isDisplayed()));
+      onView(withText(R.string.overdue_title)).inRoot(isDialog()).check(matches(isDisplayed()));
       return true;
     } catch (AssertionError | RuntimeException exception) {
       return false;

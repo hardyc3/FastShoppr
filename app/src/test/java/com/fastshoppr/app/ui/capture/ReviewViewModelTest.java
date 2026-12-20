@@ -218,8 +218,7 @@ public final class ReviewViewModelTest {
   private static CompletableFuture<CleanItemResult> answerClean(InvocationOnMock invocation) {
     String rawText = invocation.getArgument(0, CleanItemRequest.class).getRawText();
     String name = "milk".equals(rawText) ? "Milk" : "Eggs";
-    return CompletableFuture.completedFuture(
-        new CleanItemResult.Suggested(name, 0.85f, "Cleaned"));
+    return CompletableFuture.completedFuture(new CleanItemResult.Suggested(name, 0.85f, "Cleaned"));
   }
 
   @Test
@@ -476,9 +475,7 @@ public final class ReviewViewModelTest {
   public void discardWaitsForQueuedDraftWriteBeforeSoftDelete() {
     ManualExecutorService executor = new ManualExecutorService();
     List<String> order = Collections.synchronizedList(new ArrayList<>());
-    doAnswer(call -> recordDelete(call, order))
-        .when(captureRepository)
-        .softDelete("cap-1");
+    doAnswer(call -> recordDelete(call, order)).when(captureRepository).softDelete("cap-1");
     ReviewViewModel target = createViewModel(new NoOpItemNameCleaner(), executor);
 
     target.loadCapture();
@@ -626,8 +623,7 @@ public final class ReviewViewModelTest {
     ItemNameCleaner cleaner = mock(ItemNameCleaner.class);
     when(cleaner.availability())
         .thenReturn(CompletableFuture.completedFuture(new AiAvailability.Available()));
-    when(cleaner.clean(any(CleanItemRequest.class)))
-        .thenAnswer(ReviewViewModelTest::answerClean);
+    when(cleaner.clean(any(CleanItemRequest.class))).thenAnswer(ReviewViewModelTest::answerClean);
     createViewModel(cleaner);
     viewModel.loadCapture();
     viewModel.onScreenStarted();

@@ -178,10 +178,7 @@ public final class WalmartAisleExtractor {
       if (dv != null && !dv.isBlank()) {
         out.add(dv.trim());
       }
-      JsonElement locArr = obj.get(KEY_PRODUCT_LOCATION);
-      if (locArr == null) {
-        locArr = obj.get(KEY_LOCATION_UPPER);
-      }
+      JsonElement locArr = firstElement(obj, KEY_PRODUCT_LOCATION, KEY_LOCATION_UPPER);
       if (locArr != null && locArr.isJsonArray()) {
         for (JsonElement le : locArr.getAsJsonArray()) {
           if (!le.isJsonObject()) {
@@ -273,21 +270,14 @@ public final class WalmartAisleExtractor {
     if (element.isJsonObject()) {
       JsonObject obj = element.getAsJsonObject();
       // Common patterns: location.displayValue / storeLocation / aisle info on items
-      String aisle = firstString(obj, "aisle", "aisleId", "Aisle");
-      String bay = firstString(obj, "bay", "Bay");
-      String locDisplay =
-          firstString(
-              obj, "LocationDisplayValue", "locationDisplayValue", "productLocationDisplayValue");
+      String aisle = firstString(obj, "aisle", "aisleId");
+      String bay = firstString(obj, "bay");
+      String locDisplay = firstString(obj, "LocationDisplayValue", "productLocationDisplayValue");
       if (locDisplay != null && aisle == null) {
         aisle = locDisplay;
       }
-      JsonElement locArr = obj.get(KEY_LOCATION_UPPER);
-      if (locArr == null) {
-        locArr = obj.get(KEY_LOCATION);
-      }
-      if (locArr == null) {
-        locArr = obj.get(KEY_PRODUCT_LOCATION);
-      }
+      JsonElement locArr =
+          firstElement(obj, KEY_LOCATION_UPPER, KEY_LOCATION, KEY_PRODUCT_LOCATION);
       boolean handledLocation = false;
       if (locArr != null && locArr.isJsonArray()) {
         handledLocation = true;
@@ -298,8 +288,9 @@ public final class WalmartAisleExtractor {
           JsonObject lo = le.getAsJsonObject();
           String dv = firstString(lo, "displayValue", "LocationDisplayValue");
           String a = firstString(lo, "aisle", "zoneAisle");
-          if (a == null && lo.has("aisle") && lo.get("aisle").isJsonObject()) {
-            JsonObject ao = lo.getAsJsonObject("aisle");
+          JsonElement nestedAisle = firstElement(lo, "aisle");
+          if (a == null && nestedAisle != null && nestedAisle.isJsonObject()) {
+            JsonObject ao = nestedAisle.getAsJsonObject();
             String zone = firstString(ao, "zone");
             String num = firstString(ao, "aisle");
             if (zone != null && num != null) {
@@ -366,17 +357,57 @@ public final class WalmartAisleExtractor {
     return KEY_LOCATION.equalsIgnoreCase(key) || KEY_PRODUCT_LOCATION.equalsIgnoreCase(key);
   }
 
-  private static String firstString(JsonObject obj, String... keys) {
-    for (String k : keys) {
-      if (obj.has(k) && obj.get(k).isJsonPrimitive()) {
-        try {
-          String v = obj.get(k).getAsString();
-          if (v != null && !v.trim().isEmpty()) {
-            return v.trim();
+  private static JsonElement firstElement(JsonObject obj, String... keys) {
+    for (String key : keys) {
+      JsonElement exact = obj.get(key);
+      if (exact != null) {
+        return exact;
+      }
+    }
+    for (String key : keys) {
+      for (String candidate : obj.keySet()) {
+        if (!candidate.equals(key) && candidate.equalsIgnoreCase(key)) {
+          JsonElement value = obj.get(candidate);
+          if (value != null) {
+            return value;
           }
-        } catch (Exception ignored) {
         }
       }
+    }
+    return null;
+  }
+
+  private static String firstString(JsonObject obj, String... keys) {
+    for (String key : keys) {
+      String value = primitiveString(obj.get(key));
+      if (value != null) {
+        return value;
+      }
+    }
+    for (String key : keys) {
+      for (String candidate : obj.keySet()) {
+        if (!candidate.equals(key) && candidate.equalsIgnoreCase(key)) {
+          String value = primitiveString(obj.get(candidate));
+          if (value != null) {
+            return value;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private static String primitiveString(JsonElement element) {
+    if (element == null || !element.isJsonPrimitive()) {
+      return null;
+    }
+    try {
+      String value = element.getAsString();
+      if (value != null && !value.trim().isEmpty()) {
+        return value.trim();
+      }
+    } catch (Exception ignored) {
+      // Non-string primitive; skip it.
     }
     return null;
   }

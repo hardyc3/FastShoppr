@@ -130,9 +130,7 @@ public final class ScheduleViewModelTest {
             new RequestPermissionUseCase(),
             new SavedStateHandle(Map.of()));
     List<PermissionAction> actions = new ArrayList<>();
-    target
-        .getPermissionActions()
-        .observeForever(event -> recordPermissionAction(event, actions));
+    target.getPermissionActions().observeForever(event -> recordPermissionAction(event, actions));
 
     target.requestSave(
         true,

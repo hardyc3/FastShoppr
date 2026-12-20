@@ -144,17 +144,13 @@ public final class ListDetailStateRestorationTest {
   }
 
   private void observeRestoredDraft(
-      SavedStateHandle handle,
-      AtomicReference<ListDetailUiState> restored,
-      CountDownLatch loaded) {
+      SavedStateHandle handle, AtomicReference<ListDetailUiState> restored, CountDownLatch loaded) {
     ListDetailViewModel second = createViewModel(handle);
     second.getState().observeForever(state -> recordRestoredState(state, restored, loaded));
   }
 
   private static void recordRestoredState(
-      ListDetailUiState state,
-      AtomicReference<ListDetailUiState> restored,
-      CountDownLatch loaded) {
+      ListDetailUiState state, AtomicReference<ListDetailUiState> restored, CountDownLatch loaded) {
     if (!state.isLoading() && !state.getRows().isEmpty()) {
       restored.set(state);
       loaded.countDown();

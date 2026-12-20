@@ -166,10 +166,8 @@ public final class LargeListInstrumentationTest {
     scenario.onActivity(activity -> navigateActivity(activity, destinationId, args));
   }
 
-  private static void navigateActivity(
-      MainActivity activity, int destinationId, Bundle args) {
-    Fragment host =
-        activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+  private static void navigateActivity(MainActivity activity, int destinationId, Bundle args) {
+    Fragment host = activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
     assertTrue(host instanceof NavHostFragment);
     NavController navController = ((NavHostFragment) host).getNavController();
     navController.navigate(destinationId, args);

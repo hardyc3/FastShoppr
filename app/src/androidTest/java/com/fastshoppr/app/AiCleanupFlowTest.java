@@ -215,8 +215,7 @@ public final class AiCleanupFlowTest {
     scenario.onActivity(activity -> navigateActivity(activity, destinationId, args));
   }
 
-  private static void navigateActivity(
-      MainActivity activity, int destinationId, Bundle args) {
+  private static void navigateActivity(MainActivity activity, int destinationId, Bundle args) {
     NavHostFragment host =
         (NavHostFragment)
             activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
