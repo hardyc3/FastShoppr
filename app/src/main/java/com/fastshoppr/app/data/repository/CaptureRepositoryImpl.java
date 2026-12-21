@@ -102,28 +102,29 @@ public final class CaptureRepositoryImpl implements CaptureRepository {
 
   @Override
   public void saveReviewed(String captureId, List<ListItem> items, long completedAt) {
-    database.runInTransaction(
-        () -> {
-          Map<String, Integer> maxByStore = new HashMap<>();
-          for (ListItem item : items) {
-            String key = item.getListId() + "\0" + item.getStoreId();
-            int next =
-                maxByStore.computeIfAbsent(
-                        key,
-                        ignored -> {
-                          Integer max =
-                              listItemDao.getMaxSortPosition(item.getListId(), item.getStoreId());
-                          return max == null ? -1 : max;
-                        })
-                    + 1;
-            maxByStore.put(key, next);
-            listItemDao.insert(
-                ListItemMapper.toEntity(ListItem.builderFrom(item).sortPosition(next).build()));
-          }
-          if (captureDao.complete(captureId, completedAt) == 0) {
-            throw new NotFoundException("Capture session not found: " + captureId);
-          }
-        });
+    database.runInTransaction(() -> saveReviewedInTransaction(captureId, items, completedAt));
+  }
+
+  private void saveReviewedInTransaction(String captureId, List<ListItem> items, long completedAt) {
+    Map<String, Integer> maxByStore = new HashMap<>();
+    for (ListItem item : items) {
+      String key = item.getListId() + "\0" + item.getStoreId();
+      int next =
+          maxByStore.computeIfAbsent(
+                  key, ignored -> currentMaxSortPosition(item.getListId(), item.getStoreId()))
+              + 1;
+      maxByStore.put(key, next);
+      listItemDao.insert(
+          ListItemMapper.toEntity(ListItem.builderFrom(item).sortPosition(next).build()));
+    }
+    if (captureDao.complete(captureId, completedAt) == 0) {
+      throw new NotFoundException("Capture session not found: " + captureId);
+    }
+  }
+
+  private int currentMaxSortPosition(String listId, String storeId) {
+    Integer max = listItemDao.getMaxSortPosition(listId, storeId);
+    return max == null ? -1 : max;
   }
 
   @Override

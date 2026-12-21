@@ -11,8 +11,10 @@
 package com.fastshoppr.app;
 
 import android.os.SystemClock;
+import android.view.View;
 import androidx.test.espresso.Espresso;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.hamcrest.Matcher;
 
 /** Shared polling helper for instrumentation tests. */
 public final class TestWait {
@@ -47,18 +49,19 @@ public final class TestWait {
     if (!FAILURE_HANDLER_INSTALLED.compareAndSet(false, true)) {
       return;
     }
-    Espresso.setFailureHandler(
-        (error, viewMatcher) -> {
-          if (error instanceof AssertionError assertionError) {
-            throw assertionError;
-          }
-          throw new AssertionError(
-              error.getClass().getSimpleName()
-                  + " for matcher "
-                  + viewMatcher
-                  + ": "
-                  + error.getMessage(),
-              error);
-        });
+    Espresso.setFailureHandler(TestWait::handleFailure);
+  }
+
+  private static void handleFailure(Throwable error, Matcher<View> viewMatcher) {
+    if (error instanceof AssertionError assertionError) {
+      throw assertionError;
+    }
+    throw new AssertionError(
+        error.getClass().getSimpleName()
+            + " for matcher "
+            + viewMatcher
+            + ": "
+            + error.getMessage(),
+        error);
   }
 }

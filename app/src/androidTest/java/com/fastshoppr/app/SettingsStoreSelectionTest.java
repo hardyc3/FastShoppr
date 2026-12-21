@@ -40,6 +40,7 @@ import dagger.hilt.android.testing.HiltAndroidTest;
 import javax.inject.Inject;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
+import org.hamcrest.Matchers;
 import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Before;
@@ -81,7 +82,7 @@ public final class SettingsStoreSelectionTest {
       onFocusedView(withId(R.id.storeSummary))
           .check(matches(withText(containsString("Smiths #456 — 2 Oak Ave"))));
       onFocusedView(withId(R.id.storeSummary))
-          .check(matches(withText(org.hamcrest.Matchers.not(containsString("ZIP")))));
+          .check(matches(withText(Matchers.not(containsString("ZIP")))));
       onFocusedView(withText(containsString("No ZIP code"))).check(matches(isDisplayed()));
 
       NearbyStore saved = selectedStoreRepository.getSelected(StoreBrand.WALMART);
@@ -183,16 +184,17 @@ public final class SettingsStoreSelectionTest {
       onFocusedView(withText(containsString("Walmart #123"))).perform(click());
       onFocusedView(withText(R.string.settings_store_remove)).perform(click());
 
-      waitFor(
-          () -> {
-            assertNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
-            onFocusedView(withId(R.id.storeSummary))
-                .check(matches(withText(containsString("Smiths #456"))));
-          });
+      waitFor(this::assertWalmartBranchForgotten);
       assertNotNull(selectedStoreRepository.getSelected(StoreBrand.SMITHS));
       onFocusedView(withId(R.id.storeSummary))
-          .check(matches(withText(org.hamcrest.Matchers.not(containsString("Walmart #123")))));
+          .check(matches(withText(Matchers.not(containsString("Walmart #123")))));
     }
+  }
+
+  private void assertWalmartBranchForgotten() {
+    assertNull(selectedStoreRepository.getSelected(StoreBrand.WALMART));
+    onFocusedView(withId(R.id.storeSummary))
+        .check(matches(withText(containsString("Smiths #456"))));
   }
 
   private void clearSelectedStores() {

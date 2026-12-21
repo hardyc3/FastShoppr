@@ -118,16 +118,7 @@ public final class OverdueDialogTest {
     try (ActivityScenario<MainActivity> ignored = launchAndWaitForDialog()) {
       onView(withText(R.string.overdue_keep)).inRoot(isDialog()).perform(click());
 
-      waitUntil(
-          () -> {
-            try {
-              onView(withText(R.string.overdue_title)).check(doesNotExist());
-              return true;
-            } catch (AssertionError | RuntimeException exception) {
-              return false;
-            }
-          },
-          "overdue dialog did not dismiss");
+      waitUntil(OverdueDialogTest::isOverdueDialogDismissed, "overdue dialog did not dismiss");
       assertEquals(2, itemRepository.getByList(past.getId()).size());
       assertTrue(itemRepository.getByList(next.getId()).isEmpty());
       assertFalse(listRepository.getById(past.getId()).isArchived());
@@ -153,22 +144,29 @@ public final class OverdueDialogTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
     ActivityScenario<MainActivity> scenario = ActivityScenario.launch(intent);
     try {
-      waitUntil(
-          () -> {
-            try {
-              onView(withText(R.string.overdue_title))
-                  .inRoot(isDialog())
-                  .check(matches(isDisplayed()));
-              return true;
-            } catch (AssertionError | RuntimeException exception) {
-              return false;
-            }
-          },
-          "overdue dialog did not appear");
+      waitUntil(OverdueDialogTest::isOverdueDialogVisible, "overdue dialog did not appear");
       return scenario;
     } catch (Throwable error) {
       scenario.close();
       throw error;
+    }
+  }
+
+  private static boolean isOverdueDialogDismissed() {
+    try {
+      onView(withText(R.string.overdue_title)).check(doesNotExist());
+      return true;
+    } catch (AssertionError | RuntimeException exception) {
+      return false;
+    }
+  }
+
+  private static boolean isOverdueDialogVisible() {
+    try {
+      onView(withText(R.string.overdue_title)).inRoot(isDialog()).check(matches(isDisplayed()));
+      return true;
+    } catch (AssertionError | RuntimeException exception) {
+      return false;
     }
   }
 

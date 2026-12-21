@@ -50,22 +50,20 @@ public final class MlKitAisleSignGenAiClient implements AisleSignGenAiClient {
 
   @Override
   public CompletableFuture<AiAvailability> availability() {
-    return track(
-        CompletableFuture.supplyAsync(
-            () -> {
-              try {
-                return mapStatus(
-                    model().checkStatus().get(STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS));
-              } catch (ExecutionException exception) {
-                return mapError(exception.getCause());
-              } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                return new AiAvailability.Unavailable();
-              } catch (TimeoutException | RuntimeException exception) {
-                return new AiAvailability.Unavailable();
-              }
-            },
-            executor));
+    return track(CompletableFuture.supplyAsync(this::queryAvailability, executor));
+  }
+
+  private AiAvailability queryAvailability() {
+    try {
+      return mapStatus(model().checkStatus().get(STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    } catch (ExecutionException exception) {
+      return mapError(exception.getCause());
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      return new AiAvailability.Unavailable();
+    } catch (TimeoutException | RuntimeException exception) {
+      return new AiAvailability.Unavailable();
+    }
   }
 
   @Override
@@ -73,27 +71,26 @@ public final class MlKitAisleSignGenAiClient implements AisleSignGenAiClient {
       String systemInstruction, String prompt, int maxOutputTokens) {
     return track(
         CompletableFuture.supplyAsync(
-            () -> {
-              try {
-                GenerateContentRequest.Builder request =
-                    new GenerateContentRequest.Builder(
-                        new SystemInstruction(systemInstruction), new TextPart(prompt));
-                request.setTemperature(0f);
-                request.setMaxOutputTokens(maxOutputTokens);
-                GenerateContentResponse response =
-                    model()
-                        .generateContent(request.build())
-                        .get(GENERATE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                List<Candidate> candidates = response.getCandidates();
-                return candidates.isEmpty() ? null : candidates.get(0).getText();
-              } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                return null;
-              } catch (ExecutionException | TimeoutException | RuntimeException exception) {
-                return null;
-              }
-            },
-            executor));
+            () -> generateBlocking(systemInstruction, prompt, maxOutputTokens), executor));
+  }
+
+  private String generateBlocking(String systemInstruction, String prompt, int maxOutputTokens) {
+    try {
+      GenerateContentRequest.Builder request =
+          new GenerateContentRequest.Builder(
+              new SystemInstruction(systemInstruction), new TextPart(prompt));
+      request.setTemperature(0f);
+      request.setMaxOutputTokens(maxOutputTokens);
+      GenerateContentResponse response =
+          model().generateContent(request.build()).get(GENERATE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      List<Candidate> candidates = response.getCandidates();
+      return candidates.isEmpty() ? null : candidates.get(0).getText();
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      return null;
+    } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+      return null;
+    }
   }
 
   private <T> CompletableFuture<T> track(CompletableFuture<T> future) {

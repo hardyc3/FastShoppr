@@ -37,6 +37,7 @@ import com.fastshoppr.app.domain.ai.ItemNameCleaner;
 import com.fastshoppr.app.domain.ai.ItemNameCleanerCoordinator;
 import com.fastshoppr.app.domain.ai.NoOpItemNameCleaner;
 import com.fastshoppr.app.domain.ai.RuleBasedItemNameCleaner;
+import com.fastshoppr.app.domain.error.NotFoundException;
 import com.fastshoppr.app.domain.model.AiAvailability;
 import com.fastshoppr.app.domain.model.AiCleanupSource;
 import com.fastshoppr.app.domain.model.CaptureSession;
@@ -81,6 +82,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.MockitoJUnitRunner;
 
 @RunWith(MockitoJUnitRunner.class)
@@ -208,6 +210,17 @@ public final class ReviewViewModelTest {
     }
   }
 
+  private static Object recordDelete(InvocationOnMock call, List<String> order) {
+    order.add("delete");
+    return null;
+  }
+
+  private static CompletableFuture<CleanItemResult> answerClean(InvocationOnMock invocation) {
+    String rawText = invocation.getArgument(0, CleanItemRequest.class).getRawText();
+    String name = "milk".equals(rawText) ? "Milk" : "Eggs";
+    return CompletableFuture.completedFuture(new CleanItemResult.Suggested(name, 0.85f, "Cleaned"));
+  }
+
   @Test
   public void loadCaptureParsesLinesWithDefaults() {
     viewModel.loadCapture();
@@ -236,8 +249,7 @@ public final class ReviewViewModelTest {
 
   @Test
   public void loadFailsWhenCaptureMissing() {
-    when(captureRepository.getById("cap-1"))
-        .thenThrow(new com.fastshoppr.app.domain.error.NotFoundException("missing"));
+    when(captureRepository.getById("cap-1")).thenThrow(new NotFoundException("missing"));
 
     viewModel.loadCapture();
 
@@ -463,13 +475,7 @@ public final class ReviewViewModelTest {
   public void discardWaitsForQueuedDraftWriteBeforeSoftDelete() {
     ManualExecutorService executor = new ManualExecutorService();
     List<String> order = Collections.synchronizedList(new ArrayList<>());
-    doAnswer(
-            call -> {
-              order.add("delete");
-              return null;
-            })
-        .when(captureRepository)
-        .softDelete("cap-1");
+    doAnswer(call -> recordDelete(call, order)).when(captureRepository).softDelete("cap-1");
     ReviewViewModel target = createViewModel(new NoOpItemNameCleaner(), executor);
 
     target.loadCapture();
@@ -617,14 +623,7 @@ public final class ReviewViewModelTest {
     ItemNameCleaner cleaner = mock(ItemNameCleaner.class);
     when(cleaner.availability())
         .thenReturn(CompletableFuture.completedFuture(new AiAvailability.Available()));
-    when(cleaner.clean(any(CleanItemRequest.class)))
-        .thenAnswer(
-            invocation -> {
-              String rawText = invocation.getArgument(0, CleanItemRequest.class).getRawText();
-              String name = "milk".equals(rawText) ? "Milk" : "Eggs";
-              return CompletableFuture.completedFuture(
-                  new CleanItemResult.Suggested(name, 0.85f, "Cleaned"));
-            });
+    when(cleaner.clean(any(CleanItemRequest.class))).thenAnswer(ReviewViewModelTest::answerClean);
     createViewModel(cleaner);
     viewModel.loadCapture();
     viewModel.onScreenStarted();

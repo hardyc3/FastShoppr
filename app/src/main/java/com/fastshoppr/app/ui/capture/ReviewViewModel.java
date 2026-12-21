@@ -448,6 +448,10 @@ public final class ReviewViewModel extends ViewModel {
     return RecognitionConfidence.isLow(line.getConfidence(), source);
   }
 
+  private static boolean hasBlankText(ReviewLine line) {
+    return line.getText() == null || line.getText().isBlank();
+  }
+
   public void loadCapture() {
     if (loaded) {
       postEvent(new ReviewUiEvent.CaptureLoaded());
@@ -458,57 +462,57 @@ public final class ReviewViewModel extends ViewModel {
     }
     loading = true;
     int generation = ++loadGeneration;
-    CompletableFuture.supplyAsync(
-            () -> {
-              CaptureSession session = captureRepository.getById(captureId);
-              ShoppingList list = listRepository.getById(session.getListId());
-              List<Store> activeStores = storeRepository.getActive();
-              return new LoadedCapture(session, list, activeStores);
-            },
-            executor)
+    CompletableFuture.supplyAsync(this::loadCaptureData, executor)
         .whenComplete(
             (loadedCapture, error) ->
-                postToMain(
-                    () -> {
-                      if (generation != loadGeneration) {
-                        return;
-                      }
-                      loading = false;
-                      if (error != null || loadedCapture == null) {
-                        postEvent(new ReviewUiEvent.LoadFailed(UiError.CAPTURE_NOT_FOUND));
-                        return;
-                      }
-                      if (loadedCapture.stores().isEmpty()) {
-                        postEvent(new ReviewUiEvent.LoadFailed(UiError.NO_STORES));
-                        return;
-                      }
-                      currentCapture = loadedCapture.session();
-                      currentList = loadedCapture.list();
-                      stores = StoreOrdering.byBrandThenName(loadedCapture.stores());
-                      source = currentCapture.getSource();
-                      defaultDate = currentList.getShoppingDate();
-                      parseLines();
-                      aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
-                      loaded = true;
-                      refreshCleanupState();
-                      checkCleanupAvailability();
-                      postEvent(new ReviewUiEvent.CaptureLoaded());
-                    }));
+                postToMain(() -> applyLoadedCapture(generation, loadedCapture, error)));
+  }
+
+  private LoadedCapture loadCaptureData() {
+    CaptureSession session = captureRepository.getById(captureId);
+    ShoppingList list = listRepository.getById(session.getListId());
+    List<Store> activeStores = storeRepository.getActive();
+    return new LoadedCapture(session, list, activeStores);
+  }
+
+  private void applyLoadedCapture(int generation, LoadedCapture loadedCapture, Throwable error) {
+    if (generation != loadGeneration) {
+      return;
+    }
+    loading = false;
+    if (error != null || loadedCapture == null) {
+      postEvent(new ReviewUiEvent.LoadFailed(UiError.CAPTURE_NOT_FOUND));
+      return;
+    }
+    if (loadedCapture.stores().isEmpty()) {
+      postEvent(new ReviewUiEvent.LoadFailed(UiError.NO_STORES));
+      return;
+    }
+    currentCapture = loadedCapture.session();
+    currentList = loadedCapture.list();
+    stores = StoreOrdering.byBrandThenName(loadedCapture.stores());
+    source = currentCapture.getSource();
+    defaultDate = currentList.getShoppingDate();
+    parseLines();
+    aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
+    loaded = true;
+    refreshCleanupState();
+    checkCleanupAvailability();
+    postEvent(new ReviewUiEvent.CaptureLoaded());
   }
 
   /** Reloads the persisted draft after returning from the writing screen. */
   public void reloadCapture() {
     persistDraftNow();
     pendingDraftWrites()
-        .whenComplete(
-            (ignored, error) ->
-                postToMain(
-                    () -> {
-                      loadGeneration++;
-                      loading = false;
-                      loaded = false;
-                      loadCapture();
-                    }));
+        .whenComplete((ignored, error) -> postToMain(this::reloadCaptureAfterDraftWrites));
+  }
+
+  private void reloadCaptureAfterDraftWrites() {
+    loadGeneration++;
+    loading = false;
+    loaded = false;
+    loadCapture();
   }
 
   /** Returns to the writing screen with every pending review change preserved. */
@@ -523,14 +527,15 @@ public final class ReviewViewModel extends ViewModel {
     String listId = currentCapture.getListId();
     String captureId = currentCapture.getId();
     queueDraftWrite(json, captureId)
-        .whenComplete(
-            (ignored, error) -> {
-              if (error != null) {
-                postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
-                return;
-              }
-              postEvent(new ReviewUiEvent.NavigateToInk(listId, captureId));
-            });
+        .whenComplete((ignored, error) -> handleDraftWriteBeforeInk(listId, captureId, error));
+  }
+
+  private void handleDraftWriteBeforeInk(String listId, String captureId, Throwable error) {
+    if (error != null) {
+      postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
+      return;
+    }
+    postEvent(new ReviewUiEvent.NavigateToInk(listId, captureId));
   }
 
   public void addLine(String text) {
@@ -710,17 +715,19 @@ public final class ReviewViewModel extends ViewModel {
     availabilityFuture = availability;
     availability.whenComplete(
         (result, error) ->
-            postToMain(
-                () -> {
-                  if (generation != cleanupGeneration || !screenStarted) {
-                    return;
-                  }
-                  cleanupAvailability =
-                      error == null && result != null ? result : new AiAvailability.Unavailable();
-                  cleanupStatus = CleanupStatus.RUNNING;
-                  refreshCleanupState();
-                  cleanSequentially(candidates, 0, cleanupAvailability, generation);
-                }));
+            postToMain(() -> applyCleanupAvailability(generation, candidates, result, error)));
+  }
+
+  private void applyCleanupAvailability(
+      int generation, List<Integer> candidates, AiAvailability result, Throwable error) {
+    if (generation != cleanupGeneration || !screenStarted) {
+      return;
+    }
+    cleanupAvailability =
+        error == null && result != null ? result : new AiAvailability.Unavailable();
+    cleanupStatus = CleanupStatus.RUNNING;
+    refreshCleanupState();
+    cleanSequentially(candidates, 0, cleanupAvailability, generation);
   }
 
   /** Stops further cleanup work; already found suggestions stay visible. */
@@ -857,18 +864,34 @@ public final class ReviewViewModel extends ViewModel {
     future.whenComplete(
         (outcome, error) ->
             postToMain(
-                () -> {
-                  if (generation == cleanupGeneration
-                      && screenStarted
-                      && error == null
-                      && outcome != null) {
-                    ReviewLine current = getLine(index);
-                    if (current != null && Objects.equals(current.getText(), rawText)) {
-                      addSuggestion(index, rawText, outcome);
-                    }
-                  }
-                  cleanSequentially(candidates, position + 1, availability, generation);
-                }));
+                () ->
+                    applyCleanupStep(
+                        candidates,
+                        position,
+                        index,
+                        rawText,
+                        generation,
+                        availability,
+                        outcome,
+                        error)));
+  }
+
+  private void applyCleanupStep(
+      List<Integer> candidates,
+      int position,
+      int index,
+      String rawText,
+      int generation,
+      AiAvailability availability,
+      CleanupOutcome outcome,
+      Throwable error) {
+    if (generation == cleanupGeneration && screenStarted && error == null && outcome != null) {
+      ReviewLine current = getLine(index);
+      if (current != null && Objects.equals(current.getText(), rawText)) {
+        addSuggestion(index, rawText, outcome);
+      }
+    }
+    cleanSequentially(candidates, position + 1, availability, generation);
   }
 
   private void addSuggestion(int index, String rawText, CleanupOutcome outcome) {
@@ -919,15 +942,17 @@ public final class ReviewViewModel extends ViewModel {
     availabilityFuture = future;
     future.whenComplete(
         (result, error) ->
-            postToMain(
-                () -> {
-                  if (generation != availabilityGeneration) {
-                    return;
-                  }
-                  cleanupAvailability =
-                      error == null && result != null ? result : new AiAvailability.Unavailable();
-                  refreshCleanupState();
-                }));
+            postToMain(() -> applyCleanupAvailabilityCheck(generation, result, error)));
+  }
+
+  private void applyCleanupAvailabilityCheck(
+      int generation, AiAvailability result, Throwable error) {
+    if (generation != availabilityGeneration) {
+      return;
+    }
+    cleanupAvailability =
+        error == null && result != null ? result : new AiAvailability.Unavailable();
+    refreshCleanupState();
   }
 
   private static void cancelFuture(CompletableFuture<?> future) {
@@ -955,8 +980,7 @@ public final class ReviewViewModel extends ViewModel {
     if (isSaving || currentCapture == null) {
       return;
     }
-    boolean removedBlank =
-        lines.removeIf(line -> line.getText() == null || line.getText().isBlank());
+    boolean removedBlank = lines.removeIf(ReviewViewModel::hasBlankText);
     if (removedBlank) {
       recountSelection();
       postEvent(new ReviewUiEvent.LinesChanged());
@@ -1008,18 +1032,19 @@ public final class ReviewViewModel extends ViewModel {
     saveReviewedItemsUseCase
         .save(captureIdToComplete, listId, itemSource, items)
         .thenRunAsync(() -> imageStore.delete(imagePath), executor)
-        .whenComplete(
-            (ignored, error) -> {
-              isSaving = false;
-              if (error != null) {
-                postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
-                return;
-              }
-              postEvent(new ReviewUiEvent.SaveCompleted());
-              if (listId != null && organizingScheduler != null) {
-                organizingScheduler.scheduleAfterSave(listId);
-              }
-            });
+        .whenComplete((ignored, error) -> handleSaveCompleted(listId, error));
+  }
+
+  private void handleSaveCompleted(String listId, Throwable error) {
+    isSaving = false;
+    if (error != null) {
+      postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
+      return;
+    }
+    postEvent(new ReviewUiEvent.SaveCompleted());
+    if (listId != null && organizingScheduler != null) {
+      organizingScheduler.scheduleAfterSave(listId);
+    }
   }
 
   public void discard() {
@@ -1028,25 +1053,26 @@ public final class ReviewViewModel extends ViewModel {
     persistDraftNow();
     draftDiscarded = true;
     pendingDraftWrites()
-        .whenCompleteAsync(
-            (ignored, writeError) -> {
-              if (session != null) {
-                captureRepository.softDelete(session.getId());
-                imageStore.delete(session.getImageUri());
-              }
-            },
-            executor)
-        .whenComplete(
-            (ignored, error) -> {
-              if (error != null) {
-                draftDiscarded = false;
-                postEvent(new ReviewUiEvent.ShowError(UiError.DISCARD_FAILED));
-                return;
-              }
-              lines.clear();
-              selectedCount = 0;
-              postEvent(new ReviewUiEvent.Discarded());
-            });
+        .whenCompleteAsync((ignored, writeError) -> deleteDiscardedCapture(session), executor)
+        .whenComplete((ignored, error) -> handleDiscardComplete(error));
+  }
+
+  private void deleteDiscardedCapture(CaptureSession session) {
+    if (session != null) {
+      captureRepository.softDelete(session.getId());
+      imageStore.delete(session.getImageUri());
+    }
+  }
+
+  private void handleDiscardComplete(Throwable error) {
+    if (error != null) {
+      draftDiscarded = false;
+      postEvent(new ReviewUiEvent.ShowError(UiError.DISCARD_FAILED));
+      return;
+    }
+    lines.clear();
+    selectedCount = 0;
+    postEvent(new ReviewUiEvent.Discarded());
   }
 
   private void parseLines() {
@@ -1122,23 +1148,19 @@ public final class ReviewViewModel extends ViewModel {
     List<CapturedLine> snapshot = toCapturedLines();
     String captureId = currentCapture.getId();
     CompletableFuture.runAsync(
-        () -> {
-          try {
-            Thread.sleep(250);
-          } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return;
-          }
-          if (generation == draftGeneration && !draftDiscarded) {
-            queueDraftSnapshot(snapshot, captureId)
-                .exceptionally(
-                    error -> {
-                      postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
-                      return null;
-                    });
-          }
-        },
-        executor);
+        () -> writeDebouncedDraft(generation, snapshot, captureId), executor);
+  }
+
+  private void writeDebouncedDraft(long generation, List<CapturedLine> snapshot, String captureId) {
+    try {
+      Thread.sleep(250);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      return;
+    }
+    if (generation == draftGeneration && !draftDiscarded) {
+      queueDraftSnapshot(snapshot, captureId).exceptionally(this::handleDraftWriteError);
+    }
   }
 
   private void persistDraftNow() {
@@ -1149,41 +1171,41 @@ public final class ReviewViewModel extends ViewModel {
     }
     draftGeneration++;
     queueDraftSnapshot(toCapturedLines(), currentCapture.getId())
-        .exceptionally(
-            error -> {
-              postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
-              return null;
-            });
+        .exceptionally(this::handleDraftWriteError);
+  }
+
+  private Void handleDraftWriteError(Throwable error) {
+    postEvent(new ReviewUiEvent.ShowError(UiError.SAVE_FAILED));
+    return null;
   }
 
   /** Encodes and writes a draft snapshot off the main thread. */
   private synchronized CompletableFuture<Void> queueDraftSnapshot(
       List<CapturedLine> snapshot, String captureId) {
     CompletableFuture<Void> write =
-        draftWrites.thenRunAsync(
-            () -> {
-              if (!draftDiscarded) {
-                captureRepository.updateDraft(
-                    captureId, captureRepository.encodeDraft(snapshot), null);
-              }
-            },
-            executor);
+        draftWrites.thenRunAsync(() -> writeDraftSnapshot(snapshot, captureId), executor);
     draftWrites = write.handle((ignored, error) -> null);
     return write;
+  }
+
+  private void writeDraftSnapshot(List<CapturedLine> snapshot, String captureId) {
+    if (!draftDiscarded) {
+      captureRepository.updateDraft(captureId, captureRepository.encodeDraft(snapshot), null);
+    }
   }
 
   /** Serializes draft snapshots so a slower earlier edit cannot overwrite a later one. */
   private synchronized CompletableFuture<Void> queueDraftWrite(String json, String captureId) {
     CompletableFuture<Void> write =
-        draftWrites.thenRunAsync(
-            () -> {
-              if (!draftDiscarded) {
-                captureRepository.updateDraft(captureId, json, null);
-              }
-            },
-            executor);
+        draftWrites.thenRunAsync(() -> writeDraftJson(json, captureId), executor);
     draftWrites = write.handle((ignored, error) -> null);
     return write;
+  }
+
+  private void writeDraftJson(String json, String captureId) {
+    if (!draftDiscarded) {
+      captureRepository.updateDraft(captureId, json, null);
+    }
   }
 
   private synchronized CompletableFuture<Void> pendingDraftWrites() {

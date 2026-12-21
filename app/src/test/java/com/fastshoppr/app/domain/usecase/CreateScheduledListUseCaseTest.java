@@ -42,6 +42,8 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentMatchers;
+import org.mockito.invocation.InvocationOnMock;
 
 public final class CreateScheduledListUseCaseTest {
 
@@ -64,11 +66,7 @@ public final class CreateScheduledListUseCaseTest {
     when(defaultNames.scheduledListName(any(LocalDate.class)))
         .thenAnswer(invocation -> "Shopping list " + invocation.getArgument(0));
     NotificationPermissionStatus permission = () -> true;
-    ListCreationNotifier notifier =
-        list -> {
-          notifications.add(list);
-          return true;
-        };
+    ListCreationNotifier notifier = this::recordNotification;
     useCase =
         new CreateScheduledListUseCase(
             scheduleRepository,
@@ -83,13 +81,19 @@ public final class CreateScheduledListUseCaseTest {
             defaultNames);
     when(settingsRepository.areNotificationsEnabled()).thenReturn(true);
     when(listRepository.getOrCreate(any(), anyString(), anyString(), anyBoolean()))
-        .thenAnswer(
-            invocation -> {
-              LocalDate date = invocation.getArgument(0);
-              return newShoppingList(date);
-            });
+        .thenAnswer(CreateScheduledListUseCaseTest::newShoppingListFromInvocation);
     when(advanceScheduleUseCase.advance(anyString()))
         .thenReturn(CompletableFuture.completedFuture(null));
+  }
+
+  private boolean recordNotification(ShoppingList list) {
+    notifications.add(list);
+    return true;
+  }
+
+  private static ShoppingList newShoppingListFromInvocation(InvocationOnMock invocation) {
+    LocalDate date = invocation.getArgument(0);
+    return newShoppingList(date);
   }
 
   private static ShoppingList newShoppingList(LocalDate date) {
@@ -181,6 +185,6 @@ public final class CreateScheduledListUseCaseTest {
     assertTrue(result.created());
     verify(advanceScheduleUseCase, times(2)).advance("schedule-1");
     verify(listRepository, times(1))
-        .getOrCreate(any(), anyString(), anyString(), org.mockito.ArgumentMatchers.eq(true));
+        .getOrCreate(any(), anyString(), anyString(), ArgumentMatchers.eq(true));
   }
 }

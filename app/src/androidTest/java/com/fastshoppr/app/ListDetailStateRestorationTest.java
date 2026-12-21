@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import com.fastshoppr.app.data.local.FastShopprDatabase;
 import com.fastshoppr.app.domain.concurrent.MainThreadScheduler;
+import com.fastshoppr.app.domain.model.ItemSource;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.Store;
 import com.fastshoppr.app.domain.model.StoreBrand;
@@ -105,10 +106,7 @@ public final class ListDetailStateRestorationTest {
     Store walmart = storeRepository.findByBrand(StoreBrand.WALMART);
     walmartId = walmart.getId();
     // List detail shows store sections only when a store has items (or is pending).
-    addItemUseCase
-        .add(
-            listId, walmartId, "milk", null, null, com.fastshoppr.app.domain.model.ItemSource.TYPED)
-        .join();
+    addItemUseCase.add(listId, walmartId, "milk", null, null, ItemSource.TYPED).join();
   }
 
   @Test
@@ -117,11 +115,7 @@ public final class ListDetailStateRestorationTest {
     firstSaved.put(NavArguments.LIST_ID, listId);
     SavedStateHandle firstHandle = new SavedStateHandle(firstSaved);
     InstrumentationRegistry.getInstrumentation()
-        .runOnMainSync(
-            () -> {
-              ListDetailViewModel first = createViewModel(firstHandle);
-              first.saveDraft(walmartId, "eggs");
-            });
+        .runOnMainSync(() -> createAndSaveDraft(firstHandle));
 
     Map<String, Object> secondSaved = new HashMap<>();
     secondSaved.put(NavArguments.LIST_ID, listId);
@@ -131,18 +125,7 @@ public final class ListDetailStateRestorationTest {
     CountDownLatch loaded = new CountDownLatch(1);
     InstrumentationRegistry.getInstrumentation()
         .runOnMainSync(
-            () -> {
-              ListDetailViewModel second = createViewModel(new SavedStateHandle(secondSaved));
-              second
-                  .getState()
-                  .observeForever(
-                      state -> {
-                        if (!state.isLoading() && !state.getRows().isEmpty()) {
-                          restored.set(state);
-                          loaded.countDown();
-                        }
-                      });
-            });
+            () -> observeRestoredDraft(new SavedStateHandle(secondSaved), restored, loaded));
 
     assertTrue(loaded.await(5, TimeUnit.SECONDS));
     boolean found =
@@ -153,6 +136,25 @@ public final class ListDetailStateRestorationTest {
                         && addItem.store().getId().equals(walmartId)
                         && "eggs".equals(addItem.draftText()));
     assertTrue(found);
+  }
+
+  private void createAndSaveDraft(SavedStateHandle handle) {
+    ListDetailViewModel first = createViewModel(handle);
+    first.saveDraft(walmartId, "eggs");
+  }
+
+  private void observeRestoredDraft(
+      SavedStateHandle handle, AtomicReference<ListDetailUiState> restored, CountDownLatch loaded) {
+    ListDetailViewModel second = createViewModel(handle);
+    second.getState().observeForever(state -> recordRestoredState(state, restored, loaded));
+  }
+
+  private static void recordRestoredState(
+      ListDetailUiState state, AtomicReference<ListDetailUiState> restored, CountDownLatch loaded) {
+    if (!state.isLoading() && !state.getRows().isEmpty()) {
+      restored.set(state);
+      loaded.countDown();
+    }
   }
 
   private ListDetailViewModel createViewModel(SavedStateHandle handle) {

@@ -83,32 +83,39 @@ public final class MlKitInkRecognitionRepository implements InkRecognitionReposi
       manager
           .isModelDownloaded(remoteModel)
           .addOnSuccessListener(
-              downloaded -> {
-                if (downloaded) {
-                  preparation.complete(null);
-                  notifyResult(listener, null);
-                  return;
-                }
-                listener.onDownloading();
-                manager
-                    .download(remoteModel, new DownloadConditions.Builder().build())
-                    .addOnSuccessListener(
-                        ignored -> {
-                          preparation.complete(null);
-                          notifyResult(listener, null);
-                        })
-                    .addOnFailureListener(
-                        error -> {
-                          preparation.completeExceptionally(error);
-                          notifyResult(listener, error);
-                        });
-              })
-          .addOnFailureListener(
-              error -> {
-                preparation.completeExceptionally(error);
-                notifyResult(listener, error);
-              });
+              downloaded ->
+                  handleModelDownloadChecked(downloaded, remoteModel, listener, preparation))
+          .addOnFailureListener(error -> failPreparation(preparation, listener, error));
     }
+  }
+
+  private static void handleModelDownloadChecked(
+      boolean downloaded,
+      DigitalInkRecognitionModel remoteModel,
+      ModelListener listener,
+      CompletableFuture<Void> preparation) {
+    if (downloaded) {
+      preparation.complete(null);
+      notifyResult(listener, null);
+      return;
+    }
+    listener.onDownloading();
+    RemoteModelManager.getInstance()
+        .download(remoteModel, new DownloadConditions.Builder().build())
+        .addOnSuccessListener(ignored -> completePreparation(preparation, listener))
+        .addOnFailureListener(error -> failPreparation(preparation, listener, error));
+  }
+
+  private static void completePreparation(
+      CompletableFuture<Void> preparation, ModelListener listener) {
+    preparation.complete(null);
+    notifyResult(listener, null);
+  }
+
+  private static void failPreparation(
+      CompletableFuture<Void> preparation, ModelListener listener, Exception error) {
+    preparation.completeExceptionally(error);
+    notifyResult(listener, error);
   }
 
   private static void notifyResult(ModelListener listener, Object error) {

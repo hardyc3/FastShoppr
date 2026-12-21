@@ -34,6 +34,9 @@ public final class WalmartAisleExtractor {
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern AISLE_TOKEN =
       Pattern.compile("(?i)\\b(?:aisle|location)\\s*[:#]?\\s*([A-Z0-9-]{1,10})\\b");
+  private static final String KEY_LOCATION = "location";
+  private static final String KEY_LOCATION_UPPER = "Location";
+  private static final String KEY_PRODUCT_LOCATION = "productLocation";
 
   /**
    * Calculates confidence from observable extraction evidence. Higher confidence when extraction
@@ -175,13 +178,12 @@ public final class WalmartAisleExtractor {
       if (dv != null && !dv.isBlank()) {
         out.add(dv.trim());
       }
-      JsonElement locArr = obj.get("productLocation");
-      if (locArr == null) {
-        locArr = obj.get("Location");
-      }
+      JsonElement locArr = firstElement(obj, KEY_PRODUCT_LOCATION, KEY_LOCATION_UPPER);
       if (locArr != null && locArr.isJsonArray()) {
         for (JsonElement le : locArr.getAsJsonArray()) {
-          if (!le.isJsonObject()) continue;
+          if (!le.isJsonObject()) {
+            continue;
+          }
           String locDv = firstString(le.getAsJsonObject(), "displayValue", "LocationDisplayValue");
           if (locDv != null && !locDv.isBlank()) {
             out.add(locDv.trim());
@@ -268,31 +270,27 @@ public final class WalmartAisleExtractor {
     if (element.isJsonObject()) {
       JsonObject obj = element.getAsJsonObject();
       // Common patterns: location.displayValue / storeLocation / aisle info on items
-      String aisle = firstString(obj, "aisle", "aisleId", "Aisle");
-      String bay = firstString(obj, "bay", "Bay");
-      String locDisplay =
-          firstString(
-              obj, "LocationDisplayValue", "locationDisplayValue", "productLocationDisplayValue");
+      String aisle = firstString(obj, "aisle", "aisleId");
+      String bay = firstString(obj, "bay");
+      String locDisplay = firstString(obj, "LocationDisplayValue", "productLocationDisplayValue");
       if (locDisplay != null && aisle == null) {
         aisle = locDisplay;
       }
-      JsonElement locArr = obj.get("Location");
-      if (locArr == null) {
-        locArr = obj.get("location");
-      }
-      if (locArr == null) {
-        locArr = obj.get("productLocation");
-      }
+      JsonElement locArr =
+          firstElement(obj, KEY_LOCATION_UPPER, KEY_LOCATION, KEY_PRODUCT_LOCATION);
       boolean handledLocation = false;
       if (locArr != null && locArr.isJsonArray()) {
         handledLocation = true;
         for (JsonElement le : locArr.getAsJsonArray()) {
-          if (!le.isJsonObject()) continue;
+          if (!le.isJsonObject()) {
+            continue;
+          }
           JsonObject lo = le.getAsJsonObject();
           String dv = firstString(lo, "displayValue", "LocationDisplayValue");
           String a = firstString(lo, "aisle", "zoneAisle");
-          if (a == null && lo.has("aisle") && lo.get("aisle").isJsonObject()) {
-            JsonObject ao = lo.getAsJsonObject("aisle");
+          JsonElement nestedAisle = firstElement(lo, "aisle");
+          if (a == null && nestedAisle != null && nestedAisle.isJsonObject()) {
+            JsonObject ao = nestedAisle.getAsJsonObject();
             String zone = firstString(ao, "zone");
             String num = firstString(ao, "aisle");
             if (zone != null && num != null) {
@@ -340,10 +338,7 @@ public final class WalmartAisleExtractor {
       }
 
       for (String key : obj.keySet()) {
-        if (handledLocation
-            && ("Location".equals(key)
-                || "location".equals(key)
-                || "productLocation".equals(key))) {
+        if (handledLocation && isLocationKey(key)) {
           continue;
         }
         collectFromJson(obj.get(key), out);
@@ -358,17 +353,61 @@ public final class WalmartAisleExtractor {
     }
   }
 
-  private static String firstString(JsonObject obj, String... keys) {
-    for (String k : keys) {
-      if (obj.has(k) && obj.get(k).isJsonPrimitive()) {
-        try {
-          String v = obj.get(k).getAsString();
-          if (v != null && !v.trim().isEmpty()) {
-            return v.trim();
+  private static boolean isLocationKey(String key) {
+    return KEY_LOCATION.equalsIgnoreCase(key) || KEY_PRODUCT_LOCATION.equalsIgnoreCase(key);
+  }
+
+  private static JsonElement firstElement(JsonObject obj, String... keys) {
+    for (String key : keys) {
+      JsonElement exact = obj.get(key);
+      if (exact != null) {
+        return exact;
+      }
+    }
+    for (String key : keys) {
+      for (String candidate : obj.keySet()) {
+        if (!candidate.equals(key) && candidate.equalsIgnoreCase(key)) {
+          JsonElement value = obj.get(candidate);
+          if (value != null) {
+            return value;
           }
-        } catch (Exception ignored) {
         }
       }
+    }
+    return null;
+  }
+
+  private static String firstString(JsonObject obj, String... keys) {
+    for (String key : keys) {
+      String value = primitiveString(obj.get(key));
+      if (value != null) {
+        return value;
+      }
+    }
+    for (String key : keys) {
+      for (String candidate : obj.keySet()) {
+        if (!candidate.equals(key) && candidate.equalsIgnoreCase(key)) {
+          String value = primitiveString(obj.get(candidate));
+          if (value != null) {
+            return value;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private static String primitiveString(JsonElement element) {
+    if (element == null || !element.isJsonPrimitive()) {
+      return null;
+    }
+    try {
+      String value = element.getAsString();
+      if (value != null && !value.trim().isEmpty()) {
+        return value.trim();
+      }
+    } catch (Exception ignored) {
+      // Non-string primitive; skip it.
     }
     return null;
   }
@@ -393,9 +432,15 @@ public final class WalmartAisleExtractor {
 
   private static int richness(StoreLookupResult.Found f) {
     int score = 0;
-    if (f.getProductName() != null && !f.getProductName().isBlank()) score += 2;
-    if (f.getProductUrl() != null && !f.getProductUrl().isBlank()) score += 1;
-    if (f.getConfidence() != null) score += 1;
+    if (f.getProductName() != null && !f.getProductName().isBlank()) {
+      score += 2;
+    }
+    if (f.getProductUrl() != null && !f.getProductUrl().isBlank()) {
+      score += 1;
+    }
+    if (f.getConfidence() != null) {
+      score += 1;
+    }
     return score;
   }
 

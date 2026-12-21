@@ -45,6 +45,7 @@ import com.google.gson.Gson;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -89,7 +90,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
       AisleSignRepository aisleSignRepository,
       MatchItemToAisleSignUseCase aisleSignMatcher,
       Gson gson,
-      com.fastshoppr.app.domain.repository.RejectedAisleResultRepository rejectionRepository) {
+      RejectedAisleResultRepository rejectionRepository) {
     this.itemRepository = itemRepository;
     this.cacheRepository = cacheRepository;
     this.storeRepository = storeRepository;
@@ -100,8 +101,7 @@ public final class AisleLookupRepositoryImpl implements AisleLookupRepository {
     this.aisleSignRepository = aisleSignRepository;
     this.aisleSignMatcher = aisleSignMatcher;
     this.gson = gson;
-    this.rejectionRepository =
-        java.util.Objects.requireNonNull(rejectionRepository, "rejectionRepository");
+    this.rejectionRepository = Objects.requireNonNull(rejectionRepository, "rejectionRepository");
     this.services = new EnumMap<>(StoreBrand.class);
     for (StoreLookupService service : serviceSet) {
       services.put(service.getBrand(), service);

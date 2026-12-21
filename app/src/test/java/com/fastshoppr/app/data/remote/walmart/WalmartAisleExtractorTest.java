@@ -210,10 +210,28 @@ public class WalmartAisleExtractorTest {
   }
 
   @Test
+  public void caseInsensitiveFieldNamesAreAccepted() {
+    String json = "{\"ProductLocation\":[{\"DisplayValue\":\"C7\"}],\"Name\":\"Milk\"}";
+    StoreLookupResult result = WalmartAisleExtractor.extractFromPage(json);
+    assertTrue(result instanceof StoreLookupResult.Found);
+    assertEquals("C7", ((StoreLookupResult.Found) result).getAisle());
+  }
+
+  @Test
+  public void caseInsensitiveNestedAisleObjectCombinesZoneAndAisle() {
+    String json = "{\"productLocation\":[{\"Aisle\":{\"Zone\":\"F\",\"AISLE\":\"6\"}}]}";
+    StoreLookupResult result = WalmartAisleExtractor.extractFromPage(json);
+    assertTrue(result instanceof StoreLookupResult.Found);
+    assertEquals("F6", ((StoreLookupResult.Found) result).getAisle());
+  }
+
+  @Test
   public void dedupeCapsAtFive() {
     StringBuilder json = new StringBuilder("[");
     for (int i = 0; i < 10; i++) {
-      if (i > 0) json.append(",");
+      if (i > 0) {
+        json.append(",");
+      }
       json.append("{\"productLocation\":[{\"displayValue\":\"A").append(i).append("\"}]}");
     }
     json.append("]");

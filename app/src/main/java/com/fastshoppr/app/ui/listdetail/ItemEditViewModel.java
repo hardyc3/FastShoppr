@@ -134,15 +134,16 @@ public final class ItemEditViewModel extends ViewModel {
             ignored ->
                 updateItemUseCase.update(
                     itemId, trimmedRawText, displayName, quantity, selectedStoreId, aisle, bay))
-        .whenComplete(
-            (updated, error) -> {
-              if (error != null) {
-                postError(UiError.SAVE_FAILED);
-                return;
-              }
-              settingsRepository.setLastUsedStoreId(selectedStoreId);
-              events.postValue(new SingleEvent<>(new ItemEditUiEvent.Saved()));
-            });
+        .whenComplete(this::onSaveComplete);
+  }
+
+  private void onSaveComplete(ListItem updated, Throwable error) {
+    if (error != null) {
+      postError(UiError.SAVE_FAILED);
+      return;
+    }
+    settingsRepository.setLastUsedStoreId(selectedStoreId);
+    events.postValue(new SingleEvent<>(new ItemEditUiEvent.Saved()));
   }
 
   private void onItemChanged(ListItem listItem) {

@@ -64,22 +64,21 @@ public final class GeminiNanoItemNameCleaner implements ItemNameCleaner {
 
   @Override
   public CompletableFuture<AiAvailability> availability() {
-    return track(
-        CompletableFuture.supplyAsync(
-            () -> {
-              try {
-                int status = model().checkStatus().get(STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-                return mapStatus(status);
-              } catch (ExecutionException exception) {
-                return mapError(exception.getCause());
-              } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                return new AiAvailability.Unavailable();
-              } catch (Exception exception) {
-                return new AiAvailability.Unavailable();
-              }
-            },
-            executor));
+    return track(CompletableFuture.supplyAsync(this::queryAvailability, executor));
+  }
+
+  private AiAvailability queryAvailability() {
+    try {
+      int status = model().checkStatus().get(STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      return mapStatus(status);
+    } catch (ExecutionException exception) {
+      return mapError(exception.getCause());
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      return new AiAvailability.Unavailable();
+    } catch (Exception exception) {
+      return new AiAvailability.Unavailable();
+    }
   }
 
   /** Cancellation drops the result; an already started ML Kit call is bounded by its timeout. */
@@ -87,66 +86,66 @@ public final class GeminiNanoItemNameCleaner implements ItemNameCleaner {
   public CompletableFuture<CleanItemResult> clean(CleanItemRequest request) {
     CompletableFuture<CleanItemResult> result = new CompletableFuture<>();
     track(result);
-    executor.execute(
-        () -> {
-          if (result.isCancelled()) {
-            return;
-          }
-          try {
-            GenerateContentRequest.Builder requestBuilder =
-                new GenerateContentRequest.Builder(
-                    new SystemInstruction(CleanItemPromptBuilder.SYSTEM_INSTRUCTION),
-                    new TextPart(CleanItemPromptBuilder.buildUserPrompt(request)));
-            requestBuilder.setTemperature(0f);
-            requestBuilder.setMaxOutputTokens(MAX_OUTPUT_TOKENS);
-            GenerateContentResponse response =
-                model()
-                    .generateContent(requestBuilder.build())
-                    .get(GENERATE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            if (result.isCancelled()) {
-              return;
-            }
-            List<Candidate> candidates = response.getCandidates();
-            if (candidates.isEmpty() || candidates.get(0).getText() == null) {
-              result.complete(new CleanItemResult.Unavailable());
-              return;
-            }
-            result.complete(validator.validate(request.getRawText(), candidates.get(0).getText()));
-          } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            result.complete(new CleanItemResult.Unavailable());
-          } catch (ExecutionException | TimeoutException | RuntimeException exception) {
-            result.complete(new CleanItemResult.Unavailable());
-          }
-        });
+    executor.execute(() -> performClean(request, result));
     return result;
+  }
+
+  private void performClean(CleanItemRequest request, CompletableFuture<CleanItemResult> result) {
+    if (result.isCancelled()) {
+      return;
+    }
+    try {
+      GenerateContentRequest.Builder requestBuilder =
+          new GenerateContentRequest.Builder(
+              new SystemInstruction(CleanItemPromptBuilder.SYSTEM_INSTRUCTION),
+              new TextPart(CleanItemPromptBuilder.buildUserPrompt(request)));
+      requestBuilder.setTemperature(0f);
+      requestBuilder.setMaxOutputTokens(MAX_OUTPUT_TOKENS);
+      GenerateContentResponse response =
+          model()
+              .generateContent(requestBuilder.build())
+              .get(GENERATE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+      if (result.isCancelled()) {
+        return;
+      }
+      List<Candidate> candidates = response.getCandidates();
+      if (candidates.isEmpty() || candidates.get(0).getText() == null) {
+        result.complete(new CleanItemResult.Unavailable());
+        return;
+      }
+      result.complete(validator.validate(request.getRawText(), candidates.get(0).getText()));
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      result.complete(new CleanItemResult.Unavailable());
+    } catch (ExecutionException | TimeoutException | RuntimeException exception) {
+      result.complete(new CleanItemResult.Unavailable());
+    }
   }
 
   @Override
   public CompletableFuture<Void> downloadModel(Consumer<Long> progressBytes) {
-    return track(
-        CompletableFuture.runAsync(
-            () -> {
-              try {
-                DownloadCallback callback =
-                    new DownloadCallback() {
-                      @Override
-                      public void onDownloadProgress(long totalBytesDownloaded) {
-                        if (progressBytes != null) {
-                          progressBytes.accept(totalBytesDownloaded);
-                        }
-                      }
-                    };
-                model().download(callback).get();
-              } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw new CompletionException(exception);
-              } catch (ExecutionException exception) {
-                throw new CompletionException(
-                    exception.getCause() == null ? exception : exception.getCause());
+    return track(CompletableFuture.runAsync(() -> downloadModelBlocking(progressBytes), executor));
+  }
+
+  private void downloadModelBlocking(Consumer<Long> progressBytes) {
+    try {
+      DownloadCallback callback =
+          new DownloadCallback() {
+            @Override
+            public void onDownloadProgress(long totalBytesDownloaded) {
+              if (progressBytes != null) {
+                progressBytes.accept(totalBytesDownloaded);
               }
-            },
-            executor));
+            }
+          };
+      model().download(callback).get();
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      throw new CompletionException(exception);
+    } catch (ExecutionException exception) {
+      throw new CompletionException(
+          exception.getCause() == null ? exception : exception.getCause());
+    }
   }
 
   private <T> CompletableFuture<T> track(CompletableFuture<T> future) {

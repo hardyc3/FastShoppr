@@ -293,34 +293,38 @@ public final class ListDetailFragment extends Fragment
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.add_store_add, null)
             .create();
-    Runnable addStore =
-        () -> {
-          String name = textOf(nameInput.getText()).trim();
-          if (!name.isEmpty()) {
-            viewModel.addStore(name);
-            dialog.dismiss();
-            return;
-          }
-          int position = spinner.getSelectedItemPosition();
-          if (position > 0 && position <= stores.size()) {
-            viewModel.addStore(stores.get(position - 1));
-            dialog.dismiss();
-            return;
-          }
-          nameInput.setError(getString(R.string.add_store_required));
-          nameInput.requestFocus();
-        };
+    Runnable addStore = () -> submitAddStore(dialog, nameInput, spinner, stores);
     dialog.setOnShowListener(
         d ->
             dialog
                 .getButton(DialogInterface.BUTTON_POSITIVE)
                 .setOnClickListener(v -> addStore.run()));
     nameInput.setOnEditorActionListener(
-        (v, actionId, event) -> {
-          addStore.run();
-          return true;
-        });
+        (v, actionId, event) -> runAddStoreOnEditorAction(addStore));
     dialog.show();
+  }
+
+  private void submitAddStore(
+      AlertDialog dialog, EditText nameInput, Spinner spinner, List<Store> stores) {
+    String name = textOf(nameInput.getText()).trim();
+    if (!name.isEmpty()) {
+      viewModel.addStore(name);
+      dialog.dismiss();
+      return;
+    }
+    int position = spinner.getSelectedItemPosition();
+    if (position > 0 && position <= stores.size()) {
+      viewModel.addStore(stores.get(position - 1));
+      dialog.dismiss();
+      return;
+    }
+    nameInput.setError(getString(R.string.add_store_required));
+    nameInput.requestFocus();
+  }
+
+  private boolean runAddStoreOnEditorAction(Runnable addStore) {
+    addStore.run();
+    return true;
   }
 
   private void scrollToStore(String storeId) {
@@ -375,16 +379,18 @@ public final class ListDetailFragment extends Fragment
         .setTitle(R.string.lookup_candidates_title)
         .setItems(
             labels.toArray(new String[0]),
-            (dialog, which) -> {
-              if (which >= 0 && which < candidates.size()) {
-                viewModel.applyLookupCandidate(item.getId(), candidates.get(which).candidate());
-              } else if (which == candidates.size()) {
-                showSetAisleDialog(item);
-              } else {
-                showMarkIncorrectDialog(item);
-              }
-            })
+            (dialog, which) -> onCandidateSelected(which, item, candidates))
         .show();
+  }
+
+  private void onCandidateSelected(int which, ListItem item, List<LabeledCandidate> candidates) {
+    if (which >= 0 && which < candidates.size()) {
+      viewModel.applyLookupCandidate(item.getId(), candidates.get(which).candidate());
+    } else if (which == candidates.size()) {
+      showSetAisleDialog(item);
+    } else {
+      showMarkIncorrectDialog(item);
+    }
   }
 
   @Override

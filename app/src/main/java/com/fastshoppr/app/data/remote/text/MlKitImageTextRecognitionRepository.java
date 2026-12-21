@@ -56,16 +56,18 @@ public final class MlKitImageTextRecognitionRepository implements ImageTextRecog
       return future;
     }
     // Decoding and EXIF reads are disk work and can take tens of milliseconds for camera photos.
-    executor.execute(
-        () -> {
-          try {
-            InputImage image = loadDownscaled(new File(imagePath));
-            startRecognition(image, future);
-          } catch (IOException | RuntimeException exception) {
-            future.completeExceptionally(exception);
-          }
-        });
+    executor.execute(() -> recognizeOnExecutor(imagePath, future));
     return future;
+  }
+
+  private void recognizeOnExecutor(
+      String imagePath, CompletableFuture<List<RecognizedLine>> future) {
+    try {
+      InputImage image = loadDownscaled(new File(imagePath));
+      startRecognition(image, future);
+    } catch (IOException | RuntimeException exception) {
+      future.completeExceptionally(exception);
+    }
   }
 
   @Override
@@ -93,21 +95,24 @@ public final class MlKitImageTextRecognitionRepository implements ImageTextRecog
       try {
         recognizer
             .process(image)
-            .addOnSuccessListener(
-                text -> {
-                  future.complete(toLines(text));
-                  recognitionFinished();
-                })
-            .addOnFailureListener(
-                error -> {
-                  future.completeExceptionally(error);
-                  recognitionFinished();
-                });
+            .addOnSuccessListener(text -> onRecognitionSuccess(text, future))
+            .addOnFailureListener(error -> onRecognitionFailure(error, future));
       } catch (RuntimeException error) {
         inFlight--;
         throw error;
       }
     }
+  }
+
+  private void onRecognitionSuccess(Text text, CompletableFuture<List<RecognizedLine>> future) {
+    future.complete(toLines(text));
+    recognitionFinished();
+  }
+
+  private void onRecognitionFailure(
+      Exception error, CompletableFuture<List<RecognizedLine>> future) {
+    future.completeExceptionally(error);
+    recognitionFinished();
   }
 
   private void recognitionFinished() {

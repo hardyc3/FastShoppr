@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
+import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.ItemAisleSignReviewBinding;
 import com.fastshoppr.app.domain.model.AisleSignCandidate;
 import com.fastshoppr.app.domain.text.TextNormalizer;
@@ -24,6 +25,8 @@ import com.fastshoppr.app.domain.usecase.SaveAisleSignsUseCase;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /** Editable OCR review rows; the original OCR text remains read-only. */
 public final class AisleSignReviewAdapter
@@ -123,7 +126,7 @@ public final class AisleSignReviewAdapter
           binding
               .getRoot()
               .getContext()
-              .getString(com.fastshoppr.app.R.string.aisle_sign_raw_ocr_format, row.rawOcrText));
+              .getString(R.string.aisle_sign_raw_ocr_format, row.rawOcrText));
       binding.inputAisle.setText(row.aisle == null ? "" : row.aisle);
       binding.inputBay.setText(row.bay == null ? "" : row.bay);
       binding.inputCategories.setText(row.categories == null ? "" : row.categories);
@@ -131,27 +134,27 @@ public final class AisleSignReviewAdapter
           binding
               .getRoot()
               .getContext()
-              .getString(
-                  com.fastshoppr.app.R.string.aisle_sign_remove_row_accessibility, position + 1));
+              .getString(R.string.aisle_sign_remove_row_accessibility, position + 1));
       aisleWatcher = watcher(value -> row.aisle = TextNormalizer.trimToNull(value));
       bayWatcher = watcher(value -> row.bay = TextNormalizer.trimToNull(value));
       categoriesWatcher = watcher(value -> row.categories = value);
       binding.inputAisle.addTextChangedListener(aisleWatcher);
       binding.inputBay.addTextChangedListener(bayWatcher);
       binding.inputCategories.addTextChangedListener(categoriesWatcher);
-      binding.btnRemoveSign.setOnClickListener(
-          view -> {
-            int current = getBindingAdapterPosition();
-            if (current != RecyclerView.NO_POSITION) {
-              rows.remove(current);
-              notifyItemRemoved(current);
-              notifyItemRangeChanged(current, rows.size() - current);
-              onChanged.run();
-            }
-          });
+      binding.btnRemoveSign.setOnClickListener(view -> removeCurrentRow());
     }
 
-    private TextWatcher watcher(java.util.function.Consumer<String> consumer) {
+    private void removeCurrentRow() {
+      int current = getBindingAdapterPosition();
+      if (current != RecyclerView.NO_POSITION) {
+        rows.remove(current);
+        notifyItemRemoved(current);
+        notifyItemRangeChanged(current, rows.size() - current);
+        onChanged.run();
+      }
+    }
+
+    private TextWatcher watcher(Consumer<String> consumer) {
       return new TextWatcher() {
         @Override
         public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
@@ -197,9 +200,9 @@ public final class AisleSignReviewAdapter
 
     private boolean sameAs(EditableRow other) {
       return rawOcrText.equals(other.rawOcrText)
-          && java.util.Objects.equals(categories, other.categories)
-          && java.util.Objects.equals(aisle, other.aisle)
-          && java.util.Objects.equals(bay, other.bay)
+          && Objects.equals(categories, other.categories)
+          && Objects.equals(aisle, other.aisle)
+          && Objects.equals(bay, other.bay)
           && Float.compare(confidence, other.confidence) == 0;
     }
   }

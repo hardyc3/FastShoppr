@@ -104,13 +104,14 @@ public final class CalendarFlowTest {
   }
 
   private void clearData() {
-    database.runInTransaction(
-        () -> {
-          database.userDataDao().deleteListItems();
-          database.userDataDao().deleteCaptureSessions();
-          database.userDataDao().deleteShoppingLists();
-          database.userDataDao().deleteSchedules();
-        });
+    database.runInTransaction(this::deleteAllRows);
+  }
+
+  private void deleteAllRows() {
+    database.userDataDao().deleteListItems();
+    database.userDataDao().deleteCaptureSessions();
+    database.userDataDao().deleteShoppingLists();
+    database.userDataDao().deleteSchedules();
   }
 
   private static void waitFor(Runnable assertion) {

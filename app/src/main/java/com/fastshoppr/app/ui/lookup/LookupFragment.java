@@ -92,33 +92,29 @@ public final class LookupFragment extends Fragment {
     viewModel.getProgress().observe(getViewLifecycleOwner(), this::renderProgress);
     viewModel.getCounts().observe(getViewLifecycleOwner(), this::renderCounts);
     viewModel.getPerStoreDetails().observe(getViewLifecycleOwner(), this::renderDetails);
-    viewModel
-        .getMissingBranch()
-        .observe(
-            getViewLifecycleOwner(),
-            brand -> {
-              if (brand != null && !autoStarted) {
-                openBranchPicker((StoreBrand) brand, false);
-              }
-            });
-    viewModel
-        .getBranchCheckDone()
-        .observe(
-            getViewLifecycleOwner(),
-            done -> {
-              if (!Boolean.TRUE.equals(done)
-                  || autoStarted
-                  || branchPickerVisible
-                  || !Boolean.TRUE.equals(viewModel.getBranchesReady().getValue())) {
-                return;
-              }
-              autoStarted = true;
-              if (!viewModel.isRunning()) {
-                startOrganizingWithPermission();
-              }
-            });
+    viewModel.getMissingBranch().observe(getViewLifecycleOwner(), this::handleMissingBranch);
+    viewModel.getBranchCheckDone().observe(getViewLifecycleOwner(), this::handleBranchCheckDone);
 
     viewModel.loadContext();
+  }
+
+  private void handleMissingBranch(StoreBrand brand) {
+    if (brand != null && !autoStarted) {
+      openBranchPicker(brand, false);
+    }
+  }
+
+  private void handleBranchCheckDone(Boolean done) {
+    if (!Boolean.TRUE.equals(done)
+        || autoStarted
+        || branchPickerVisible
+        || !Boolean.TRUE.equals(viewModel.getBranchesReady().getValue())) {
+      return;
+    }
+    autoStarted = true;
+    if (!viewModel.isRunning()) {
+      startOrganizingWithPermission();
+    }
   }
 
   @Override

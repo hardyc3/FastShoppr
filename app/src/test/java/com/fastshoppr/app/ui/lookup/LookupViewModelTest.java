@@ -25,6 +25,7 @@ import com.fastshoppr.app.domain.model.ListItem;
 import com.fastshoppr.app.domain.model.LookupStatus;
 import com.fastshoppr.app.domain.model.NearbyStore;
 import com.fastshoppr.app.domain.model.NearbyStoreSource;
+import com.fastshoppr.app.domain.model.OrganizingProgress;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.model.Store;
@@ -37,6 +38,7 @@ import com.fastshoppr.app.domain.usecase.GetSelectedStoresUseCase;
 import com.fastshoppr.app.domain.usecase.RequestPermissionUseCase;
 import com.fastshoppr.app.testing.FakePermissionPorts;
 import com.fastshoppr.app.testing.FixedClock;
+import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.fastshoppr.app.work.OrganizingProgressStore;
 import com.fastshoppr.app.work.OrganizingScheduler;
@@ -45,7 +47,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -109,17 +113,30 @@ public final class LookupViewModelTest {
   }
 
   @Test
+  public void progressFromBackgroundThreadIsPostedToLiveData() throws InterruptedException {
+    OrganizingProgress expected = new OrganizingProgress("list-1", 1, 2, "Blocked", false, false);
+    AtomicReference<Throwable> failure = new AtomicReference<>();
+    AtomicReference<String> observedStatus = new AtomicReference<>();
+    CountDownLatch observed = new CountDownLatch(1);
+    viewModel
+        .getProgress()
+        .observeForever(value -> recordProgress(value, observedStatus, observed));
+
+    Thread thread = new Thread(() -> updateProgress(expected, failure));
+    thread.start();
+    thread.join();
+
+    assertNull(failure.get());
+    assertTrue(observed.await(1, TimeUnit.SECONDS));
+    assertEquals(expected.status, observedStatus.get());
+  }
+
+  @Test
   public void permissionCheckShowsRationaleThenRequestsAndRoutesPermanentDenialToSettings() {
     List<PermissionAction> actions = new ArrayList<>();
     viewModel
         .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = event == null ? null : event.getContentIfNotHandled();
-              if (action != null) {
-                actions.add(action);
-              }
-            });
+        .observeForever(event -> recordPermissionAction(event, actions));
 
     permissionStatus.set(false, false);
     viewModel.checkNotificationPermission();
@@ -138,13 +155,7 @@ public final class LookupViewModelTest {
     List<PermissionAction> actions = new ArrayList<>();
     viewModel
         .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = event == null ? null : event.getContentIfNotHandled();
-              if (action != null) {
-                actions.add(action);
-              }
-            });
+        .observeForever(event -> recordPermissionAction(event, actions));
 
     permissionStatus.set(false, true);
     viewModel.checkNotificationPermission();
@@ -270,6 +281,30 @@ public final class LookupViewModelTest {
     assertNull(viewModel.getMissingBranch().getValue());
     assertEquals(Boolean.TRUE, viewModel.getBranchesReady().getValue());
     assertEquals(Boolean.TRUE, viewModel.getBranchCheckDone().getValue());
+  }
+
+  private static void recordProgress(
+      OrganizingProgress value, AtomicReference<String> observedStatus, CountDownLatch observed) {
+    if (value != null) {
+      observedStatus.set(value.status);
+      observed.countDown();
+    }
+  }
+
+  private void updateProgress(OrganizingProgress expected, AtomicReference<Throwable> failure) {
+    try {
+      progressStore.update(expected);
+    } catch (Throwable error) {
+      failure.set(error);
+    }
+  }
+
+  private static void recordPermissionAction(
+      SingleEvent<PermissionAction> event, List<PermissionAction> actions) {
+    PermissionAction action = event == null ? null : event.getContentIfNotHandled();
+    if (action != null) {
+      actions.add(action);
+    }
   }
 
   private static NearbyStore branch(StoreBrand brand) {

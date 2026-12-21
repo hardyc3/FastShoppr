@@ -64,11 +64,15 @@ public final class CalendarViewModel extends ViewModel {
   }
 
   public void init() {
-    if (month != null) return;
+    if (month != null) {
+      return;
+    }
     YearMonth now = YearMonth.from(today());
     String saved = settingsRepository.getLastCalendarMonth();
     try {
-      if (saved != null) now = YearMonth.parse(saved);
+      if (saved != null) {
+        now = YearMonth.parse(saved);
+      }
     } catch (Exception ignored) {
     }
     setMonth(now);
@@ -94,30 +98,36 @@ public final class CalendarViewModel extends ViewModel {
     monthRegistration =
         listRepository
             .observeActiveSummariesInRange(start, end)
-            .subscribe(
-                summaries -> {
-                  monthSummaries = summaries == null ? List.of() : summaries;
-                  rebuild();
-                });
+            .subscribe(summaries -> onMonthSummariesChanged(summaries));
+    rebuild();
+  }
+
+  private void onMonthSummariesChanged(List<ShoppingListSummary> summaries) {
+    monthSummaries = summaries == null ? List.of() : summaries;
     rebuild();
   }
 
   private void observeUpcoming() {
-    if (upcomingRegistration != null) return;
+    if (upcomingRegistration != null) {
+      return;
+    }
     LocalDate start = today();
     LocalDate end = start.plusYears(2);
     upcomingRegistration =
         listRepository
             .observeActiveSummariesInRange(start, end)
-            .subscribe(
-                summaries -> {
-                  upcomingSummaries = summaries == null ? List.of() : summaries;
-                  rebuild();
-                });
+            .subscribe(summaries -> onUpcomingSummariesChanged(summaries));
+  }
+
+  private void onUpcomingSummariesChanged(List<ShoppingListSummary> summaries) {
+    upcomingSummaries = summaries == null ? List.of() : summaries;
+    rebuild();
   }
 
   private void rebuild() {
-    if (month == null) return;
+    if (month == null) {
+      return;
+    }
     Map<LocalDate, ShoppingListSummary> byDate = new HashMap<>();
     for (ShoppingListSummary s : monthSummaries) {
       byDate.put(s.getList().getShoppingDate(), s);

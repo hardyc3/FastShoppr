@@ -35,6 +35,8 @@ import okhttp3.Response;
  */
 public final class RetailHttpLookupService implements StoreLookupService {
 
+  private static final String LOCATION_HEADER = "Location";
+
   private final OkHttpClient client;
   private final ExecutorService executor;
   private final RateLimiter rateLimiter;
@@ -127,7 +129,7 @@ public final class RetailHttpLookupService implements StoreLookupService {
       Request request = new Request.Builder().url(current).get().build();
       try (Response response = client.newCall(request).execute()) {
         if (isRedirect(response.code())) {
-          HttpUrl next = resolveRedirect(current, response.header("Location"));
+          HttpUrl next = resolveRedirect(current, response.header(LOCATION_HEADER));
           if (!HttpRedirectPolicy.isAllowed(origin, next)) {
             return Page.failed(
                 new StoreLookupResult.Error(new AppError.NetworkUnavailable("Blocked redirect")));

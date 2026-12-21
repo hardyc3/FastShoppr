@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
@@ -162,27 +163,30 @@ public final class ShoppingListRepositoryImpl implements ShoppingListRepository 
   public ShoppingList getOrCreate(
       LocalDate shoppingDate, String name, String scheduleId, boolean isAutoCreated) {
     return database.runInTransaction(
-        () -> {
-          String date = shoppingDate.format(DATE_FORMAT);
-          ShoppingListEntity existing = listDao.findActiveByDate(date);
-          if (existing != null) {
-            return ShoppingListMapper.toDomain(existing);
-          }
-          long now = clock.nowMillis();
-          ShoppingList list =
-              new ShoppingList(
-                  idGenerator.newId(),
-                  name,
-                  shoppingDate,
-                  scheduleId,
-                  isAutoCreated,
-                  false,
-                  null,
-                  now,
-                  now);
-          listDao.insert(ShoppingListMapper.toEntity(list));
-          return list;
-        });
+        () -> getOrCreateInTransaction(shoppingDate, name, scheduleId, isAutoCreated));
+  }
+
+  private ShoppingList getOrCreateInTransaction(
+      LocalDate shoppingDate, String name, String scheduleId, boolean isAutoCreated) {
+    String date = shoppingDate.format(DATE_FORMAT);
+    ShoppingListEntity existing = listDao.findActiveByDate(date);
+    if (existing != null) {
+      return ShoppingListMapper.toDomain(existing);
+    }
+    long now = clock.nowMillis();
+    ShoppingList list =
+        new ShoppingList(
+            idGenerator.newId(),
+            name,
+            shoppingDate,
+            scheduleId,
+            isAutoCreated,
+            false,
+            null,
+            now,
+            now);
+    listDao.insert(ShoppingListMapper.toEntity(list));
+    return list;
   }
 
   @Override
@@ -201,56 +205,58 @@ public final class ShoppingListRepositoryImpl implements ShoppingListRepository 
 
   @Override
   public void softDelete(String id) {
-    database.runInTransaction(
-        () -> {
-          ShoppingListEntity entity = listDao.getByIdIncludingDeleted(id);
-          if (entity == null) {
-            throw new NotFoundException("List not found: " + id);
-          }
-          if (entity.deletedAt != null) {
-            return;
-          }
-          long deletedAt = clock.nowMillis();
-          listDao.softDelete(id, deletedAt);
-          itemDao.softDeleteByList(id, deletedAt);
-          captureDao.softDeleteByList(id, deletedAt);
-        });
+    database.runInTransaction(() -> softDeleteInTransaction(id));
     if (organizingWorkCanceller != null) {
       organizingWorkCanceller.cancel(id);
     }
   }
 
+  private void softDeleteInTransaction(String id) {
+    ShoppingListEntity entity = listDao.getByIdIncludingDeleted(id);
+    if (entity == null) {
+      throw new NotFoundException("List not found: " + id);
+    }
+    if (entity.deletedAt != null) {
+      return;
+    }
+    long deletedAt = clock.nowMillis();
+    listDao.softDelete(id, deletedAt);
+    itemDao.softDeleteByList(id, deletedAt);
+    captureDao.softDeleteByList(id, deletedAt);
+  }
+
   @Override
   public void restore(String id) {
-    database.runInTransaction(
-        () -> {
-          ShoppingListEntity entity = listDao.getByIdIncludingDeleted(id);
-          if (entity == null) {
-            throw new NotFoundException("List not found: " + id);
-          }
-          if (entity.deletedAt == null) {
-            return;
-          }
-          if (listDao.countActiveByDate(entity.shoppingDate) > 0) {
-            throw new ConflictException(
-                "An active list already exists for date: " + entity.shoppingDate);
-          }
-          long now = clock.nowMillis();
-          listDao.restore(id, entity.deletedAt, now);
-          itemDao.restoreByListDeletedAt(id, entity.deletedAt, now);
-          captureDao.restoreByListDeletedAt(id, entity.deletedAt);
-        });
+    database.runInTransaction(() -> restoreInTransaction(id));
+  }
+
+  private void restoreInTransaction(String id) {
+    ShoppingListEntity entity = listDao.getByIdIncludingDeleted(id);
+    if (entity == null) {
+      throw new NotFoundException("List not found: " + id);
+    }
+    if (entity.deletedAt == null) {
+      return;
+    }
+    if (listDao.countActiveByDate(entity.shoppingDate) > 0) {
+      throw new ConflictException("An active list already exists for date: " + entity.shoppingDate);
+    }
+    long now = clock.nowMillis();
+    listDao.restore(id, entity.deletedAt, now);
+    itemDao.restoreByListDeletedAt(id, entity.deletedAt, now);
+    captureDao.restoreByListDeletedAt(id, entity.deletedAt);
   }
 
   @Override
   public int purgeDeletedBefore(long cutoffMillis) {
-    return database.runInTransaction(
-        () -> {
-          int lists = listDao.purgeDeletedBefore(cutoffMillis);
-          int items = itemDao.purgeDeletedBefore(cutoffMillis);
-          int captures = captureDao.purgeDeletedBefore(cutoffMillis);
-          return lists + items + captures;
-        });
+    return database.runInTransaction(() -> purgeDeletedBeforeInTransaction(cutoffMillis));
+  }
+
+  private int purgeDeletedBeforeInTransaction(long cutoffMillis) {
+    int lists = listDao.purgeDeletedBefore(cutoffMillis);
+    int items = itemDao.purgeDeletedBefore(cutoffMillis);
+    int captures = captureDao.purgeDeletedBefore(cutoffMillis);
+    return lists + items + captures;
   }
 }
 
@@ -264,7 +270,7 @@ final class LiveDataObservable<T> implements Observable<T> {
   }
 
   @Override
-  public Registration subscribe(java.util.function.Consumer<T> observer) {
+  public Registration subscribe(Consumer<T> observer) {
     Objects.requireNonNull(observer, "observer");
     Observer<T> bridge = observer::accept;
     source.observeForever(bridge);

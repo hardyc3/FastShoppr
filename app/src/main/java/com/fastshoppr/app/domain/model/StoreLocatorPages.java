@@ -20,6 +20,8 @@ import java.util.Set;
 public final class StoreLocatorPages {
 
   private static final List<StoreBrand> ORDER = List.of(StoreBrand.WALMART, StoreBrand.SMITHS);
+  private static final String HTTPS_SCHEME = "https";
+  private static final String ABOUT_BLANK = "about:blank";
 
   private static final Set<StoreBrand> SUPPORTED = Set.copyOf(ORDER);
   private static final Map<StoreBrand, String> LOCATOR_URLS =
@@ -61,12 +63,12 @@ public final class StoreLocatorPages {
     if (!supports(brand) || url == null) {
       return false;
     }
-    if ("about:blank".equals(url)) {
+    if (ABOUT_BLANK.equals(url)) {
       return true;
     }
     try {
       URI uri = URI.create(url);
-      if (!"https".equalsIgnoreCase(uri.getScheme())) {
+      if (!HTTPS_SCHEME.equalsIgnoreCase(uri.getScheme())) {
         return false;
       }
       String host = uri.getHost();
