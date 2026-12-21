@@ -29,7 +29,11 @@
     <fragment
         android:id="@+id/lists"
         android:name="com.fastshoppr.app.ui.lists.ListsFragment"
-        android:label="@string/lists_title" />
+        android:label="@string/lists_title">
+        <action
+            android:id="@+id/action_lists_to_import_day"
+            app:destination="@id/import_day" />
+    </fragment>
 
     <fragment
         android:id="@+id/list_detail"
@@ -177,4 +181,9 @@
         android:id="@+id/schedule"
         android:name="com.fastshoppr.app.ui.settings.ScheduleFragment"
         android:label="@string/schedule_title" />
+
+    <fragment
+        android:id="@+id/import_day"
+        android:name="com.fastshoppr.app.ui.importation.ImportDayFragment"
+        android:label="@string/import_title" />
 </navigation>

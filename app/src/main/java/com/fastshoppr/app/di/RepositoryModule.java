@@ -14,6 +14,7 @@ import com.fastshoppr.app.data.repository.AisleCacheRepositoryImpl;
 import com.fastshoppr.app.data.repository.AisleLookupRepositoryImpl;
 import com.fastshoppr.app.data.repository.AisleSignRepositoryImpl;
 import com.fastshoppr.app.data.repository.CaptureRepositoryImpl;
+import com.fastshoppr.app.data.repository.ListExchangeRepositoryImpl;
 import com.fastshoppr.app.data.repository.ListItemRepositoryImpl;
 import com.fastshoppr.app.data.repository.RejectedAisleResultRepositoryImpl;
 import com.fastshoppr.app.data.repository.ScheduleRepositoryImpl;
@@ -27,6 +28,7 @@ import com.fastshoppr.app.domain.repository.AisleCacheRepository;
 import com.fastshoppr.app.domain.repository.AisleLookupRepository;
 import com.fastshoppr.app.domain.repository.AisleSignRepository;
 import com.fastshoppr.app.domain.repository.CaptureRepository;
+import com.fastshoppr.app.domain.repository.ListExchangeRepository;
 import com.fastshoppr.app.domain.repository.ListItemRepository;
 import com.fastshoppr.app.domain.repository.RejectedAisleResultRepository;
 import com.fastshoppr.app.domain.repository.ScheduleRepository;
@@ -54,6 +56,11 @@ public abstract class RepositoryModule {
   @Binds
   @Singleton
   abstract ListItemRepository bindListItemRepository(ListItemRepositoryImpl implementation);
+
+  @Binds
+  @Singleton
+  abstract ListExchangeRepository bindListExchangeRepository(
+      ListExchangeRepositoryImpl implementation);
 
   @Binds
   @Singleton

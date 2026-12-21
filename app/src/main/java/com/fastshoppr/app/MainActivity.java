@@ -10,7 +10,10 @@
  */
 package com.fastshoppr.app;
 
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.nfc.NfcAdapter;
 import android.os.Bundle;
 import android.view.View;
 import androidx.appcompat.app.AppCompatActivity;
@@ -21,6 +24,8 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import com.fastshoppr.app.databinding.ActivityMainBinding;
 import com.fastshoppr.app.domain.usecase.ContinueQueuedLookupsUseCase;
+import com.fastshoppr.app.ui.common.NfcJsonTransfer;
+import com.fastshoppr.app.ui.common.NfcPayloadHolder;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.fastshoppr.app.work.OrganizingContracts;
 import com.fastshoppr.app.work.ScheduleWorkerScheduler;
@@ -32,6 +37,10 @@ public final class MainActivity extends AppCompatActivity {
 
   @Inject ScheduleWorkerScheduler scheduleWorkerScheduler;
   @Inject ContinueQueuedLookupsUseCase continueQueuedLookupsUseCase;
+  @Inject NfcPayloadHolder nfcPayloadHolder;
+
+  private NfcAdapter nfcAdapter;
+  private PendingIntent nfcPendingIntent;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -39,7 +48,16 @@ public final class MainActivity extends AppCompatActivity {
     ActivityMainBinding binding = ActivityMainBinding.inflate(getLayoutInflater());
     setContentView(binding.getRoot());
     applySystemBarInsets(binding.getRoot());
+    nfcAdapter = NfcAdapter.getDefaultAdapter(this);
+    nfcPendingIntent =
+        PendingIntent.getActivity(
+            this,
+            0,
+            new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     handleListNotificationIntent(getIntent());
+    handleNfcIntent(getIntent());
   }
 
   @Override
@@ -51,6 +69,21 @@ public final class MainActivity extends AppCompatActivity {
     if (scheduleWorkerScheduler != null) {
       scheduleWorkerScheduler.checkOnAppOpen();
     }
+    if (nfcAdapter != null && nfcAdapter.isEnabled()) {
+      nfcAdapter.enableForegroundDispatch(
+          this,
+          nfcPendingIntent,
+          new IntentFilter[] {NfcJsonTransfer.ndefFilter()},
+          new String[][] {new String[] {android.nfc.tech.Ndef.class.getName()}});
+    }
+  }
+
+  @Override
+  protected void onPause() {
+    if (nfcAdapter != null) {
+      nfcAdapter.disableForegroundDispatch(this);
+    }
+    super.onPause();
   }
 
   @Override
@@ -58,6 +91,34 @@ public final class MainActivity extends AppCompatActivity {
     super.onNewIntent(intent);
     setIntent(intent);
     handleListNotificationIntent(intent);
+    handleNfcIntent(intent);
+  }
+
+  private void handleNfcIntent(Intent intent) {
+    if (intent == null) {
+      return;
+    }
+    String action = intent.getAction();
+    if (!NfcAdapter.ACTION_NDEF_DISCOVERED.equals(action)
+        && !NfcAdapter.ACTION_TAG_DISCOVERED.equals(action)) {
+      return;
+    }
+    String json = NfcJsonTransfer.read(intent);
+    if (json == null || !NfcJsonTransfer.fitsNdef(json)) {
+      return;
+    }
+    nfcPayloadHolder.set(json);
+    NavHostFragment navHost =
+        (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    if (navHost == null) {
+      return;
+    }
+    NavController navController = navHost.getNavController();
+    if (navController.getCurrentDestination() != null
+        && navController.getCurrentDestination().getId() == R.id.import_day) {
+      return;
+    }
+    navController.navigate(R.id.import_day);
   }
 
   private void handleListNotificationIntent(Intent intent) {

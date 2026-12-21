@@ -28,6 +28,7 @@ import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.ArchiveListUseCase;
 import com.fastshoppr.app.domain.usecase.CreateListUseCase;
+import com.fastshoppr.app.domain.usecase.ExportDayUseCase;
 import com.fastshoppr.app.domain.usecase.FindOverduePromptUseCase;
 import com.fastshoppr.app.domain.usecase.HandleOverdueListUseCase;
 import com.fastshoppr.app.testing.FixedClock;
@@ -53,6 +54,7 @@ public final class ListsViewModelTest {
 
   @Mock private ShoppingListRepository listRepository;
   @Mock private CreateListUseCase createListUseCase;
+  @Mock private ExportDayUseCase exportDayUseCase;
   @Mock private ArchiveListUseCase archiveListUseCase;
   @Mock private FindOverduePromptUseCase findOverduePrompt;
   @Mock private HandleOverdueListUseCase handleOverdueList;
@@ -142,6 +144,7 @@ public final class ListsViewModelTest {
         new ListsViewModel(
             listRepository,
             createListUseCase,
+            exportDayUseCase,
             archiveListUseCase,
             findOverduePrompt,
             handleOverdueList,

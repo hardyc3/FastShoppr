@@ -15,6 +15,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.SavedStateHandle;
 import androidx.lifecycle.ViewModel;
 import com.fastshoppr.app.domain.date.LocalDateTimes;
+import com.fastshoppr.app.domain.model.ExportedDay;
 import com.fastshoppr.app.domain.model.OverduePrompt;
 import com.fastshoppr.app.domain.model.ShoppingList;
 import com.fastshoppr.app.domain.model.ShoppingListSummary;
@@ -23,12 +24,14 @@ import com.fastshoppr.app.domain.repository.ShoppingListRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import com.fastshoppr.app.domain.usecase.ArchiveListUseCase;
 import com.fastshoppr.app.domain.usecase.CreateListUseCase;
+import com.fastshoppr.app.domain.usecase.ExportDayUseCase;
 import com.fastshoppr.app.domain.usecase.FindOverduePromptUseCase;
 import com.fastshoppr.app.domain.usecase.HandleOverdueListUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.common.UiMessage;
 import dagger.hilt.android.lifecycle.HiltViewModel;
+import java.io.File;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +45,7 @@ public final class ListsViewModel extends ViewModel {
 
   private final ShoppingListRepository listRepository;
   private final CreateListUseCase createListUseCase;
+  private final ExportDayUseCase exportDayUseCase;
   private final ArchiveListUseCase archiveListUseCase;
   private final FindOverduePromptUseCase findOverduePrompt;
   private final HandleOverdueListUseCase handleOverdueList;
@@ -63,6 +67,7 @@ public final class ListsViewModel extends ViewModel {
   public ListsViewModel(
       ShoppingListRepository listRepository,
       CreateListUseCase createListUseCase,
+      ExportDayUseCase exportDayUseCase,
       ArchiveListUseCase archiveListUseCase,
       FindOverduePromptUseCase findOverduePrompt,
       HandleOverdueListUseCase handleOverdueList,
@@ -71,6 +76,7 @@ public final class ListsViewModel extends ViewModel {
       SavedStateHandle savedStateHandle) {
     this.listRepository = listRepository;
     this.createListUseCase = createListUseCase;
+    this.exportDayUseCase = exportDayUseCase;
     this.archiveListUseCase = archiveListUseCase;
     this.findOverduePrompt = findOverduePrompt;
     this.handleOverdueList = handleOverdueList;
@@ -114,6 +120,19 @@ public final class ListsViewModel extends ViewModel {
       return;
     }
     events.postValue(new SingleEvent<>(new ListsUiEvent.OpenList(list.getId())));
+  }
+
+  /** Exports one day to a file in the supplied app-private directory. */
+  public void exportDay(LocalDate day, File exportDirectory) {
+    exportDayUseCase.export(day, exportDirectory).whenComplete(this::onExportComplete);
+  }
+
+  private void onExportComplete(ExportedDay exported, Throwable error) {
+    if (error != null) {
+      events.postValue(new SingleEvent<>(new ListsUiEvent.ShowError(UiError.EXPORT_FAILED)));
+      return;
+    }
+    events.postValue(new SingleEvent<>(new ListsUiEvent.ExportReady(exported)));
   }
 
   public void archiveList(String listId) {

@@ -31,6 +31,10 @@ public final class UiMessageText {
       case SPLIT_FAILED -> R.string.split_failed;
       case NO_CLEANUP_CANDIDATES -> R.string.ai_cleanup_no_candidates;
       case DEFER_NEEDS_SCHEDULE -> R.string.defer_needs_schedule;
+      case EXPORT_READY -> R.string.export_ready;
+      case IMPORTED -> R.string.import_success;
+      case NFC_UNAVAILABLE -> R.string.nfc_unavailable;
+      case NFC_TOO_LARGE -> R.string.nfc_too_large;
     };
   }
 }

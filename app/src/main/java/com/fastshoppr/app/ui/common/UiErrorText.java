@@ -37,6 +37,9 @@ public final class UiErrorText {
       case CAPTURE_NOT_FOUND -> R.string.capture_not_found;
       case NO_STORES -> R.string.no_stores;
       case NO_LINES_SELECTED -> R.string.review_no_lines_selected;
+      case EXPORT_FAILED -> R.string.export_failed;
+      case IMPORT_FAILED -> R.string.import_failed;
+      case INVALID_IMPORT_FILE -> R.string.import_invalid_file;
     };
   }
 }

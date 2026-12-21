@@ -3,12 +3,12 @@
 > Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
 
 
-- **Status:** `not-started`
+- **Status:** `blocked`
 - **Depends on:** 12 (sequence only; no feature dependency on Phase 12 work)
 - **Owner:** unassigned
-- **Started:** —
+- **Started:** 2026-12-21
 - **Completed:** —
-- **Last updated:** 2026-12-15
+- **Last updated:** 2026-12-21
 
 ## Goal
 
@@ -101,30 +101,32 @@ Spec precedence for this phase:
 
 ## Acceptance criteria
 
-- [ ] Export selected day produces one valid JSON file with the agreed field set; internal IDs/timestamps excluded.
-- [ ] Share sheet launches; NFC NDEF push offered when NFC present.
-- [ ] Import parses file, defaults target day to file date, allows retarget to another day.
-- [ ] Union per day+store: local wins on `rawText + storeId`; new items added `isChecked=false`; list created if absent.
-- [ ] `rawText` unchanged on merged items.
-- [ ] Invalid/malformed file rejected with user-visible error, no crash.
-- [ ] NFC send and receive round-trip on supported device.
-- [ ] Room version unchanged (no schema change); no new tables.
-- [ ] New UI states have TalkBack labels/content descriptions; manual entry unaffected.
-- [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped.
+- [x] Export selected day produces one valid JSON file with the agreed field set; internal IDs/timestamps excluded.
+- [ ] Share sheet launches; NFC NDEF push offered when NFC present. (Code implemented; not manually demoed on device in this session.)
+- [x] Import parses file, defaults target day to file date, allows retarget to another day.
+- [x] Union per day+store: local wins on `rawText + storeId`; new items added `isChecked=false`; list created if absent.
+- [x] `rawText` unchanged on merged items.
+- [x] Invalid/malformed file rejected with user-visible error, no crash.
+- [ ] NFC send and receive round-trip on supported device. (Not run; connected instrumentation/manual NFC round-trip not executed on this machine.)
+- [x] Room version unchanged (no schema change); no new tables.
+- [ ] New UI states have TalkBack labels/content descriptions; manual entry unaffected. (Labels/contentDescriptions added in new layouts; manual-entry regression not run because connected/manual tests not executed.)
+- [ ] Every test in the test plan has run and passed, including `connectedDebugAndroidTest` on the simulated device (emulator); no test has failed, errored, or been skipped. **Blocked:** `connectedDebugAndroidTest` not run on this machine per user instruction.
 
 ## Test plan
 
 | Test | Level | Notes |
 |---|---|---|
-| `ExportDayUseCaseTest` | Unit | Serialization field set, no ids/timestamps, empty day. |
-| `ImportDayUseCaseTest` | Unit/Room | Local-wins conflict, new item `isChecked=false`, create list, retarget day, `rawText` preserved. |
-| `ListExchangeRepositoryImportTest` | Room | Write/read union, soft-delete exclusion. |
-| `ExportImportConnectedTest` | Instrumentation | Export → share file → import on emulator; NFC round-trip if device supports. |
-| Manual demo | Manual | Steps below; result recorded in completion log. |
+| `ExportDayUseCaseTest` | Unit | Serialization field set, no ids/timestamps, empty day. **PASS** (`testDebugUnitTest`). |
+| `ImportDayUseCaseTest` | Unit/Room | Local-wins conflict, new item `isChecked=false`, create list, retarget day, `rawText` preserved. **PASS** (`testDebugUnitTest`). |
+| `ListExchangeRepositoryImportTest` | Room | Write/read union, soft-delete exclusion, retarget-day union. **Implemented; not executed** (instrumentation, `connectedDebugAndroidTest` not run per user instruction). |
+| `ExportImportConnectedTest` | Instrumentation | Export → NDEF payload → import on emulator; in-process NFC round-trip payload check. **Implemented; not executed** (`connectedDebugAndroidTest` not run per user instruction). |
+| Manual demo | Manual | Not completed on this machine. |
 
 ## Completion gate
 
 This phase cannot be marked `done` while any required test has failed, errored, been skipped, or failed to run. That includes every test in the test plan and `./gradlew connectedDebugAndroidTest` on the simulated device (Android emulator) or a physical device. An unavailable device is not a pass: leave the phase `in-progress` or `blocked` and record the unrun test in the completion log.
+
+**Gate status (2026-12-21):** `connectedDebugAndroidTest` was not run on this machine per user instruction. Phase remains `blocked`/incomplete.
 
 ## Manual demo
 
@@ -134,19 +136,27 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 4. Confirm `rawText` unchanged on merged items.
 5. Run `./gradlew assembleDebug`, `testDebugUnitTest`, `lintDebug`, `spotlessCheck`, `connectedDebugAndroidTest`; record results in completion log.
 
+**Not completed in this session.**
+
 ## Risks
 
 - NFC availability varies by device; degrade gracefully to share sheet only.
 - JSON drift between devices mitigated by validation and transient schema.
 - Local-wins conflict may surprise users; conflict review screen shows what was kept/discarded.
+- Connected/manual NFC verification still pending on a real device/emulator.
 
 ## Open questions
 
-- NFC NDEF push API choice (`createBeam` vs `setNdefPushMessageCallback`) across API 30–36 — decide at implementation.
-- File name/collision handling when importing the same day twice.
+- NFC NDEF push API choice (`createBeam` vs `setNdefPushMessageCallback`) across API 30–36 — **resolved:** compile SDK 36 removes Beam APIs; implementation uses reflective `NfcAdapter.setNdefPushMessage` when present, otherwise shows `NFC unavailable` message and keeps share-sheet path.
+- File name/collision handling when importing the same day twice. **Resolved:** export uses unique filenames (`fastshoppr-YYYY-MM-DD.json`, then `-1`, `-2`...). Importing same file/day again merges by local-wins rule (no duplicate non-conflicting rows).
 
 ## Completion log
 
 | Date | Commands / checks | Result | Notes |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-12-21 | `./gradlew assembleDebug` | PASS | Build succeeded. |
+| 2026-12-21 | `./gradlew testDebugUnitTest` | PASS | Unit tests passed, including new `ExportDayUseCaseTest` and `ImportDayUseCaseTest`. |
+| 2026-12-21 | `./gradlew lintDebug` | PASS | Lint passed (existing ML Kit Kotlin metadata version warnings only). |
+| 2026-12-21 | `./gradlew spotlessApply && ./gradlew spotlessCheck` | PASS | Formatting applied/verified. |
+| 2026-12-21 | `./gradlew connectedDebugAndroidTest` | NOT RUN | Not executed on this machine per user instruction. Instrumentation tests `ListExchangeRepositoryImportTest` and `ExportImportConnectedTest` implemented but unrun here. Earlier pre-fix attempt on this machine (before user override) failed to complete cleanly due emulator/device connection instability and unrelated UI-test focus flakes; one real Phase 13 retarget assertion was fixed (`targetDate` set to chosen import day; retarget test expectation corrected to day+store union semantics). |
+| 2026-12-21 | Manual demo | NOT RUN | Share-sheet/NFC device demo not completed on this machine. |
