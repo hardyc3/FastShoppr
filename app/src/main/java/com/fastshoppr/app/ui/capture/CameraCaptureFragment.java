@@ -10,6 +10,7 @@
  */
 package com.fastshoppr.app.ui.capture;
 
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -67,12 +68,13 @@ public final class CameraCaptureFragment extends Fragment {
     permissionRequester.bind(PlatformPermission.CAMERA, this);
     galleryLauncher =
         registerForActivityResult(
-            new ActivityResultContracts.GetContent(),
-            uri -> {
-              if (uri != null) {
-                viewModel.importImage(uri.toString());
-              }
-            });
+            new ActivityResultContracts.GetContent(), this::importPickedImage);
+  }
+
+  private void importPickedImage(@Nullable Uri uri) {
+    if (uri != null) {
+      viewModel.importImage(uri.toString());
+    }
   }
 
   @Nullable
@@ -126,21 +128,22 @@ public final class CameraCaptureFragment extends Fragment {
     ListenableFuture<ProcessCameraProvider> future =
         ProcessCameraProvider.getInstance(requireContext());
     future.addListener(
-        () -> {
-          if (binding == null || currentState == null || !currentState.granted() || !isAdded()) {
-            return;
-          }
-          try {
-            cameraProvider = future.get();
-            bindCamera();
-          } catch (ExecutionException | RuntimeException exception) {
-            showSnackbar(R.string.camera_unavailable);
-          } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            showSnackbar(R.string.camera_unavailable);
-          }
-        },
-        ContextCompat.getMainExecutor(requireContext()));
+        () -> handleCameraProviderReady(future), ContextCompat.getMainExecutor(requireContext()));
+  }
+
+  private void handleCameraProviderReady(ListenableFuture<ProcessCameraProvider> future) {
+    if (binding == null || currentState == null || !currentState.granted() || !isAdded()) {
+      return;
+    }
+    try {
+      cameraProvider = future.get();
+      bindCamera();
+    } catch (ExecutionException | RuntimeException exception) {
+      showSnackbar(R.string.camera_unavailable);
+    } catch (InterruptedException exception) {
+      Thread.currentThread().interrupt();
+      showSnackbar(R.string.camera_unavailable);
+    }
   }
 
   private void bindCamera() {

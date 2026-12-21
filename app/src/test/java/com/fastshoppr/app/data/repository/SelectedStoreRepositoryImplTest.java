@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.invocation.InvocationOnMock;
 
 public final class SelectedStoreRepositoryImplTest {
 
@@ -41,15 +42,7 @@ public final class SelectedStoreRepositoryImplTest {
     when(preferences.getSelectedStoreJson(any()))
         .thenAnswer(
             call -> values.get("selected_store_" + ((StoreBrand) call.getArgument(0)).name()));
-    doAnswer(
-            call -> {
-              values.put(
-                  "selected_store_" + ((StoreBrand) call.getArgument(0)).name(),
-                  call.getArgument(1));
-              return null;
-            })
-        .when(preferences)
-        .setSelectedStoreJson(any(), any());
+    doAnswer(this::storeSelectedJson).when(preferences).setSelectedStoreJson(any(), any());
     repository = new SelectedStoreRepositoryImpl(preferences, new Gson());
   }
 
@@ -164,6 +157,11 @@ public final class SelectedStoreRepositoryImplTest {
     assertEquals("My shop", repository.getSelected(StoreBrand.CUSTOM).getName());
     assertTrue(repository.getSelected().isEmpty());
     assertTrue(values.containsKey("selected_store_CUSTOM"));
+  }
+
+  private Object storeSelectedJson(InvocationOnMock call) {
+    values.put("selected_store_" + ((StoreBrand) call.getArgument(0)).name(), call.getArgument(1));
+    return null;
   }
 
   private static NearbyStore store(StoreBrand brand, String name) {

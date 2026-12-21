@@ -199,33 +199,34 @@ public final class CameraCaptureViewModel extends ViewModel {
       return;
     }
     long generation = beginRecognition();
-    CompletableFuture.supplyAsync(
-            () -> {
-              try {
-                return imageStore.copyToCache(sourceUri);
-              } catch (IOException exception) {
-                throw new IllegalStateException(exception);
-              }
-            },
-            executor)
-        .whenComplete(
-            (path, error) -> {
-              if (generation != recognitionGeneration) {
-                if (path != null) {
-                  imageStore.delete(path);
-                }
-                return;
-              }
-              if (error != null) {
-                postState(false, canRetake());
-                postEvent(new CameraUiEvent.ShowError(UiError.RECOGNITION_FAILED));
-                return;
-              }
-              replacePendingImage();
-              pendingImagePath = path;
-              pendingSource = ItemSource.GALLERY_OCR;
-              runRecognition(path, generation);
-            });
+    CompletableFuture.supplyAsync(() -> copyImageToCache(sourceUri), executor)
+        .whenComplete((path, error) -> handleImageImportComplete(generation, path, error));
+  }
+
+  private String copyImageToCache(String sourceUri) {
+    try {
+      return imageStore.copyToCache(sourceUri);
+    } catch (IOException exception) {
+      throw new IllegalStateException(exception);
+    }
+  }
+
+  private void handleImageImportComplete(long generation, String path, Throwable error) {
+    if (generation != recognitionGeneration) {
+      if (path != null) {
+        imageStore.delete(path);
+      }
+      return;
+    }
+    if (error != null) {
+      postState(false, canRetake());
+      postEvent(new CameraUiEvent.ShowError(UiError.RECOGNITION_FAILED));
+      return;
+    }
+    replacePendingImage();
+    pendingImagePath = path;
+    pendingSource = ItemSource.GALLERY_OCR;
+    runRecognition(path, generation);
   }
 
   /** Deletes the pending image and returns to the preview. */
@@ -243,23 +244,25 @@ public final class CameraCaptureViewModel extends ViewModel {
   private void runRecognition(String path, long generation) {
     textRecognitionRepository
         .recognize(path)
-        .whenComplete(
-            (lines, error) -> {
-              if (generation != recognitionGeneration) {
-                return;
-              }
-              if (error != null) {
-                postState(false, canRetake());
-                postEvent(new CameraUiEvent.ShowError(UiError.RECOGNITION_FAILED));
-                return;
-              }
-              if (lines == null || lines.isEmpty()) {
-                postState(false, canRetake());
-                postEvent(new CameraUiEvent.EmptyRecognition());
-                return;
-              }
-              createSession(lines, generation);
-            });
+        .whenComplete((lines, error) -> handleRecognitionComplete(generation, lines, error));
+  }
+
+  private void handleRecognitionComplete(
+      long generation, List<RecognizedLine> lines, Throwable error) {
+    if (generation != recognitionGeneration) {
+      return;
+    }
+    if (error != null) {
+      postState(false, canRetake());
+      postEvent(new CameraUiEvent.ShowError(UiError.RECOGNITION_FAILED));
+      return;
+    }
+    if (lines == null || lines.isEmpty()) {
+      postState(false, canRetake());
+      postEvent(new CameraUiEvent.EmptyRecognition());
+      return;
+    }
+    createSession(lines, generation);
   }
 
   private long beginRecognition() {
@@ -272,37 +275,32 @@ public final class CameraCaptureViewModel extends ViewModel {
     String imagePath = pendingImagePath;
     ItemSource source = pendingSource == null ? ItemSource.CAMERA_OCR : pendingSource;
     String json = captureRepository.encodeRecognizedLines(lines);
-    CompletableFuture.supplyAsync(
-            () -> {
-              CaptureSession session =
-                  new CaptureSession(
-                      idGenerator.newId(),
-                      listId,
-                      source,
-                      imagePath,
-                      json,
-                      clock.nowMillis(),
-                      null,
-                      null);
-              captureRepository.insert(session);
-              return session.getId();
-            },
-            executor)
+    CompletableFuture.supplyAsync(() -> insertCaptureSession(source, imagePath, json), executor)
         .whenComplete(
-            (captureId, error) -> {
-              if (generation != recognitionGeneration) {
-                return;
-              }
-              if (error != null) {
-                replacePendingImage();
-                postState(false, false);
-                postEvent(new CameraUiEvent.ShowError(UiError.SAVE_FAILED));
-                return;
-              }
-              sessionCreated = true;
-              postState(false, false);
-              postEvent(new CameraUiEvent.NavigateToReview(captureId));
-            });
+            (captureId, error) -> handleSessionInsertComplete(generation, captureId, error));
+  }
+
+  private String insertCaptureSession(ItemSource source, String imagePath, String json) {
+    CaptureSession session =
+        new CaptureSession(
+            idGenerator.newId(), listId, source, imagePath, json, clock.nowMillis(), null, null);
+    captureRepository.insert(session);
+    return session.getId();
+  }
+
+  private void handleSessionInsertComplete(long generation, String captureId, Throwable error) {
+    if (generation != recognitionGeneration) {
+      return;
+    }
+    if (error != null) {
+      replacePendingImage();
+      postState(false, false);
+      postEvent(new CameraUiEvent.ShowError(UiError.SAVE_FAILED));
+      return;
+    }
+    sessionCreated = true;
+    postState(false, false);
+    postEvent(new CameraUiEvent.NavigateToReview(captureId));
   }
 
   private void replacePendingImage() {

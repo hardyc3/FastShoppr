@@ -63,47 +63,56 @@ public final class CreateScheduleUseCase {
       ConflictAction conflictAction) {
     validate(intervalValue, intervalUnit, nextShoppingDate, conflictAction);
     return CompletableFuture.supplyAsync(
-        () -> {
-          ShoppingSchedule existing = scheduleRepository.getActive();
-          if (existing == null) {
-            ShoppingSchedule created =
-                createSchedule(intervalValue, intervalUnit, nextShoppingDate, notifyOnCreate);
-            scheduleRepository.insert(created);
-            return new CreateScheduleResult.Created(created);
-          }
-
-          if (existing.getNextShoppingDate().equals(nextShoppingDate)) {
-            return new CreateScheduleResult.Existing(existing);
-          }
-
-          return switch (conflictAction) {
-            case ASK -> new CreateScheduleResult.DecisionRequired(existing);
-            case DISABLE_EXISTING -> {
-              ShoppingSchedule created =
-                  createSchedule(intervalValue, intervalUnit, nextShoppingDate, notifyOnCreate);
-              scheduleRepository.insert(created);
-              scheduleRepository.disableOthers(created.getId());
-              yield new CreateScheduleResult.Created(created);
-            }
-            case MOVE_EXISTING -> {
-              ShoppingSchedule moved =
-                  new ShoppingSchedule(
-                      existing.getId(),
-                      intervalValue,
-                      intervalUnit,
-                      nextShoppingDate,
-                      true,
-                      notifyOnCreate,
-                      existing.getLastCreatedDate(),
-                      existing.getCreatedAt(),
-                      clock.nowMillis());
-              scheduleRepository.update(moved);
-              scheduleRepository.disableOthers(moved.getId());
-              yield new CreateScheduleResult.Moved(moved);
-            }
-          };
-        },
+        () ->
+            createNow(
+                intervalValue, intervalUnit, nextShoppingDate, notifyOnCreate, conflictAction),
         executor);
+  }
+
+  private CreateScheduleResult createNow(
+      int intervalValue,
+      IntervalUnit intervalUnit,
+      LocalDate nextShoppingDate,
+      boolean notifyOnCreate,
+      ConflictAction conflictAction) {
+    ShoppingSchedule existing = scheduleRepository.getActive();
+    if (existing == null) {
+      ShoppingSchedule created =
+          createSchedule(intervalValue, intervalUnit, nextShoppingDate, notifyOnCreate);
+      scheduleRepository.insert(created);
+      return new CreateScheduleResult.Created(created);
+    }
+
+    if (existing.getNextShoppingDate().equals(nextShoppingDate)) {
+      return new CreateScheduleResult.Existing(existing);
+    }
+
+    return switch (conflictAction) {
+      case ASK -> new CreateScheduleResult.DecisionRequired(existing);
+      case DISABLE_EXISTING -> {
+        ShoppingSchedule created =
+            createSchedule(intervalValue, intervalUnit, nextShoppingDate, notifyOnCreate);
+        scheduleRepository.insert(created);
+        scheduleRepository.disableOthers(created.getId());
+        yield new CreateScheduleResult.Created(created);
+      }
+      case MOVE_EXISTING -> {
+        ShoppingSchedule moved =
+            new ShoppingSchedule(
+                existing.getId(),
+                intervalValue,
+                intervalUnit,
+                nextShoppingDate,
+                true,
+                notifyOnCreate,
+                existing.getLastCreatedDate(),
+                existing.getCreatedAt(),
+                clock.nowMillis());
+        scheduleRepository.update(moved);
+        scheduleRepository.disableOthers(moved.getId());
+        yield new CreateScheduleResult.Moved(moved);
+      }
+    };
   }
 
   private ShoppingSchedule createSchedule(

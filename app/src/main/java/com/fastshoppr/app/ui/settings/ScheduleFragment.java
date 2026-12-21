@@ -71,12 +71,7 @@ public final class ScheduleFragment extends Fragment {
     binding.btnPickNextDate.setOnClickListener(
         v ->
             DatePickerUtil.showDatePicker(
-                this,
-                nextDate == null ? viewModel.today() : nextDate,
-                date -> {
-                  nextDate = date;
-                  renderDate();
-                }));
+                this, nextDate == null ? viewModel.today() : nextDate, this::setNextDate));
     binding.btnSave.setOnClickListener(v -> save(CreateScheduleUseCase.ConflictAction.ASK));
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
     viewModel.getEvents().observe(getViewLifecycleOwner(), this::onEvent);
@@ -84,12 +79,22 @@ public final class ScheduleFragment extends Fragment {
     viewModel.load();
   }
 
+  private void setNextDate(LocalDate date) {
+    nextDate = date;
+    renderDate();
+  }
+
   private void render(ScheduleUiState s) {
-    if (binding == null || s == null) return;
+    if (binding == null || s == null) {
+      return;
+    }
     binding.switchEnabled.setChecked(s.enabled);
     binding.inputIntervalValue.setText(String.valueOf(s.intervalValue));
-    if (s.intervalUnit == IntervalUnit.WEEKS) binding.radioWeeks.setChecked(true);
-    else binding.radioDays.setChecked(true);
+    if (s.intervalUnit == IntervalUnit.WEEKS) {
+      binding.radioWeeks.setChecked(true);
+    } else {
+      binding.radioDays.setChecked(true);
+    }
     nextDate = s.nextShoppingDate;
     renderDate();
     binding.switchNotify.setChecked(s.notifyOnCreate);
@@ -106,7 +111,9 @@ public final class ScheduleFragment extends Fragment {
   }
 
   private void onEvent(ScheduleViewModel.SaveEvent e) {
-    if (e == null || binding == null) return;
+    if (e == null || binding == null) {
+      return;
+    }
     if (e.needsConflictDecision) {
       new MaterialAlertDialogBuilder(requireContext())
           .setTitle(R.string.schedule_conflict_title)
@@ -123,7 +130,7 @@ public final class ScheduleFragment extends Fragment {
     if (e.success) {
       Toast.makeText(
               requireContext(),
-              "disabled".equals(e.message)
+              ScheduleViewModel.MESSAGE_DISABLED.equals(e.message)
                   ? R.string.schedule_disabled_message
                   : R.string.schedule_saved,
               Toast.LENGTH_SHORT)

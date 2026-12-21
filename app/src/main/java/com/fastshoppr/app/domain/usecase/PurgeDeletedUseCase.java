@@ -40,12 +40,11 @@ public final class PurgeDeletedUseCase {
   }
 
   public CompletableFuture<Integer> purgeExpired() {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          long cutoff = clock.nowMillis() - RETENTION.toMillis();
-          return listRepository.purgeDeletedBefore(cutoff)
-              + storeRepository.purgeDeletedBefore(cutoff);
-        },
-        executor);
+    return CompletableFuture.supplyAsync(this::purgeNow, executor);
+  }
+
+  private Integer purgeNow() {
+    long cutoff = clock.nowMillis() - RETENTION.toMillis();
+    return listRepository.purgeDeletedBefore(cutoff) + storeRepository.purgeDeletedBefore(cutoff);
   }
 }

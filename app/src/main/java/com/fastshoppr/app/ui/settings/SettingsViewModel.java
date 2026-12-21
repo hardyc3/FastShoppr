@@ -315,18 +315,19 @@ public final class SettingsViewModel extends ViewModel {
     try {
       inkRecognitionRepository
           .deleteDownloadedModel()
-          .whenComplete(
-              (ignored, error) -> {
-                inkModelDeleteStatus =
-                    error == null ? InkModelDeleteStatus.DELETED : InkModelDeleteStatus.FAILED;
-                publish();
-                inkModelDeleteEvent.postValue(new SingleEvent<>(error == null));
-              });
+          .whenComplete((ignored, error) -> handleInkModelDeleteResult(error));
     } catch (RuntimeException error) {
       inkModelDeleteStatus = InkModelDeleteStatus.FAILED;
       publish();
       inkModelDeleteEvent.postValue(new SingleEvent<>(false));
     }
+  }
+
+  private void handleInkModelDeleteResult(Throwable error) {
+    inkModelDeleteStatus =
+        error == null ? InkModelDeleteStatus.DELETED : InkModelDeleteStatus.FAILED;
+    publish();
+    inkModelDeleteEvent.postValue(new SingleEvent<>(error == null));
   }
 
   /** Refreshes saved branches after returning from the branch-picker screen. */
@@ -337,19 +338,18 @@ public final class SettingsViewModel extends ViewModel {
 
   /** Clears local data after the user confirms the destructive action. */
   public void deleteAllData() {
-    deleteAllDataUseCase
-        .execute()
-        .whenComplete(
-            (ignored, error) -> {
-              deleteEvent.postValue(new SingleEvent<>(error == null));
-              if (error == null) {
-                aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
-                signLookupEnabled = settingsRepository.isSignLookupEnabled();
-                aisleSignAiEnabled = settingsRepository.isAisleSignAiEnabled();
-                refreshStoreState();
-                publish();
-              }
-            });
+    deleteAllDataUseCase.execute().whenComplete((ignored, error) -> handleDeleteAllResult(error));
+  }
+
+  private void handleDeleteAllResult(Throwable error) {
+    deleteEvent.postValue(new SingleEvent<>(error == null));
+    if (error == null) {
+      aiCleanupEnabled = settingsRepository.isAiCleanupEnabled();
+      signLookupEnabled = settingsRepository.isSignLookupEnabled();
+      aisleSignAiEnabled = settingsRepository.isAisleSignAiEnabled();
+      refreshStoreState();
+      publish();
+    }
   }
 
   public void load() {
@@ -359,13 +359,17 @@ public final class SettingsViewModel extends ViewModel {
     cleanerCoordinator
         .availability()
         .whenComplete(
-            (availability, error) -> {
-              if (requestGeneration != generation) {
-                return;
-              }
-              aiStatus = mapAvailability(availability, error);
-              publish();
-            });
+            (availability, error) ->
+                handleAvailabilityResult(requestGeneration, availability, error));
+  }
+
+  private void handleAvailabilityResult(
+      int requestGeneration, AiAvailability availability, Throwable error) {
+    if (requestGeneration != generation) {
+      return;
+    }
+    aiStatus = mapAvailability(availability, error);
+    publish();
   }
 
   public void setAiCleanupEnabled(boolean enabled) {
@@ -396,71 +400,76 @@ public final class SettingsViewModel extends ViewModel {
     publish();
     final int requestGeneration = ++generation;
     cleanerCoordinator
-        .downloadModel(
-            bytes -> {
-              if (requestGeneration != generation) {
-                return;
-              }
-              downloadedBytes = bytes;
-              publish();
-            })
-        .whenComplete(
-            (ignored, error) -> {
-              if (requestGeneration != generation) {
-                return;
-              }
-              if (error != null) {
-                aiStatus = AiStatus.DOWNLOAD_FAILED;
-                publish();
-                return;
-              }
-              load();
-            });
+        .downloadModel(bytes -> handleDownloadProgress(requestGeneration, bytes))
+        .whenComplete((ignored, error) -> handleDownloadComplete(requestGeneration, error));
+  }
+
+  private void handleDownloadProgress(int requestGeneration, long bytes) {
+    if (requestGeneration != generation) {
+      return;
+    }
+    downloadedBytes = bytes;
+    publish();
+  }
+
+  private void handleDownloadComplete(int requestGeneration, Throwable error) {
+    if (requestGeneration != generation) {
+      return;
+    }
+    if (error != null) {
+      aiStatus = AiStatus.DOWNLOAD_FAILED;
+      publish();
+      return;
+    }
+    load();
   }
 
   public void forgetStore(StoreBrand brand) {
     forgetSelectedStore
         .execute(brand)
-        .whenComplete(
-            (ignored, error) -> {
-              if (error != null) {
-                storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
-                return;
-              }
-              refreshStoreState();
-              publish();
-              storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
-            });
+        .whenComplete((ignored, error) -> handleForgetStoreResult(error));
+  }
+
+  private void handleForgetStoreResult(Throwable error) {
+    if (error != null) {
+      storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
+      return;
+    }
+    refreshStoreState();
+    publish();
+    storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
   }
 
   /** Soft-deletes a store and its aisle signs. Runs off the main thread. */
   public void softDeleteStore(String storeId) {
-    executor.execute(
-        () -> {
-          try {
-            storeRepository.softDelete(storeId);
-            refreshStoreState();
-            publish();
-            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
-          } catch (RuntimeException error) {
-            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
-          }
-        });
+    executor.execute(() -> softDeleteStoreInBackground(storeId));
+  }
+
+  private void softDeleteStoreInBackground(String storeId) {
+    try {
+      storeRepository.softDelete(storeId);
+      refreshStoreState();
+      publish();
+      storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
+    } catch (RuntimeException error) {
+      storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
+    }
   }
 
   /** Restores a soft-deleted store and its aisle signs within the 30-day window. */
   public void restoreDeletedStore(String storeId) {
-    executor.execute(
-        () -> {
-          try {
-            storeRepository.restoreDeleted(storeId);
-            refreshStoreState();
-            publish();
-            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
-          } catch (RuntimeException error) {
-            storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
-          }
-        });
+    executor.execute(() -> restoreDeletedStoreInBackground(storeId));
+  }
+
+  private void restoreDeletedStoreInBackground(String storeId) {
+    try {
+      storeRepository.restoreDeleted(storeId);
+      refreshStoreState();
+      publish();
+      storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_REMOVED));
+    } catch (RuntimeException error) {
+      storeMessageEvent.postValue(new SingleEvent<>(StoreMessage.STORE_CLEAR_FAILED));
+    }
   }
 
   private void refreshStoreState() {
@@ -470,14 +479,15 @@ public final class SettingsViewModel extends ViewModel {
         stores = List.copyOf(storeRepository.getActive());
         deletedStores = List.copyOf(storeRepository.getDeletedWithinRestoreWindow());
       } else {
-        executor.execute(
-            () -> {
-              stores = List.copyOf(storeRepository.getActive());
-              deletedStores = List.copyOf(storeRepository.getDeletedWithinRestoreWindow());
-              publish();
-            });
+        executor.execute(this::refreshStoreStateInBackground);
       }
     }
+  }
+
+  private void refreshStoreStateInBackground() {
+    stores = List.copyOf(storeRepository.getActive());
+    deletedStores = List.copyOf(storeRepository.getDeletedWithinRestoreWindow());
+    publish();
   }
 
   private AiStatus mapAvailability(AiAvailability availability, Throwable error) {

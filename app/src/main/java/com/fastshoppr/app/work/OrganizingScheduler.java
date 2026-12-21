@@ -88,48 +88,50 @@ public final class OrganizingScheduler implements OrganizingWorkCanceller, Organ
 
   @Override
   public void retryFailed(String listId) {
-    executor.execute(
-        () -> {
-          long now = clock.nowMillis();
-          itemRepository.setLookupStatuses(
-              listId,
-              List.of(LookupStatus.ERROR, LookupStatus.NOT_FOUND, LookupStatus.NEEDS_REVIEW),
-              LookupStatus.QUEUED,
-              now);
-          enqueue(listId, false, ExistingWorkPolicy.REPLACE);
-        });
+    executor.execute(() -> retryFailedInBackground(listId));
+  }
+
+  private void retryFailedInBackground(String listId) {
+    long now = clock.nowMillis();
+    itemRepository.setLookupStatuses(
+        listId,
+        List.of(LookupStatus.ERROR, LookupStatus.NOT_FOUND, LookupStatus.NEEDS_REVIEW),
+        LookupStatus.QUEUED,
+        now);
+    enqueue(listId, false, ExistingWorkPolicy.REPLACE);
   }
 
   private void enqueue(String listId, boolean forceRefresh, ExistingWorkPolicy policy) {
     if (listId == null) {
       return;
     }
-    executor.execute(
-        () -> {
-          long now = clock.nowMillis();
-          // reset interrupted in-progress items so process death doesn't lose them
-          itemRepository.setLookupStatuses(
-              listId, List.of(LookupStatus.IN_PROGRESS), LookupStatus.QUEUED, now);
-          itemRepository.setLookupStatuses(
-              listId, List.of(LookupStatus.PENDING), LookupStatus.QUEUED, now);
+    executor.execute(() -> enqueueInBackground(listId, forceRefresh, policy));
+  }
 
-          Constraints constraints =
-              new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
-          Data data =
-              new Data.Builder()
-                  .putString(OrganizingContracts.KEY_LIST_ID, listId)
-                  .putBoolean(OrganizingContracts.KEY_FORCE_REFRESH, forceRefresh)
-                  .build();
-          OneTimeWorkRequest request =
-              new OneTimeWorkRequest.Builder(OrganizeListWorker.class)
-                  .setInputData(data)
-                  .setConstraints(constraints)
-                  .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-                  .addTag(OrganizingContracts.organizeWorkName(listId))
-                  .build();
-          WorkManager.getInstance(context)
-              .enqueueUniqueWork(OrganizingContracts.organizeWorkName(listId), policy, request);
-        });
+  private void enqueueInBackground(String listId, boolean forceRefresh, ExistingWorkPolicy policy) {
+    long now = clock.nowMillis();
+    // reset interrupted in-progress items so process death doesn't lose them
+    itemRepository.setLookupStatuses(
+        listId, List.of(LookupStatus.IN_PROGRESS), LookupStatus.QUEUED, now);
+    itemRepository.setLookupStatuses(
+        listId, List.of(LookupStatus.PENDING), LookupStatus.QUEUED, now);
+
+    Constraints constraints =
+        new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+    Data data =
+        new Data.Builder()
+            .putString(OrganizingContracts.KEY_LIST_ID, listId)
+            .putBoolean(OrganizingContracts.KEY_FORCE_REFRESH, forceRefresh)
+            .build();
+    OneTimeWorkRequest request =
+        new OneTimeWorkRequest.Builder(OrganizeListWorker.class)
+            .setInputData(data)
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .addTag(OrganizingContracts.organizeWorkName(listId))
+            .build();
+    WorkManager.getInstance(context)
+        .enqueueUniqueWork(OrganizingContracts.organizeWorkName(listId), policy, request);
   }
 
   @Override
@@ -146,18 +148,19 @@ public final class OrganizingScheduler implements OrganizingWorkCanceller, Organ
     notificationHelper.cancel(listId);
     progressStore.clear(listId);
     // Keep completed results; return remaining in-flight items to pending for a later run.
-    executor.execute(
-        () -> {
-          try {
-            long now = clock.nowMillis();
-            itemRepository.setLookupStatuses(
-                listId,
-                List.of(LookupStatus.IN_PROGRESS, LookupStatus.QUEUED),
-                LookupStatus.PENDING,
-                now);
-          } catch (Exception ignored) {
-          }
-        });
+    executor.execute(() -> restorePendingItems(listId));
+  }
+
+  private void restorePendingItems(String listId) {
+    try {
+      long now = clock.nowMillis();
+      itemRepository.setLookupStatuses(
+          listId,
+          List.of(LookupStatus.IN_PROGRESS, LookupStatus.QUEUED),
+          LookupStatus.PENDING,
+          now);
+    } catch (Exception ignored) {
+    }
   }
 
   @Override
@@ -176,21 +179,22 @@ public final class OrganizingScheduler implements OrganizingWorkCanceller, Organ
 
   @Override
   public void resumeQueuedWalmartLookups() {
-    executor.execute(
-        () -> {
-          try {
-            for (ShoppingList list : listRepositoryProvider.get().getActive()) {
-              if (list == null || list.getId() == null) {
-                continue;
-              }
-              if (hasQueuedWalmartItems(list.getId())) {
-                startWalmartService(list.getId());
-              }
-            }
-          } catch (Exception ignored) {
-            // Resume is best effort; the lookup screen still offers a manual retry.
-          }
-        });
+    executor.execute(this::resumeQueuedWalmartLookupsInBackground);
+  }
+
+  private void resumeQueuedWalmartLookupsInBackground() {
+    try {
+      for (ShoppingList list : listRepositoryProvider.get().getActive()) {
+        if (list == null || list.getId() == null) {
+          continue;
+        }
+        if (hasQueuedWalmartItems(list.getId())) {
+          startWalmartService(list.getId());
+        }
+      }
+    } catch (Exception ignored) {
+      // Resume is best effort; the lookup screen still offers a manual retry.
+    }
   }
 
   private boolean hasQueuedWalmartItems(String listId) {

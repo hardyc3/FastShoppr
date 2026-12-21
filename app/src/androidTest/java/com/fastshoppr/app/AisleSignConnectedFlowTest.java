@@ -18,6 +18,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.domain.id.IdGenerator;
@@ -121,9 +122,7 @@ public final class AisleSignConnectedFlowTest {
     canvas.drawColor(Color.WHITE);
     Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     paint.setColor(Color.BLACK);
-    paint.setTypeface(
-        android.graphics.Typeface.create(
-            android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+    paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     paint.setTextSize(110f);
     canvas.drawText("Aisle 12 Dairy Eggs", 40f, 200f, paint);
     return bitmap;

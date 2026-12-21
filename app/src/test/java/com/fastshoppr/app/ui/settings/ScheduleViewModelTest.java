@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.SavedStateHandle;
+import com.fastshoppr.app.domain.model.IntervalUnit;
 import com.fastshoppr.app.domain.model.PermissionAction;
 import com.fastshoppr.app.domain.model.PlatformPermission;
 import com.fastshoppr.app.domain.notification.NotificationPermissionStatus;
@@ -71,13 +72,7 @@ public final class ScheduleViewModelTest {
             new SavedStateHandle(Map.of()));
     viewModel
         .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = actionOf(event);
-              if (action != null) {
-                permissionActions.add(action);
-              }
-            });
+        .observeForever(event -> recordPermissionAction(event, permissionActions));
   }
 
   @Test
@@ -135,20 +130,12 @@ public final class ScheduleViewModelTest {
             new RequestPermissionUseCase(),
             new SavedStateHandle(Map.of()));
     List<PermissionAction> actions = new ArrayList<>();
-    target
-        .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = actionOf(event);
-              if (action != null) {
-                actions.add(action);
-              }
-            });
+    target.getPermissionActions().observeForever(event -> recordPermissionAction(event, actions));
 
     target.requestSave(
         true,
         1,
-        com.fastshoppr.app.domain.model.IntervalUnit.WEEKS,
+        IntervalUnit.WEEKS,
         LocalDate.of(2026, 12, 1),
         true,
         CreateScheduleUseCase.ConflictAction.ASK);
@@ -203,17 +190,19 @@ public final class ScheduleViewModelTest {
     List<PermissionAction> restoredActions = new ArrayList<>();
     restored
         .getPermissionActions()
-        .observeForever(
-            event -> {
-              PermissionAction action = actionOf(event);
-              if (action != null) {
-                restoredActions.add(action);
-              }
-            });
+        .observeForever(event -> recordPermissionAction(event, restoredActions));
 
     restored.checkPermission();
 
     assertEquals(List.of(PermissionAction.SETTINGS), restoredActions);
+  }
+
+  private static void recordPermissionAction(
+      SingleEvent<PermissionAction> event, List<PermissionAction> actions) {
+    PermissionAction action = actionOf(event);
+    if (action != null) {
+      actions.add(action);
+    }
   }
 
   private static PermissionAction actionOf(SingleEvent<PermissionAction> event) {

@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -67,13 +68,7 @@ public final class ReviewFragment extends Fragment implements ReviewAdapter.List
     binding.recyclerView.setAdapter(adapter);
 
     binding.checkSelectAll.setOnCheckedChangeListener(
-        (buttonView, isChecked) -> {
-          if (isChecked) {
-            viewModel.selectAll();
-          } else {
-            viewModel.deselectAll();
-          }
-        });
+        (buttonView, isChecked) -> onSelectAllCheckedChanged(isChecked));
     binding.btnDeleteSelected.setOnClickListener(v -> viewModel.deleteSelected());
     binding.btnMergeSelected.setOnClickListener(v -> viewModel.mergeSelected());
     binding.btnAddLine.setOnClickListener(v -> viewModel.addLine());
@@ -187,18 +182,20 @@ public final class ReviewFragment extends Fragment implements ReviewAdapter.List
       binding.checkSelectAll.setOnCheckedChangeListener(null);
       binding.checkSelectAll.setChecked(allSelected);
       binding.checkSelectAll.setOnCheckedChangeListener(
-          (buttonView, isChecked) -> {
-            if (isChecked) {
-              viewModel.selectAll();
-            } else {
-              viewModel.deselectAll();
-            }
-          });
+          (buttonView, isChecked) -> onSelectAllCheckedChanged(isChecked));
+    }
+  }
+
+  private void onSelectAllCheckedChanged(boolean isChecked) {
+    if (isChecked) {
+      viewModel.selectAll();
+    } else {
+      viewModel.deselectAll();
     }
   }
 
   private void navigateBackAfterReview() {
-    androidx.navigation.NavController controller = Navigation.findNavController(requireView());
+    NavController controller = Navigation.findNavController(requireView());
     if (!controller.popBackStack(R.id.list_detail, false)) {
       controller.popBackStack();
     }

@@ -29,7 +29,9 @@ import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import dagger.hilt.android.AndroidEntryPoint;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.inject.Inject;
@@ -84,7 +86,7 @@ public class WalmartLookupForegroundService extends Service {
             listId, getString(R.string.notification_organizing_walmart_title), 0, 0, true, true);
     try {
       startForeground(notificationHelper.notificationId(listId), notification);
-    } catch (Exception e) {
+    } catch (RuntimeException error) {
       // cannot start foreground service (restrictions); leave items queued
       progressStore.update(
           new OrganizingProgress(
@@ -99,23 +101,25 @@ public class WalmartLookupForegroundService extends Service {
 
   private void run(String listId) {
     boolean wasCancelled = false;
+    boolean blocked = false;
     try {
       List<ListItem> all = itemRepository.getByList(listId);
       List<ListItem> walmart = new ArrayList<>();
+      Map<String, Store> storesById = new HashMap<>();
       for (ListItem item : all) {
-        if (item == null || item.isDeleted()) continue;
-        if (LookupSource.MANUAL.equals(item.getLookupSource())) continue;
+        if (item == null || item.isDeleted()) {
+          continue;
+        }
+        if (LookupSource.MANUAL.equals(item.getLookupSource())) {
+          continue;
+        }
         LookupStatus s = item.getLookupStatus();
         if (s != LookupStatus.QUEUED
             && s != LookupStatus.PENDING
             && s != LookupStatus.IN_PROGRESS) {
           continue;
         }
-        Store store = null;
-        try {
-          if (item.getStoreId() != null) store = storeRepository.getById(item.getStoreId());
-        } catch (Exception ignored) {
-        }
+        Store store = resolveStore(item.getStoreId(), storesById);
         if (store != null && store.getBrand() == StoreBrand.WALMART) {
           walmart.add(item);
         }
@@ -136,7 +140,8 @@ public class WalmartLookupForegroundService extends Service {
         ListItem cur = null;
         try {
           cur = itemRepository.getById(item.getId());
-        } catch (Exception ignored) {
+        } catch (RuntimeException ignored) {
+          // Current state is rechecked from the repository before each lookup.
         }
         if (cur == null || cur.isDeleted() || LookupSource.MANUAL.equals(cur.getLookupSource())) {
           done++;
@@ -145,13 +150,14 @@ public class WalmartLookupForegroundService extends Service {
         if (cur.getLookupStatus() != LookupStatus.IN_PROGRESS) {
           try {
             ListItem ip =
-                com.fastshoppr.app.domain.model.ListItem.builderFrom(cur)
+                ListItem.builderFrom(cur)
                     .lookupStatus(LookupStatus.IN_PROGRESS)
                     .lookupError(null)
                     .updatedAt(clock.nowMillis())
                     .build();
             itemRepository.update(ip);
-          } catch (Exception ignored) {
+          } catch (RuntimeException ignored) {
+            // Item changed or was deleted; leave current state intact.
           }
         }
         updateProgress(listId, done, total);
@@ -159,11 +165,13 @@ public class WalmartLookupForegroundService extends Service {
           AisleLookupRepository.LookupOutcome outcome =
               lookupRepository.lookupItem(item.getId(), false);
           if (outcome != null && outcome.blocked) {
-            // stop run on blocked; keep remaining items actionable (queued/pending) for later
+            // Stop on blocked; remaining items stay queued/pending for later user action.
+            blocked = true;
             wasCancelled = cancelled.get();
             break;
           }
-        } catch (Exception ignored) {
+        } catch (RuntimeException error) {
+          OrganizingRetryCleanup.markLookupFailed(itemRepository, item.getId(), clock);
         }
         done++;
         updateProgress(listId, done, total);
@@ -171,10 +179,14 @@ public class WalmartLookupForegroundService extends Service {
 
       if (cancelled.get() || wasCancelled) {
         handleCancelled(listId);
+      } else if (blocked) {
+        handleBlocked(listId, done, total);
       } else {
         finish(listId);
       }
-    } catch (Exception ignored) {
+    } catch (RuntimeException error) {
+      notificationHelper.cancel(listId);
+      progressStore.clear(listId);
     } finally {
       stopForeground(STOP_FOREGROUND_REMOVE);
       stopSelf();
@@ -198,18 +210,23 @@ public class WalmartLookupForegroundService extends Service {
       long now = clock.nowMillis();
       List<ListItem> latest = itemRepository.getByList(listId);
       for (ListItem item : latest) {
-        if (item == null || item.isDeleted()) continue;
-        if (LookupSource.MANUAL.equals(item.getLookupSource())) continue;
+        if (item == null || item.isDeleted()) {
+          continue;
+        }
+        if (LookupSource.MANUAL.equals(item.getLookupSource())) {
+          continue;
+        }
         LookupStatus s = item.getLookupStatus();
         if (s == LookupStatus.IN_PROGRESS || s == LookupStatus.QUEUED) {
           try {
             ListItem updated =
-                com.fastshoppr.app.domain.model.ListItem.builderFrom(item)
+                ListItem.builderFrom(item)
                     .lookupStatus(LookupStatus.PENDING)
                     .updatedAt(now)
                     .build();
             itemRepository.update(updated);
-          } catch (Exception ignored) {
+          } catch (RuntimeException ignored) {
+            // Best effort; one bad row must not block cancellation of the rest.
           }
         }
       }
@@ -220,10 +237,20 @@ public class WalmartLookupForegroundService extends Service {
       progressStore.update(
           new OrganizingProgress(listId, after.size(), after.size(), summary, false, false));
       progressStore.clear(listId);
-    } catch (Exception ignored) {
+    } catch (RuntimeException error) {
       notificationHelper.cancel(listId);
       progressStore.clear(listId);
     }
+  }
+
+  private void handleBlocked(String listId, int done, int total) {
+    if (suppressCompletion(listId)) {
+      return;
+    }
+    String title = getString(R.string.notification_organizing_blocked_title);
+    String body = getString(R.string.lookup_run_blocked_guidance);
+    notificationHelper.notifyTerminal(listId, title, body);
+    progressStore.update(new OrganizingProgress(listId, done, total, body, false, false));
   }
 
   private void updateProgress(String listId, int done, int total) {
@@ -240,7 +267,8 @@ public class WalmartLookupForegroundService extends Service {
               total,
               false,
               true));
-    } catch (Exception ignored) {
+    } catch (RuntimeException ignored) {
+      // Foreground update is best effort; the in-process progress still advances.
     }
   }
 
@@ -256,10 +284,27 @@ public class WalmartLookupForegroundService extends Service {
       progressStore.update(
           new OrganizingProgress(listId, latest.size(), latest.size(), summary, false, false));
       progressStore.clear(listId);
-    } catch (Exception ignored) {
+    } catch (RuntimeException error) {
       notificationHelper.cancel(listId);
       progressStore.clear(listId);
     }
+  }
+
+  private Store resolveStore(String storeId, Map<String, Store> cache) {
+    if (storeId == null) {
+      return null;
+    }
+    if (cache.containsKey(storeId)) {
+      return cache.get(storeId);
+    }
+    Store store = null;
+    try {
+      store = storeRepository.getById(storeId);
+    } catch (RuntimeException ignored) {
+      // Missing store row is treated as non-Walmart; no lookup is changed by this best effort read.
+    }
+    cache.put(storeId, store);
+    return store;
   }
 
   @Override

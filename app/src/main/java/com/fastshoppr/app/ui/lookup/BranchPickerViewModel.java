@@ -28,7 +28,9 @@ import com.fastshoppr.app.domain.usecase.SaveSelectedStoreUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import dagger.hilt.android.lifecycle.HiltViewModel;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.inject.Inject;
 
@@ -171,9 +173,7 @@ public final class BranchPickerViewModel extends ViewModel {
     int fingerprint = (page.name() + "|" + page.addressLine()).hashCode();
     NearbyStore store =
         new NearbyStore(
-            brand.name().toLowerCase(java.util.Locale.US)
-                + "-"
-                + Integer.toString(fingerprint & 0x7fffffff),
+            brand.name().toLowerCase(Locale.US) + "-" + Integer.toString(fingerprint & 0x7fffffff),
             brand,
             page.name(),
             page.addressLine(),
@@ -191,19 +191,20 @@ public final class BranchPickerViewModel extends ViewModel {
 
   public void forgetSelectedBranch() {
     pendingPageJson = null;
-    forgetSelectedStore
-        .execute(brand)
-        .whenComplete(
-            (ignored, error) ->
-                mainThread.execute(
-                    () -> {
-                      publish();
-                      if (error != null) {
-                        postEvent(new PickerEvent.ShowMessage(PickerMessage.WEB_VIEW_CLEAR_FAILED));
-                        return;
-                      }
-                      postEvent(new PickerEvent.BranchRemoved(brand));
-                    }));
+    forgetSelectedStore.execute(brand).whenComplete(this::onForgetBranchComplete);
+  }
+
+  private void onForgetBranchComplete(Void ignored, Throwable error) {
+    mainThread.execute(() -> completeForgetBranch(error));
+  }
+
+  private void completeForgetBranch(Throwable error) {
+    publish();
+    if (error != null) {
+      postEvent(new PickerEvent.ShowMessage(PickerMessage.WEB_VIEW_CLEAR_FAILED));
+      return;
+    }
+    postEvent(new PickerEvent.BranchRemoved(brand));
   }
 
   public static String describe(BranchPage page) {
@@ -217,7 +218,7 @@ public final class BranchPickerViewModel extends ViewModel {
     String locality =
         Stream.of(page.city(), page.state())
             .filter(value -> !value.isEmpty())
-            .collect(java.util.stream.Collectors.joining(" "));
+            .collect(Collectors.joining(" "));
     if (!locality.isEmpty()) {
       label.append('\n').append(locality);
     }
@@ -243,16 +244,18 @@ public final class BranchPickerViewModel extends ViewModel {
     String locatorUrl = StoreLocatorPages.locatorUrl(current);
     state.setValue(new PickerState(current, locatorUrl, null));
     // Reading saved stores touches SharedPreferences, so keep it off the main thread.
-    executor.execute(
-        () -> {
-          NearbyStore selected = getSelectedStores.execute(current);
-          mainThread.execute(
-              () -> {
-                if (brand == current) {
-                  state.setValue(new PickerState(current, locatorUrl, selected));
-                }
-              });
-        });
+    executor.execute(() -> loadSelectedStore(current, locatorUrl));
+  }
+
+  private void loadSelectedStore(StoreBrand current, String locatorUrl) {
+    NearbyStore selected = getSelectedStores.execute(current);
+    mainThread.execute(() -> publishSelectedStore(current, locatorUrl, selected));
+  }
+
+  private void publishSelectedStore(StoreBrand current, String locatorUrl, NearbyStore selected) {
+    if (brand == current) {
+      state.setValue(new PickerState(current, locatorUrl, selected));
+    }
   }
 
   private void postEvent(PickerEvent event) {

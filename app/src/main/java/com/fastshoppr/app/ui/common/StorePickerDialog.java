@@ -41,11 +41,14 @@ public final class StorePickerDialog {
         .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(
             android.R.string.ok,
-            (dialog, which) -> {
-              if (selection[0] >= 0 && selection[0] < stores.size()) {
-                onSelected.accept(stores.get(selection[0]));
-              }
-            })
+            (dialog, which) -> confirmSelection(selection[0], stores, onSelected))
         .show();
+  }
+
+  private static void confirmSelection(
+      int selectionIndex, List<Store> stores, Consumer<Store> onSelected) {
+    if (selectionIndex >= 0 && selectionIndex < stores.size()) {
+      onSelected.accept(stores.get(selectionIndex));
+    }
   }
 }

@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentInkCaptureBinding;
@@ -102,7 +103,7 @@ public final class InkCaptureFragment extends Fragment {
       return;
     }
     if (content instanceof InkCaptureViewModel.InkUiEvent.NavigateToReview navigate) {
-      androidx.navigation.NavController controller = Navigation.findNavController(requireView());
+      NavController controller = Navigation.findNavController(requireView());
       String existingCaptureId = requireArguments().getString(NavArguments.CAPTURE_ID);
       if (existingCaptureId != null
           && !existingCaptureId.isBlank()

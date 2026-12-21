@@ -45,9 +45,11 @@ import com.fastshoppr.app.domain.model.StoreBrand;
 import com.fastshoppr.app.domain.repository.SelectedStoreRepository;
 import dagger.hilt.android.testing.HiltAndroidRule;
 import dagger.hilt.android.testing.HiltAndroidTest;
+import java.io.IOException;
 import javax.inject.Inject;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
+import org.hamcrest.Matchers;
 import org.hamcrest.TypeSafeMatcher;
 import org.junit.After;
 import org.junit.Before;
@@ -96,7 +98,7 @@ public final class LookupFlowTest {
     } finally {
       try {
         sqlite.close();
-      } catch (java.io.IOException ignored) {
+      } catch (IOException ignored) {
       }
     }
   }
@@ -128,7 +130,7 @@ public final class LookupFlowTest {
 
       focusedView(withId(R.id.list_detail_recycler))
           .perform(
-              androidx.test.espresso.contrib.RecyclerViewActions.actionOnItem(
+              RecyclerViewActions.actionOnItem(
                   hasDescendant(itemTextMatcher("milk")),
                   clickChildViewWithId(R.id.item_overflow)));
       focusedView(withText(R.string.set_aisle)).perform(click());
@@ -203,9 +205,7 @@ public final class LookupFlowTest {
                         hasDescendant(
                             allOf(
                                 withId(R.id.item_checkbox),
-                                checked
-                                    ? isChecked()
-                                    : org.hamcrest.Matchers.not(isChecked())))))));
+                                checked ? isChecked() : Matchers.not(isChecked())))))));
   }
 
   private static ViewAction clickAddItemButton() {

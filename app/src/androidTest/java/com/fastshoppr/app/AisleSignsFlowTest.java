@@ -30,6 +30,7 @@ import com.fastshoppr.app.domain.repository.StoreRepository;
 import com.fastshoppr.app.domain.time.Clock;
 import dagger.hilt.android.testing.HiltAndroidRule;
 import dagger.hilt.android.testing.HiltAndroidTest;
+import java.util.List;
 import javax.inject.Inject;
 import org.junit.After;
 import org.junit.Before;
@@ -60,7 +61,7 @@ public final class AisleSignsFlowTest {
             idGenerator.newId(),
             store.getId(),
             "Aisle 12 Dairy eggs",
-            java.util.List.of("dairy", "eggs"),
+            List.of("dairy", "eggs"),
             "12",
             "3",
             0.9f,

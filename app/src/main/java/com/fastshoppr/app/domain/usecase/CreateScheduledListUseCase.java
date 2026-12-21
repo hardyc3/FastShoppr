@@ -66,33 +66,33 @@ public final class CreateScheduledListUseCase {
   }
 
   public CompletableFuture<Result> runIfDue() {
-    return CompletableFuture.supplyAsync(
-        () -> {
-          ShoppingSchedule schedule = scheduleRepository.getActive();
-          if (schedule == null || !schedule.isEnabled()) {
-            return new Result(false, null, false);
-          }
-          LocalDate today = LocalDateTimes.today(clock);
-          if (schedule.getNextShoppingDate().isAfter(today)) {
-            return new Result(false, null, false);
-          }
-          LocalDate dueDate = schedule.getNextShoppingDate();
-          String name = defaultListNames.scheduledListName(dueDate);
-          ShoppingList existing = listRepository.findNearestActiveOnOrAfter(dueDate);
-          boolean createdNew = existing == null || !existing.getShoppingDate().equals(dueDate);
-          ShoppingList list = listRepository.getOrCreate(dueDate, name, schedule.getId(), true);
-          if (createdNew) {
-            seedDefaultStoreSections(list);
-          }
-          // advance schedule to next upcoming date (do not create backlog)
-          advanceToUpcoming(schedule, today);
-          boolean notified = false;
-          if (createdNew && schedule.isNotifyOnCreate() && canNotify()) {
-            notified = listCreationNotifier.notify(list);
-          }
-          return new Result(createdNew, list, notified);
-        },
-        executor);
+    return CompletableFuture.supplyAsync(this::runIfDueNow, executor);
+  }
+
+  private Result runIfDueNow() {
+    ShoppingSchedule schedule = scheduleRepository.getActive();
+    if (schedule == null || !schedule.isEnabled()) {
+      return new Result(false, null, false);
+    }
+    LocalDate today = LocalDateTimes.today(clock);
+    if (schedule.getNextShoppingDate().isAfter(today)) {
+      return new Result(false, null, false);
+    }
+    LocalDate dueDate = schedule.getNextShoppingDate();
+    String name = defaultListNames.scheduledListName(dueDate);
+    ShoppingList existing = listRepository.findNearestActiveOnOrAfter(dueDate);
+    boolean createdNew = existing == null || !existing.getShoppingDate().equals(dueDate);
+    ShoppingList list = listRepository.getOrCreate(dueDate, name, schedule.getId(), true);
+    if (createdNew) {
+      seedDefaultStoreSections(list);
+    }
+    // advance schedule to next upcoming date (do not create backlog)
+    advanceToUpcoming(schedule, today);
+    boolean notified = false;
+    if (createdNew && schedule.isNotifyOnCreate() && canNotify()) {
+      notified = listCreationNotifier.notify(list);
+    }
+    return new Result(createdNew, list, notified);
   }
 
   private void advanceToUpcoming(ShoppingSchedule schedule, LocalDate today) {

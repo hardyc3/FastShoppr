@@ -36,6 +36,7 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.ViewInteraction;
@@ -211,19 +212,20 @@ public final class AiCleanupFlowTest {
 
   private static void navigate(
       ActivityScenario<MainActivity> scenario, int destinationId, Bundle args) {
-    scenario.onActivity(
-        activity -> {
-          NavHostFragment host =
-              (NavHostFragment)
-                  activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
-          assertNotNull(host);
-          NavController navController = host.getNavController();
-          navController.navigate(destinationId, args);
-        });
+    scenario.onActivity(activity -> navigateActivity(activity, destinationId, args));
+  }
+
+  private static void navigateActivity(MainActivity activity, int destinationId, Bundle args) {
+    NavHostFragment host =
+        (NavHostFragment)
+            activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    assertNotNull(host);
+    NavController navController = host.getNavController();
+    navController.navigate(destinationId, args);
   }
 
   private static ViewInteraction onFocusedView(Matcher<View> matcher) {
-    return androidx.test.espresso.Espresso.onView(allOf(matcher, inFocusedWindow()));
+    return Espresso.onView(allOf(matcher, inFocusedWindow()));
   }
 
   private static Matcher<View> inFocusedWindow() {

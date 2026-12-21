@@ -14,6 +14,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Modifier;
 import org.junit.Test;
 
 public class BranchPageScriptTest {
@@ -56,9 +58,8 @@ public class BranchPageScriptTest {
 
   @Test
   public void constructorIsPrivate() throws Exception {
-    java.lang.reflect.Constructor<BranchPageScript> constructor =
-        BranchPageScript.class.getDeclaredConstructor();
-    assertTrue(java.lang.reflect.Modifier.isPrivate(constructor.getModifiers()));
+    Constructor<BranchPageScript> constructor = BranchPageScript.class.getDeclaredConstructor();
+    assertTrue(Modifier.isPrivate(constructor.getModifiers()));
     constructor.setAccessible(true);
     assertNotNull(constructor.newInstance());
   }

@@ -10,7 +10,10 @@
  */
 package com.fastshoppr.app.ui.lists;
 
+import android.content.Context;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.PopupMenu;
 import androidx.annotation.NonNull;
@@ -23,6 +26,7 @@ import com.fastshoppr.app.databinding.ItemListRowBinding;
 import com.fastshoppr.app.databinding.ItemSectionHeaderBinding;
 import com.fastshoppr.app.domain.model.ShoppingListSummary;
 import com.fastshoppr.app.ui.common.DateText;
+import java.time.LocalDate;
 
 public final class ShoppingListAdapter extends ListAdapter<ListRow, RecyclerView.ViewHolder> {
 
@@ -130,7 +134,7 @@ public final class ShoppingListAdapter extends ListAdapter<ListRow, RecyclerView
     }
   }
 
-  private static String formatDate(java.time.LocalDate date) {
+  private static String formatDate(LocalDate date) {
     return DateText.formatMedium(date);
   }
 
@@ -146,7 +150,7 @@ public final class ShoppingListAdapter extends ListAdapter<ListRow, RecyclerView
     private void bind(ShoppingListSummary summary) {
       binding.listRowDate.setText(formatDate(summary.getList().getShoppingDate()));
       binding.listRowName.setText(summary.getList().getName());
-      android.content.Context context = binding.getRoot().getContext();
+      Context context = binding.getRoot().getContext();
       String itemText =
           context
               .getResources()
@@ -168,20 +172,22 @@ public final class ShoppingListAdapter extends ListAdapter<ListRow, RecyclerView
                   formatDate(summary.getList().getShoppingDate()),
                   binding.listRowCounts.getText()));
       binding.getRoot().setOnClickListener(v -> listener.onOpenList(summary.getList().getId()));
-      binding.listRowOverflow.setOnClickListener(
-          v -> {
-            PopupMenu popup = new PopupMenu(v.getContext(), v);
-            popup.inflate(R.menu.menu_list_actions);
-            popup.setOnMenuItemClickListener(
-                item -> {
-                  if (item.getItemId() == R.id.action_archive_list) {
-                    listener.onArchiveList(summary.getList().getId());
-                    return true;
-                  }
-                  return false;
-                });
-            popup.show();
-          });
+      binding.listRowOverflow.setOnClickListener(v -> showListMenu(v, summary));
+    }
+
+    private void showListMenu(View anchor, ShoppingListSummary summary) {
+      PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
+      popup.inflate(R.menu.menu_list_actions);
+      popup.setOnMenuItemClickListener(item -> onListMenuClick(item, summary));
+      popup.show();
+    }
+
+    private boolean onListMenuClick(MenuItem item, ShoppingListSummary summary) {
+      if (item.getItemId() == R.id.action_archive_list) {
+        listener.onArchiveList(summary.getList().getId());
+        return true;
+      }
+      return false;
     }
   }
 }

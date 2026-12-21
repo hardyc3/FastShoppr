@@ -52,32 +52,31 @@ public final class ResolveDatePhraseUseCase {
     }
     ParsedDate parsed = parsedOpt.get();
     return CompletableFuture.supplyAsync(
-        () -> {
-          LocalDate resolved = parsed.resolvedDate().orElse(null);
-          if (parsed.requiresSchedule() && resolved == null) {
-            resolved = resolveNextShoppingDay(currentListDate);
-          }
-          if (resolved == null) {
-            return Optional.of(
-                new Result(parsed, Optional.empty(), Optional.empty(), parsed.requiresSchedule()));
-          }
-          boolean past = resolved.isBefore(today);
-          ParsedDate adjusted =
-              new ParsedDate(
-                  parsed.phrase(),
-                  parsed.itemText(),
-                  Optional.of(resolved),
-                  parsed.anchor(),
-                  parsed.needsConfirmation() || past,
-                  parsed.requiresSchedule(),
-                  past
-                      ? appendNote(parsed.note(), "Resolved date is before today.")
-                      : parsed.note());
-          Resolution resolution = nearestListResolver.resolve(resolved, today);
-          return Optional.of(
-              new Result(adjusted, Optional.of(resolved), Optional.of(resolution), false));
-        },
-        executor);
+        () -> resolveNow(parsed, currentListDate, today), executor);
+  }
+
+  private Optional<Result> resolveNow(
+      ParsedDate parsed, LocalDate currentListDate, LocalDate today) {
+    LocalDate resolved = parsed.resolvedDate().orElse(null);
+    if (parsed.requiresSchedule() && resolved == null) {
+      resolved = resolveNextShoppingDay(currentListDate);
+    }
+    if (resolved == null) {
+      return Optional.of(
+          new Result(parsed, Optional.empty(), Optional.empty(), parsed.requiresSchedule()));
+    }
+    boolean past = resolved.isBefore(today);
+    ParsedDate adjusted =
+        new ParsedDate(
+            parsed.phrase(),
+            parsed.itemText(),
+            Optional.of(resolved),
+            parsed.anchor(),
+            parsed.needsConfirmation() || past,
+            parsed.requiresSchedule(),
+            past ? appendNote(parsed.note(), DatePhraseParser.PAST_DATE_NOTE) : parsed.note());
+    Resolution resolution = nearestListResolver.resolve(resolved, today);
+    return Optional.of(new Result(adjusted, Optional.of(resolved), Optional.of(resolution), false));
   }
 
   private LocalDate resolveNextShoppingDay(LocalDate currentListDate) {

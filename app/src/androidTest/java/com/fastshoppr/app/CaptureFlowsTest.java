@@ -28,11 +28,14 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.CheckBox;
+import androidx.fragment.app.Fragment;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.ViewInteraction;
@@ -287,17 +290,17 @@ public final class CaptureFlowsTest {
     }
 
     @Override
-    public void bind(PlatformPermission permission, androidx.fragment.app.Fragment fragment) {}
+    public void bind(PlatformPermission permission, Fragment fragment) {}
 
     @Override
-    public void unbind(PlatformPermission permission, androidx.fragment.app.Fragment fragment) {}
+    public void unbind(PlatformPermission permission, Fragment fragment) {}
   }
 
   private static ViewAction clickRowCheckBox() {
     return new ViewAction() {
       @Override
       public Matcher<View> getConstraints() {
-        return isAssignableFrom(android.view.ViewGroup.class);
+        return isAssignableFrom(ViewGroup.class);
       }
 
       @Override
@@ -319,19 +322,20 @@ public final class CaptureFlowsTest {
 
   private static void navigate(
       ActivityScenario<MainActivity> scenario, int destinationId, Bundle args) {
-    scenario.onActivity(
-        activity -> {
-          NavHostFragment host =
-              (NavHostFragment)
-                  activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
-          assertNotNull(host);
-          NavController navController = host.getNavController();
-          navController.navigate(destinationId, args);
-        });
+    scenario.onActivity(activity -> navigateActivity(activity, destinationId, args));
+  }
+
+  private static void navigateActivity(MainActivity activity, int destinationId, Bundle args) {
+    NavHostFragment host =
+        (NavHostFragment)
+            activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    assertNotNull(host);
+    NavController navController = host.getNavController();
+    navController.navigate(destinationId, args);
   }
 
   private static ViewInteraction onFocusedView(Matcher<View> matcher) {
-    return androidx.test.espresso.Espresso.onView(allOf(matcher, inFocusedWindow()));
+    return Espresso.onView(allOf(matcher, inFocusedWindow()));
   }
 
   private static Matcher<View> inFocusedWindow() {

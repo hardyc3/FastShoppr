@@ -20,6 +20,7 @@ import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.ItemAiSuggestionBinding;
 import com.fastshoppr.app.domain.model.AiCleanupSource;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /** Renders before/after AI cleanup suggestions with accept, edit, and dismiss actions. */
 final class AiCleanupAdapter
@@ -84,8 +85,7 @@ final class AiCleanupAdapter
       binding.btnDismiss.setOnClickListener(v -> withSuggestion(listener::onDismiss));
     }
 
-    private void withSuggestion(
-        java.util.function.Consumer<ReviewViewModel.CleanupSuggestion> action) {
+    private void withSuggestion(Consumer<ReviewViewModel.CleanupSuggestion> action) {
       int position = getBindingAdapterPosition();
       if (position != RecyclerView.NO_POSITION) {
         action.accept(getItem(position));

@@ -16,6 +16,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -351,32 +352,33 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
       if (item.getLookupSource() == LookupSource.MANUAL) {
         popup.getMenu().findItem(R.id.action_refresh_lookup).setVisible(false);
       }
-      popup.setOnMenuItemClickListener(
-          menuItem -> {
-            int itemId = menuItem.getItemId();
-            if (itemId == R.id.action_edit_item) {
-              listener.onItemEdit(item);
-              return true;
-            }
-            if (itemId == R.id.action_defer_item) {
-              listener.onItemDefer(item);
-              return true;
-            }
-            if (itemId == R.id.action_set_aisle) {
-              listener.onItemSetAisle(item);
-              return true;
-            }
-            if (itemId == R.id.action_refresh_lookup) {
-              listener.onItemRefreshLookup(item);
-              return true;
-            }
-            if (itemId == R.id.action_delete_item) {
-              listener.onItemDelete(item);
-              return true;
-            }
-            return false;
-          });
+      popup.setOnMenuItemClickListener(menuItem -> onItemMenuClick(menuItem, item));
       popup.show();
+    }
+
+    private boolean onItemMenuClick(MenuItem menuItem, ListItem item) {
+      int itemId = menuItem.getItemId();
+      if (itemId == R.id.action_edit_item) {
+        listener.onItemEdit(item);
+        return true;
+      }
+      if (itemId == R.id.action_defer_item) {
+        listener.onItemDefer(item);
+        return true;
+      }
+      if (itemId == R.id.action_set_aisle) {
+        listener.onItemSetAisle(item);
+        return true;
+      }
+      if (itemId == R.id.action_refresh_lookup) {
+        listener.onItemRefreshLookup(item);
+        return true;
+      }
+      if (itemId == R.id.action_delete_item) {
+        listener.onItemDelete(item);
+        return true;
+      }
+      return false;
     }
 
     private void setStrikeThrough(TextView view, boolean strikeThrough) {
@@ -423,17 +425,18 @@ public final class ListDetailAdapter extends ListAdapter<ListDetailRow, Recycler
             }
           };
       binding.addItemButton.setOnClickListener(v -> addCurrentText());
-      binding.addItemInput.setOnEditorActionListener(
-          (v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE
-                || (event != null
-                    && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
-                    && event.getAction() == KeyEvent.ACTION_DOWN)) {
-              addCurrentText();
-              return true;
-            }
-            return false;
-          });
+      binding.addItemInput.setOnEditorActionListener(this::onAddEditorAction);
+    }
+
+    private boolean onAddEditorAction(TextView v, int actionId, KeyEvent event) {
+      if (actionId == EditorInfo.IME_ACTION_DONE
+          || (event != null
+              && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+              && event.getAction() == KeyEvent.ACTION_DOWN)) {
+        addCurrentText();
+        return true;
+      }
+      return false;
     }
 
     private void bind(ListDetailRow.AddItem addItem) {

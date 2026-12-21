@@ -56,62 +56,63 @@ public final class MarkAisleIncorrectUseCase {
   public CompletableFuture<ListItem> mark(
       String itemId, String correctedAisle, String correctedBay) {
     return CompletableFuture.supplyAsync(
-        () -> {
-          ListItem existing = itemRepository.getById(itemId);
-          String query = queryFor(existing);
-          long now = clock.nowMillis();
+        () -> markNow(itemId, correctedAisle, correctedBay), executor);
+  }
 
-          boolean hasReportedResult =
-              (existing.getAisle() != null && !existing.getAisle().trim().isEmpty())
-                  || (existing.getBay() != null && !existing.getBay().trim().isEmpty())
-                  || (existing.getMatchedProductName() != null
-                      && !existing.getMatchedProductName().trim().isEmpty());
-          if (query != null && !query.trim().isEmpty() && existing.getStoreId() != null) {
-            if (hasReportedResult) {
-              String fingerprint =
-                  AisleResultFingerprint.of(
-                      existing.getStoreId(),
-                      query,
-                      existing.getAisle(),
-                      existing.getBay(),
-                      existing.getMatchedProductName());
-              rejectionRepository.reject(
-                  new RejectedAisleResult(
-                      idGenerator.newId(),
-                      existing.getStoreId(),
-                      query,
-                      fingerprint,
-                      now,
-                      RejectedAisleResult.expiresAt(now),
-                      null));
-            }
-            cacheRepository.deleteByStoreAndQuery(existing.getStoreId(), query);
-          }
+  private ListItem markNow(String itemId, String correctedAisle, String correctedBay) {
+    ListItem existing = itemRepository.getById(itemId);
+    String query = queryFor(existing);
+    long now = clock.nowMillis();
 
-          boolean hasCorrection =
-              (correctedAisle != null && !correctedAisle.trim().isEmpty())
-                  || (correctedBay != null && !correctedBay.trim().isEmpty());
-          if (hasCorrection) {
-            return applyManualAisleUseCase.applyToExisting(existing, correctedAisle, correctedBay);
-          }
+    boolean hasReportedResult =
+        (existing.getAisle() != null && !existing.getAisle().trim().isEmpty())
+            || (existing.getBay() != null && !existing.getBay().trim().isEmpty())
+            || (existing.getMatchedProductName() != null
+                && !existing.getMatchedProductName().trim().isEmpty());
+    if (query != null && !query.trim().isEmpty() && existing.getStoreId() != null) {
+      if (hasReportedResult) {
+        String fingerprint =
+            AisleResultFingerprint.of(
+                existing.getStoreId(),
+                query,
+                existing.getAisle(),
+                existing.getBay(),
+                existing.getMatchedProductName());
+        rejectionRepository.reject(
+            new RejectedAisleResult(
+                idGenerator.newId(),
+                existing.getStoreId(),
+                query,
+                fingerprint,
+                now,
+                RejectedAisleResult.expiresAt(now),
+                null));
+      }
+      cacheRepository.deleteByStoreAndQuery(existing.getStoreId(), query);
+    }
 
-          ListItem cleared =
-              ListItem.builderFrom(existing)
-                  .aisle(null)
-                  .bay(null)
-                  .matchedProductName(null)
-                  .matchedProductUrl(null)
-                  .matchConfidence(null)
-                  .lookupStatus(LookupStatus.NOT_FOUND)
-                  .lookupSource(null)
-                  .lookupError(null)
-                  .matchCandidatesJson(null)
-                  .updatedAt(now)
-                  .build();
-          itemRepository.update(cleared);
-          return cleared;
-        },
-        executor);
+    boolean hasCorrection =
+        (correctedAisle != null && !correctedAisle.trim().isEmpty())
+            || (correctedBay != null && !correctedBay.trim().isEmpty());
+    if (hasCorrection) {
+      return applyManualAisleUseCase.applyToExisting(existing, correctedAisle, correctedBay);
+    }
+
+    ListItem cleared =
+        ListItem.builderFrom(existing)
+            .aisle(null)
+            .bay(null)
+            .matchedProductName(null)
+            .matchedProductUrl(null)
+            .matchConfidence(null)
+            .lookupStatus(LookupStatus.NOT_FOUND)
+            .lookupSource(null)
+            .lookupError(null)
+            .matchCandidatesJson(null)
+            .updatedAt(now)
+            .build();
+    itemRepository.update(cleared);
+    return cleared;
   }
 
   private static String queryFor(ListItem item) {

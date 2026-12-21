@@ -20,6 +20,7 @@ import com.fastshoppr.app.databinding.ItemAisleSignBinding;
 import com.fastshoppr.app.domain.model.AisleSign;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public final class AisleSignsAdapter extends RecyclerView.Adapter<AisleSignsAdapter.Holder> {
 
@@ -68,9 +69,9 @@ public final class AisleSignsAdapter extends RecyclerView.Adapter<AisleSignsAdap
                     && oldSign.getRawOcrText().equals(newSign.getRawOcrText())
                     && oldSign.getNormalizedTokens().equals(newSign.getNormalizedTokens())
                     && oldSign.getAisle().equals(newSign.getAisle())
-                    && java.util.Objects.equals(oldSign.getBay(), newSign.getBay())
+                    && Objects.equals(oldSign.getBay(), newSign.getBay())
                     && Float.compare(oldSign.getConfidence(), newSign.getConfidence()) == 0
-                    && java.util.Objects.equals(oldSign.getDeletedAt(), newSign.getDeletedAt());
+                    && Objects.equals(oldSign.getDeletedAt(), newSign.getDeletedAt());
               }
             });
     signs.clear();

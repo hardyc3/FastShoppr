@@ -34,41 +34,42 @@ public final class NavigationGraphTest {
   @Test
   public void everyPlaceholderDestinationIsReachable() {
     try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-      scenario.onActivity(
-          activity -> {
-            NavHostFragment host =
-                (NavHostFragment)
-                    activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
-            assertNotNull(host);
-
-            NavController navController = host.getNavController();
-            assertDestination(navController, R.id.lists);
-
-            navController.navigate(R.id.list_detail, NavArguments.forList("list-1"));
-            assertDestination(navController, R.id.list_detail);
-
-            navController.navigate(R.id.capture_typed, NavArguments.forList("list-1"));
-            assertDestination(navController, R.id.capture_typed);
-
-            navController.navigate(R.id.capture_ink, NavArguments.forList("list-1"));
-            assertDestination(navController, R.id.capture_ink);
-
-            navController.navigate(R.id.capture_camera, NavArguments.forList("list-1"));
-            assertDestination(navController, R.id.capture_camera);
-
-            navController.navigate(R.id.review, NavArguments.forCapture("capture-1"));
-            assertDestination(navController, R.id.review);
-
-            navController.navigate(R.id.lookup, NavArguments.forList("list-1"));
-            assertDestination(navController, R.id.lookup);
-
-            navController.navigate(R.id.calendar);
-            assertDestination(navController, R.id.calendar);
-
-            navController.navigate(R.id.settings);
-            assertDestination(navController, R.id.settings);
-          });
+      scenario.onActivity(activity -> assertAllPlaceholderDestinationsReachable(activity));
     }
+  }
+
+  private static void assertAllPlaceholderDestinationsReachable(MainActivity activity) {
+    NavHostFragment host =
+        (NavHostFragment)
+            activity.getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
+    assertNotNull(host);
+
+    NavController navController = host.getNavController();
+    assertDestination(navController, R.id.lists);
+
+    navController.navigate(R.id.list_detail, NavArguments.forList("list-1"));
+    assertDestination(navController, R.id.list_detail);
+
+    navController.navigate(R.id.capture_typed, NavArguments.forList("list-1"));
+    assertDestination(navController, R.id.capture_typed);
+
+    navController.navigate(R.id.capture_ink, NavArguments.forList("list-1"));
+    assertDestination(navController, R.id.capture_ink);
+
+    navController.navigate(R.id.capture_camera, NavArguments.forList("list-1"));
+    assertDestination(navController, R.id.capture_camera);
+
+    navController.navigate(R.id.review, NavArguments.forCapture("capture-1"));
+    assertDestination(navController, R.id.review);
+
+    navController.navigate(R.id.lookup, NavArguments.forList("list-1"));
+    assertDestination(navController, R.id.lookup);
+
+    navController.navigate(R.id.calendar);
+    assertDestination(navController, R.id.calendar);
+
+    navController.navigate(R.id.settings);
+    assertDestination(navController, R.id.settings);
   }
 
   private static void assertDestination(NavController navController, @IdRes int destinationId) {
