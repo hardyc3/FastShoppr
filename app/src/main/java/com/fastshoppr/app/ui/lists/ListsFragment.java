@@ -10,32 +10,43 @@
  */
 package com.fastshoppr.app.ui.lists;
 
+import android.content.Intent;
+import android.net.Uri;
+import android.nfc.NfcAdapter;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.PopupMenu;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentListsBinding;
+import com.fastshoppr.app.domain.model.ExportedDay;
 import com.fastshoppr.app.domain.model.OverduePrompt;
 import com.fastshoppr.app.domain.usecase.HandleOverdueListUseCase;
 import com.fastshoppr.app.ui.common.DatePickerUtil;
+import com.fastshoppr.app.ui.common.NfcJsonTransfer;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiErrorText;
+import com.fastshoppr.app.ui.common.UiMessage;
 import com.fastshoppr.app.ui.common.UiMessageText;
 import com.fastshoppr.app.ui.navigation.NavArguments;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import dagger.hilt.android.AndroidEntryPoint;
+import java.io.File;
 import java.time.LocalDate;
 
 @AndroidEntryPoint
 public final class ListsFragment extends Fragment implements ShoppingListAdapter.Listener {
+
+  private static final String EXPORT_DIRECTORY = "exports";
 
   private FragmentListsBinding binding;
   private ListsViewModel viewModel;
@@ -60,6 +71,7 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
     binding.listsRecycler.setAdapter(adapter);
 
     binding.createListButton.setOnClickListener(v -> showCreateListPicker());
+    binding.listsTransferButton.setOnClickListener(this::showTransferMenu);
     binding.showArchivedButton.setOnClickListener(v -> viewModel.toggleShowArchived());
     binding.openCalendarButton.setOnClickListener(
         v -> Navigation.findNavController(v).navigate(R.id.calendar));
@@ -118,7 +130,77 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
           .show();
     } else if (content instanceof ListsUiEvent.ShowOverduePrompt showPrompt) {
       showOverdueDialog(showPrompt.prompt());
+    } else if (content instanceof ListsUiEvent.ExportReady exportReady) {
+      shareExport(exportReady.exported());
     }
+  }
+
+  private void showTransferMenu(View anchor) {
+    PopupMenu menu = new PopupMenu(requireContext(), anchor);
+    menu.inflate(R.menu.menu_lists_transfer);
+    menu.setOnMenuItemClickListener(
+        item -> {
+          if (item.getItemId() == R.id.action_export_day) {
+            showExportDatePicker();
+            return true;
+          }
+          if (item.getItemId() == R.id.action_import_day) {
+            Navigation.findNavController(anchor).navigate(R.id.action_lists_to_import_day);
+            return true;
+          }
+          return false;
+        });
+    menu.show();
+  }
+
+  private void showExportDatePicker() {
+    DatePickerUtil.showDatePicker(
+        this,
+        viewModel.initialCreateDate(),
+        date ->
+            viewModel.exportDay(date, new File(requireContext().getFilesDir(), EXPORT_DIRECTORY)));
+  }
+
+  private void shareExport(ExportedDay exported) {
+    Uri uri =
+        FileProvider.getUriForFile(
+            requireContext(),
+            requireContext().getPackageName() + ".fileprovider",
+            new File(exported.absolutePath()));
+    Intent send = new Intent(Intent.ACTION_SEND);
+    send.setType("application/json");
+    send.putExtra(Intent.EXTRA_STREAM, uri);
+    send.putExtra(
+        Intent.EXTRA_SUBJECT, getString(R.string.export_subject, exported.day().toString()));
+    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    Intent chooser = Intent.createChooser(send, getString(R.string.export_choose_app));
+    chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    startActivity(chooser);
+    configureNfcPush(exported);
+  }
+
+  private void configureNfcPush(ExportedDay exported) {
+    NfcAdapter adapter = NfcAdapter.getDefaultAdapter(requireContext());
+    if (adapter == null || !adapter.isEnabled()) {
+      return;
+    }
+    if (!NfcJsonTransfer.fitsNdef(exported.json())) {
+      clearNfcPush();
+      showMessage(UiMessage.NFC_TOO_LARGE);
+      return;
+    }
+    boolean pushReady =
+        NfcJsonTransfer.setPushMessage(
+            adapter, NfcJsonTransfer.message(exported.json()), requireActivity());
+    if (!pushReady) {
+      showMessage(UiMessage.NFC_UNAVAILABLE);
+    }
+  }
+
+  private void showMessage(UiMessage message) {
+    Snackbar.make(
+            binding.getRoot(), getString(UiMessageText.stringRes(message)), Snackbar.LENGTH_SHORT)
+        .show();
   }
 
   private void showCreateListPicker() {
@@ -197,8 +279,16 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
 
   @Override
   public void onDestroyView() {
+    clearNfcPush();
     super.onDestroyView();
     binding = null;
     adapter = null;
+  }
+
+  private void clearNfcPush() {
+    NfcAdapter adapter = NfcAdapter.getDefaultAdapter(requireContext());
+    if (adapter != null) {
+      NfcJsonTransfer.setPushMessage(adapter, null, requireActivity());
+    }
   }
 }
