@@ -21,17 +21,20 @@
         android:id="@+id/import_item_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:importantForAccessibility="no"
         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
     <TextView
         android:id="@+id/import_item_meta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:importantForAccessibility="no"
         android:textAppearance="?attr/textAppearanceBodySmall" />
 
     <TextView
         android:id="@+id/import_item_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:importantForAccessibility="no"
         android:textAppearance="?attr/textAppearanceLabelMedium" />
 </LinearLayout>

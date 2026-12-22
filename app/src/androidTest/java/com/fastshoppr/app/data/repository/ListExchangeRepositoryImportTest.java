@@ -97,6 +97,7 @@ public final class ListExchangeRepositoryImportTest {
     assertEquals(2, result.addedCount());
     assertEquals(1, result.conflictCount());
     assertFalse(result.listCreated());
+    assertEquals(0, result.skippedStoreCount());
     assertEquals(3, items.size());
     ListItem localMilk =
         items.stream().filter(item -> "milk".equals(item.getRawText())).findFirst().orElseThrow();
@@ -127,6 +128,7 @@ public final class ListExchangeRepositoryImportTest {
     assertTrue(result.listCreated());
     assertEquals(2, result.addedCount());
     assertEquals(0, result.conflictCount());
+    assertEquals(0, result.skippedStoreCount());
     assertEquals(2, items.size());
     assertTrue(
         items.stream()
@@ -152,6 +154,114 @@ public final class ListExchangeRepositoryImportTest {
     assertEquals(1, loaded.stores.get(0).items.size());
     assertEquals("milk", loaded.stores.get(0).items.get(0).rawText);
     assertFalse(loaded.stores.get(0).items.get(0).isChecked);
+  }
+
+  @Test
+  public void loadDayIncludesArchivedNonDeletedLists() {
+    ShoppingList archived =
+        new ShoppingList(
+            "archived-list",
+            "Archived",
+            DAY,
+            null,
+            true,
+            false,
+            null,
+            FakeClock.NOW,
+            FakeClock.NOW);
+    listDao.insert(ShoppingListMapper.toEntity(archived));
+    insertItem("archived-item", "archived-list", "milk", false, null);
+
+    ExportDay loaded = repository.loadDay(DAY);
+
+    assertEquals(1, loaded.stores.size());
+    assertEquals("milk", loaded.stores.get(0).items.get(0).rawText);
+  }
+
+  @Test
+  public void unknownStoreIsSkippedButKnownStoresImport() {
+    ExportDay.Store unknown =
+        new ExportDay.Store(
+            "unknown-store",
+            List.of(
+                new ExportListItem(
+                    "mystery",
+                    "Mystery",
+                    "mystery",
+                    "unknown-store",
+                    DAY.toString(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    false)));
+    ExportDay incoming = ExportDay.of(DAY, List.of(incoming(DAY, "bread").stores.get(0), unknown));
+
+    ImportPlan plan = repository.planImport(incoming, DAY);
+    ImportResult result = repository.commitImport(incoming, DAY, "Shopping list");
+
+    assertEquals(1, plan.skippedStoreCount());
+    assertEquals(1, plan.incomingCount());
+    assertEquals(1, result.addedCount());
+    assertEquals(1, result.skippedStoreCount());
+  }
+
+  @Test
+  public void importedAislelessItemRemainsLookupEligibleAndAisledItemIsManual() {
+    ExportListItem noAisle =
+        new ExportListItem(
+            "milk",
+            "Milk",
+            "milk",
+            SeedStores.WALMART_ID,
+            DAY.toString(),
+            null,
+            null,
+            null,
+            null,
+            false);
+    ExportListItem hasAisle =
+        new ExportListItem(
+            "eggs",
+            "Eggs",
+            "eggs",
+            SeedStores.WALMART_ID,
+            DAY.toString(),
+            null,
+            "A12",
+            null,
+            null,
+            false);
+    ExportDay incoming =
+        ExportDay.of(
+            DAY, List.of(new ExportDay.Store(SeedStores.WALMART_ID, List.of(noAisle, hasAisle))));
+
+    repository.commitImport(incoming, DAY, "Shopping list");
+    ShoppingListEntity list = listDao.findActiveByDate(DAY.toString());
+    List<ListItem> items =
+        itemDao.getByList(list.id).stream().map(ListItemMapper::toDomain).toList();
+    List<ListItem> pendingLookup =
+        itemDao
+            .getByListAndLookupStatuses(
+                list.id,
+                List.of(
+                    com.fastshoppr.app.domain.model.LookupStatus.PENDING.name(),
+                    com.fastshoppr.app.domain.model.LookupStatus.ERROR.name()))
+            .stream()
+            .map(ListItemMapper::toDomain)
+            .toList();
+
+    ListItem milk =
+        items.stream().filter(i -> "milk".equals(i.getRawText())).findFirst().orElseThrow();
+    ListItem eggs =
+        items.stream().filter(i -> "eggs".equals(i.getRawText())).findFirst().orElseThrow();
+
+    assertEquals(com.fastshoppr.app.domain.model.LookupStatus.PENDING, milk.getLookupStatus());
+    assertEquals(null, milk.getLookupSource());
+    assertEquals(com.fastshoppr.app.domain.model.LookupStatus.FOUND, eggs.getLookupStatus());
+    assertEquals(com.fastshoppr.app.domain.model.LookupSource.MANUAL, eggs.getLookupSource());
+    assertTrue(pendingLookup.stream().anyMatch(i -> "milk".equals(i.getRawText())));
+    assertFalse(pendingLookup.stream().anyMatch(i -> "eggs".equals(i.getRawText())));
   }
 
   private void insertList(String id, LocalDate date) {

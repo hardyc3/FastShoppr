@@ -20,7 +20,8 @@ public record ImportPlan(
     List<StoreGroup> groups,
     int incomingCount,
     int conflictCount,
-    int addedCount) {
+    int addedCount,
+    int skippedStoreCount) {
 
   public ImportPlan {
     groups = List.copyOf(groups);

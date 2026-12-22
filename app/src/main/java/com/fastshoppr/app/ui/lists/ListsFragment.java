@@ -162,6 +162,11 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
   }
 
   private void shareExport(ExportedDay exported) {
+    if (exported.itemCount() == 0) {
+      showMessage(UiMessage.EXPORT_EMPTY);
+      return;
+    }
+    configureNfcPush(exported);
     Uri uri =
         FileProvider.getUriForFile(
             requireContext(),
@@ -176,7 +181,6 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
     Intent chooser = Intent.createChooser(send, getString(R.string.export_choose_app));
     chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     startActivity(chooser);
-    configureNfcPush(exported);
   }
 
   private void configureNfcPush(ExportedDay exported) {
@@ -286,6 +290,9 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
   }
 
   private void clearNfcPush() {
+    if (!isAdded()) {
+      return;
+    }
     NfcAdapter adapter = NfcAdapter.getDefaultAdapter(requireContext());
     if (adapter != null) {
       NfcJsonTransfer.setPushMessage(adapter, null, requireActivity());

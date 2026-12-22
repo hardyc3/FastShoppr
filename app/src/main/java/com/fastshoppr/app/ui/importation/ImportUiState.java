@@ -28,6 +28,10 @@ public final class ImportUiState {
     this.error = error;
   }
 
+  public static ImportUiState idle() {
+    return new ImportUiState(false, null, null, null);
+  }
+
   public static ImportUiState loading() {
     return new ImportUiState(true, null, null, null);
   }
@@ -38,6 +42,10 @@ public final class ImportUiState {
 
   public static ImportUiState error(UiError error) {
     return new ImportUiState(false, null, null, error);
+  }
+
+  public static ImportUiState error(UiError error, ImportPlan plan) {
+    return new ImportUiState(false, plan.targetDate(), plan, error);
   }
 
   public boolean isLoading() {

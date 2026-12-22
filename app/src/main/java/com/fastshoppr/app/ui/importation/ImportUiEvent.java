@@ -11,15 +11,8 @@
 package com.fastshoppr.app.ui.importation;
 
 import com.fastshoppr.app.domain.model.ImportResult;
-import com.fastshoppr.app.ui.common.UiError;
-import com.fastshoppr.app.ui.common.UiMessage;
 
-public sealed interface ImportUiEvent
-    permits ImportUiEvent.ShowError, ImportUiEvent.ShowMessage, ImportUiEvent.Imported {
-
-  record ShowError(UiError error) implements ImportUiEvent {}
-
-  record ShowMessage(UiMessage message) implements ImportUiEvent {}
+public sealed interface ImportUiEvent permits ImportUiEvent.Imported {
 
   record Imported(ImportResult result) implements ImportUiEvent {}
 }

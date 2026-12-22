@@ -17,6 +17,9 @@ import java.util.List;
 /** Transient one-day payload. Store groups contain only export-safe item fields. */
 public final class ExportDay {
 
+  private static final int MAX_STORES = 64;
+  private static final int MAX_ITEMS = 2000;
+
   public String date;
   public List<Store> stores;
 
@@ -53,6 +56,10 @@ public final class ExportDay {
     if (stores == null) {
       throw new IllegalArgumentException("stores must not be null");
     }
+    if (stores.size() > MAX_STORES) {
+      throw new IllegalArgumentException("Too many stores");
+    }
+    int itemCount = 0;
     for (Store store : stores) {
       if (store == null) {
         throw new IllegalArgumentException("store must not be null");
@@ -62,6 +69,10 @@ public final class ExportDay {
       }
       if (store.items == null) {
         throw new IllegalArgumentException("items must not be null");
+      }
+      itemCount += store.items.size();
+      if (itemCount > MAX_ITEMS) {
+        throw new IllegalArgumentException("Too many items");
       }
       for (ExportListItem item : store.items) {
         if (item == null) {

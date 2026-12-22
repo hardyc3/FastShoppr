@@ -10,6 +10,7 @@
  */
 package com.fastshoppr.app.data.repository;
 
+import android.content.Context;
 import com.fastshoppr.app.data.capture.CaptureImageStore;
 import com.fastshoppr.app.data.local.SeedStores;
 import com.fastshoppr.app.data.local.dao.UserDataDao;
@@ -19,6 +20,8 @@ import com.fastshoppr.app.domain.port.AppRuntimeResetter;
 import com.fastshoppr.app.domain.repository.SettingsRepository;
 import com.fastshoppr.app.domain.repository.UserDataRepository;
 import com.fastshoppr.app.domain.time.Clock;
+import dagger.hilt.android.qualifiers.ApplicationContext;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -37,6 +40,7 @@ public final class UserDataRepositoryImpl implements UserDataRepository {
   private final WebViewStateClearerImpl webViewStateClearer;
   private final Clock clock;
   private final ExecutorService executor;
+  private final File exportsDirectory;
 
   @Inject
   public UserDataRepositoryImpl(
@@ -46,7 +50,8 @@ public final class UserDataRepositoryImpl implements UserDataRepository {
       AppRuntimeResetter appRuntimeResetter,
       WebViewStateClearerImpl webViewStateClearer,
       Clock clock,
-      ExecutorService executor) {
+      ExecutorService executor,
+      @ApplicationContext Context context) {
     this.userDataDao = userDataDao;
     this.settingsRepository = settingsRepository;
     this.captureImageStore = captureImageStore;
@@ -54,6 +59,7 @@ public final class UserDataRepositoryImpl implements UserDataRepository {
     this.webViewStateClearer = webViewStateClearer;
     this.clock = clock;
     this.executor = executor;
+    this.exportsDirectory = new File(context.getFilesDir(), "exports");
   }
 
   @Override
@@ -69,11 +75,25 @@ public final class UserDataRepositoryImpl implements UserDataRepository {
       userDataDao.clearUserDataAndReseedStores(seedStores(clock.nowMillis()));
       settingsRepository.clearAll();
       captureImageStore.deleteAll();
+      deleteRecursively(exportsDirectory);
       await(webViewStateClearer.clearAll());
       deleted.complete(null);
     } catch (Throwable error) {
       deleted.completeExceptionally(error);
     }
+  }
+
+  private static void deleteRecursively(File file) {
+    if (!file.exists()) {
+      return;
+    }
+    File[] children = file.listFiles();
+    if (children != null) {
+      for (File child : children) {
+        deleteRecursively(child);
+      }
+    }
+    file.delete();
   }
 
   private static void await(CompletableFuture<Void> future) {

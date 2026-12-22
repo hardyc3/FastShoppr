@@ -84,12 +84,36 @@ public final class ImportDayUseCaseTest {
   }
 
   @Test
+  public void parseRejectsMissingDate() {
+    String json = "{\"stores\":[]}";
+
+    ExecutionException error =
+        assertThrows(ExecutionException.class, () -> useCase.parse(json).get());
+
+    assertTrue(error.getCause() instanceof InvalidExchangeFileException);
+  }
+
+  @Test
+  public void parseRejectsOversizedOptionalField() {
+    String longAisle = "A".repeat(40);
+    String json =
+        "{\"date\":\"2026-12-21\",\"stores\":[{\"storeId\":\"store-1\",\"items\":[{\"rawText\":\"milk\",\"displayName\":\"Milk\",\"normalizedText\":\"milk\",\"storeId\":\"store-1\",\"targetDate\":\"2026-12-21\",\"isChecked\":false,\"aisle\":\""
+            + longAisle
+            + "\"}]}]}";
+
+    ExecutionException error =
+        assertThrows(ExecutionException.class, () -> useCase.parse(json).get());
+
+    assertTrue(error.getCause() instanceof InvalidExchangeFileException);
+  }
+
+  @Test
   public void previewAndApplyRetargetWithDefaultListName() throws Exception {
     ExportDay payload = payload();
     LocalDate target = LocalDate.of(2026, 12, 25);
     String listName = "Shopping list 2026-12-25";
-    ImportPlan plan = new ImportPlan(payload.sourceDate(), target, List.of(), 0, 0, 0);
-    ImportResult result = new ImportResult(0, 0, true);
+    ImportPlan plan = new ImportPlan(payload.sourceDate(), target, List.of(), 0, 0, 0, 0);
+    ImportResult result = new ImportResult(0, 0, true, 0);
     when(listNameProvider.scheduledListName(target)).thenReturn(listName);
     when(repository.planImport(any(), eq(target))).thenReturn(plan);
     when(repository.commitImport(any(), eq(target), eq(listName))).thenReturn(result);

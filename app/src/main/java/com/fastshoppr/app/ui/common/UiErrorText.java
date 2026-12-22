@@ -39,6 +39,7 @@ public final class UiErrorText {
       case NO_LINES_SELECTED -> R.string.review_no_lines_selected;
       case EXPORT_FAILED -> R.string.export_failed;
       case IMPORT_FAILED -> R.string.import_failed;
+      case IMPORT_COMMIT_FAILED -> R.string.import_commit_failed;
       case INVALID_IMPORT_FILE -> R.string.import_invalid_file;
     };
   }
