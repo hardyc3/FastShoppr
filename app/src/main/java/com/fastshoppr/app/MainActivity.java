@@ -100,14 +100,16 @@ public final class MainActivity extends AppCompatActivity {
     }
     String action = intent.getAction();
     if (!NfcAdapter.ACTION_NDEF_DISCOVERED.equals(action)
+        && !NfcAdapter.ACTION_TECH_DISCOVERED.equals(action)
         && !NfcAdapter.ACTION_TAG_DISCOVERED.equals(action)) {
       return;
     }
     String json = NfcJsonTransfer.read(intent);
-    if (json == null || !NfcJsonTransfer.fitsNdef(json)) {
+    if (json == null) {
       return;
     }
     nfcPayloadHolder.set(json);
+    setIntent(new Intent(this, MainActivity.class));
     NavHostFragment navHost =
         (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);
     if (navHost == null) {

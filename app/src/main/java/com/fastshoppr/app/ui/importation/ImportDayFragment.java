@@ -10,6 +10,7 @@
  */
 package com.fastshoppr.app.ui.importation;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.net.Uri;
 import android.nfc.NfcAdapter;
@@ -28,11 +29,12 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.FragmentImportDayBinding;
 import com.fastshoppr.app.domain.model.ImportPlan;
+import com.fastshoppr.app.domain.model.ImportResult;
 import com.fastshoppr.app.ui.common.DatePickerUtil;
+import com.fastshoppr.app.ui.common.DateText;
 import com.fastshoppr.app.ui.common.NfcPayloadHolder;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiErrorText;
-import com.fastshoppr.app.ui.common.UiMessageText;
 import com.google.android.material.snackbar.Snackbar;
 import dagger.hilt.android.AndroidEntryPoint;
 import java.io.ByteArrayOutputStream;
@@ -79,34 +81,31 @@ public final class ImportDayFragment extends Fragment {
     binding.importReviewRecycler.setAdapter(adapter);
 
     binding.importPickFileButton.setOnClickListener(
-        v -> pickFileLauncher.launch(new String[] {"application/json"}));
+        v -> pickFileLauncher.launch(importMimeTypes()));
     binding.importTargetDateButton.setOnClickListener(v -> showTargetDatePicker());
     binding.importConfirmButton.setOnClickListener(v -> viewModel.confirmImport());
 
     viewModel.getState().observe(getViewLifecycleOwner(), this::render);
     viewModel.getEvents().observe(getViewLifecycleOwner(), this::handleEvent);
+    nfcPayloadHolder
+        .getPayload()
+        .observe(
+            getViewLifecycleOwner(),
+            event -> {
+              String json = event.getContentIfNotHandled();
+              if (json != null) {
+                viewModel.parseJson(json);
+              }
+            });
 
     NfcAdapter nfcAdapter = NfcAdapter.getDefaultAdapter(requireContext());
     if (nfcAdapter != null && nfcAdapter.isEnabled()) {
       binding.importHint.setText(R.string.import_nfc_hint);
     }
-    consumeNfcPayload();
   }
 
-  @Override
-  public void onResume() {
-    super.onResume();
-    consumeNfcPayload();
-  }
-
-  private void consumeNfcPayload() {
-    if (viewModel == null) {
-      return;
-    }
-    String nfcJson = nfcPayloadHolder.take();
-    if (nfcJson != null) {
-      viewModel.parseJson(nfcJson);
-    }
+  private static String[] importMimeTypes() {
+    return new String[] {"application/json", "text/plain", "application/octet-stream"};
   }
 
   private void showTargetDatePicker() {
@@ -121,14 +120,10 @@ public final class ImportDayFragment extends Fragment {
     if (state.getError() != null) {
       binding.importError.setText(UiErrorText.stringRes(state.getError()));
       binding.importError.setVisibility(View.VISIBLE);
-      binding.importTargetDateButton.setVisibility(View.GONE);
-      binding.importReviewHint.setVisibility(View.GONE);
-      binding.importReviewRecycler.setVisibility(View.GONE);
-      binding.importConfirmButton.setVisibility(View.GONE);
-      return;
+    } else {
+      binding.importError.setVisibility(View.GONE);
     }
-    binding.importError.setVisibility(View.GONE);
-    ImportPlan plan = ImportDayViewModel.planOf(state);
+    ImportPlan plan = state.getPlan();
     if (plan == null) {
       binding.importTargetDateButton.setVisibility(View.GONE);
       binding.importReviewHint.setVisibility(View.GONE);
@@ -136,38 +131,44 @@ public final class ImportDayFragment extends Fragment {
       binding.importConfirmButton.setVisibility(View.GONE);
       return;
     }
-    binding.importTargetDateButton.setText(
-        getString(R.string.import_target_date, plan.targetDate().toString()));
+    String targetText = DateText.formatMedium(plan.targetDate());
+    binding.importTargetDateButton.setText(getString(R.string.import_target_date, targetText));
+    binding.importTargetDateButton.setContentDescription(
+        getString(R.string.a11y_import_target_date, targetText));
     binding.importTargetDateButton.setVisibility(View.VISIBLE);
-    binding.importReviewHint.setText(
-        plan.incomingCount() == 0 ? R.string.import_empty : R.string.import_review_hint);
+    String hint =
+        plan.incomingCount() == 0
+            ? getString(R.string.import_empty)
+            : getString(R.string.import_review_hint);
+    if (plan.skippedStoreCount() > 0) {
+      hint += "\n" + getString(R.string.import_skipped_stores, plan.skippedStoreCount());
+    }
+    binding.importReviewHint.setText(hint);
     binding.importReviewHint.setVisibility(View.VISIBLE);
     binding.importReviewRecycler.setVisibility(View.VISIBLE);
     binding.importConfirmButton.setVisibility(View.VISIBLE);
-    binding.importConfirmButton.setEnabled(plan.incomingCount() > 0);
+    binding.importConfirmButton.setEnabled(plan.incomingCount() > 0 && !state.isLoading());
     adapter.submitGroups(plan.groups());
   }
 
   private void handleEvent(SingleEvent<ImportUiEvent> event) {
     ImportUiEvent content = event.getContentIfNotHandled();
-    if (content == null) {
+    if (!(content instanceof ImportUiEvent.Imported imported)) {
       return;
     }
-    if (content instanceof ImportUiEvent.ShowError showError) {
-      Snackbar.make(
-              binding.getRoot(),
-              getString(UiErrorText.stringRes(showError.error())),
-              Snackbar.LENGTH_SHORT)
-          .show();
-    } else if (content instanceof ImportUiEvent.ShowMessage showMessage) {
-      Snackbar.make(
-              binding.getRoot(),
-              getString(UiMessageText.stringRes(showMessage.message())),
-              Snackbar.LENGTH_SHORT)
-          .show();
-    } else if (content instanceof ImportUiEvent.Imported) {
-      Navigation.findNavController(requireView()).popBackStack(R.id.lists, false);
-    }
+    ImportResult result = imported.result();
+    String message =
+        result.skippedStoreCount() > 0
+            ? getString(
+                R.string.import_result_skipped,
+                result.addedCount(),
+                result.conflictCount(),
+                result.skippedStoreCount())
+            : getString(R.string.import_result, result.addedCount(), result.conflictCount());
+    Snackbar.make(
+            requireActivity().findViewById(android.R.id.content), message, Snackbar.LENGTH_SHORT)
+        .show();
+    Navigation.findNavController(requireView()).popBackStack(R.id.lists, false);
   }
 
   private void readDocument(Uri uri) {
@@ -178,14 +179,21 @@ public final class ImportDayFragment extends Fragment {
     CompletableFuture.supplyAsync(() -> readText(resolver, uri), executor)
         .whenComplete(
             (json, error) -> {
-              if (!isAdded()) {
+              Activity activity = getActivity();
+              if (activity == null) {
                 return;
               }
-              if (error != null || json == null) {
-                viewModel.reportReadError();
-                return;
-              }
-              viewModel.parseJson(json);
+              activity.runOnUiThread(
+                  () -> {
+                    if (binding == null || viewModel == null || !isAdded()) {
+                      return;
+                    }
+                    if (error != null || json == null) {
+                      viewModel.reportReadError();
+                      return;
+                    }
+                    viewModel.parseJson(json);
+                  });
             });
   }
 

@@ -68,9 +68,14 @@ public final class ExportListItem {
   public void validate(String expectedStoreId) {
     requireText(rawText, "rawText", MAX_TEXT_LENGTH);
     requireText(displayName, "displayName", MAX_TEXT_LENGTH);
-    requireText(normalizedText, "normalizedText", MAX_TEXT_LENGTH);
+    requirePresentText(normalizedText, "normalizedText", MAX_TEXT_LENGTH);
     requireText(storeId, "storeId", 200);
     requireText(targetDate, "targetDate", 32);
+    quantity = normalizeOptional(quantity, "quantity", 64);
+    aisle = normalizeOptional(aisle, "aisle", 32);
+    bay = normalizeOptional(bay, "bay", 32);
+    matchedProductName =
+        normalizeOptional(matchedProductName, "matchedProductName", MAX_TEXT_LENGTH);
     if (!storeId.equals(expectedStoreId)) {
       throw new IllegalArgumentException("Item storeId does not match its store group");
     }
@@ -84,5 +89,28 @@ public final class ExportListItem {
     if (value.length() > maxLength) {
       throw new IllegalArgumentException(field + " is too long");
     }
+  }
+
+  private static void requirePresentText(String value, String field, int maxLength) {
+    if (value == null) {
+      throw new IllegalArgumentException(field + " must not be null");
+    }
+    if (value.length() > maxLength) {
+      throw new IllegalArgumentException(field + " is too long");
+    }
+  }
+
+  private static String normalizeOptional(String value, String field, int maxLength) {
+    if (value == null) {
+      return null;
+    }
+    String trimmed = value.trim();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    if (trimmed.length() > maxLength) {
+      throw new IllegalArgumentException(field + " is too long");
+    }
+    return trimmed;
   }
 }

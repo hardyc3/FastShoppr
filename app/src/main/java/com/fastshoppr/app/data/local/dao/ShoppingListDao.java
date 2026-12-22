@@ -33,6 +33,11 @@ public interface ShoppingListDao {
   List<ShoppingListEntity> getActive();
 
   @Query(
+      "SELECT * FROM shopping_lists WHERE shoppingDate = :shoppingDate AND deletedAt IS NULL "
+          + "ORDER BY createdAt ASC")
+  List<ShoppingListEntity> getNonDeletedByDate(String shoppingDate);
+
+  @Query(
       "SELECT l.*, "
           + "(SELECT COUNT(*) FROM list_items i "
           + "WHERE i.listId = l.id AND i.deletedAt IS NULL) AS itemCount, "

@@ -21,6 +21,9 @@ final class ExchangeDates {
   private ExchangeDates() {}
 
   static LocalDate parse(String value) {
+    if (value == null) {
+      throw new IllegalArgumentException("Date is required");
+    }
     try {
       LocalDate date = LocalDate.parse(value, FORMAT);
       if (!FORMAT.format(date).equals(value)) {

@@ -43,25 +43,29 @@ public final class NfcJsonTransfer {
     if (intent == null) {
       return null;
     }
-    Parcelable[] raw = intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES);
-    if (raw == null) {
-      return null;
-    }
-    for (Parcelable parcelable : raw) {
-      if (!(parcelable instanceof NdefMessage message)) {
-        continue;
+    try {
+      Parcelable[] raw = intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES);
+      if (raw == null) {
+        return null;
       }
-      for (NdefRecord record : message.getRecords()) {
-        if (isJsonRecord(record)) {
-          byte[] payload = record.getPayload();
-          if (payload == null || payload.length > MAX_PAYLOAD_BYTES) {
-            return null;
+      for (Parcelable parcelable : raw) {
+        if (!(parcelable instanceof NdefMessage message)) {
+          continue;
+        }
+        for (NdefRecord record : message.getRecords()) {
+          if (isJsonRecord(record)) {
+            byte[] payload = record.getPayload();
+            if (payload == null || payload.length > MAX_PAYLOAD_BYTES) {
+              return null;
+            }
+            return new String(payload, StandardCharsets.UTF_8);
           }
-          return new String(payload, StandardCharsets.UTF_8);
         }
       }
+      return null;
+    } catch (RuntimeException error) {
+      return null;
     }
-    return null;
   }
 
   public static boolean setPushMessage(NfcAdapter adapter, NdefMessage message, Activity activity) {

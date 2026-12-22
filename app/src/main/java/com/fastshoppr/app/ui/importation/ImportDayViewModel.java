@@ -19,7 +19,6 @@ import com.fastshoppr.app.domain.model.ImportPlan;
 import com.fastshoppr.app.domain.usecase.ImportDayUseCase;
 import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
-import com.fastshoppr.app.ui.common.UiMessage;
 import dagger.hilt.android.lifecycle.HiltViewModel;
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,8 +28,7 @@ import javax.inject.Inject;
 public final class ImportDayViewModel extends ViewModel {
 
   private final ImportDayUseCase importDayUseCase;
-  private final MutableLiveData<ImportUiState> state =
-      new MutableLiveData<>(ImportUiState.loading());
+  private final MutableLiveData<ImportUiState> state = new MutableLiveData<>(ImportUiState.idle());
   private final MutableLiveData<SingleEvent<ImportUiEvent>> events = new MutableLiveData<>();
 
   private volatile ExportDay incoming;
@@ -89,6 +87,7 @@ public final class ImportDayViewModel extends ViewModel {
     }
     int current = requestId.incrementAndGet();
     LocalDate targetDate = currentState.getTargetDate();
+    ImportPlan plan = currentState.getPlan();
     state.postValue(ImportUiState.loading());
     importDayUseCase
         .apply(day, targetDate)
@@ -98,11 +97,10 @@ public final class ImportDayViewModel extends ViewModel {
                 return;
               }
               if (error != null) {
-                state.postValue(ImportUiState.error(mapError(error, UiError.IMPORT_FAILED)));
+                state.postValue(
+                    ImportUiState.error(mapError(error, UiError.IMPORT_COMMIT_FAILED), plan));
                 return;
               }
-              events.postValue(
-                  new SingleEvent<>(new ImportUiEvent.ShowMessage(UiMessage.IMPORTED)));
               events.postValue(new SingleEvent<>(new ImportUiEvent.Imported(result)));
             });
   }
@@ -139,13 +137,5 @@ public final class ImportDayViewModel extends ViewModel {
       cause = cause.getCause();
     }
     return fallback;
-  }
-
-  static boolean hasPlan(ImportUiState state) {
-    return state != null && state.getPlan() != null;
-  }
-
-  static ImportPlan planOf(ImportUiState state) {
-    return hasPlan(state) ? state.getPlan() : null;
   }
 }

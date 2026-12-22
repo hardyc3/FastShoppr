@@ -11,7 +11,9 @@
 package com.fastshoppr.app.ui.importation;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.ItemImportItemBinding;
@@ -69,29 +71,44 @@ public final class ImportReviewAdapter extends RecyclerView.Adapter<RecyclerView
 
   private void bindStore(StoreHolder holder, ImportPlan.StoreGroup group) {
     String name = group.storeName() == null ? group.storeId() : group.storeName();
+    int count = group.items().size();
     holder.binding.importStoreTitle.setText(
         holder
             .itemView
             .getResources()
-            .getString(R.string.import_store_header, name, group.items().size()));
+            .getQuantityString(R.plurals.import_store_header, count, name, count));
+    ViewCompat.setAccessibilityHeading(holder.binding.importStoreTitle, true);
   }
 
   private void bindItem(ItemHolder holder, ImportPlan.ItemPreview item) {
-    holder.binding.importItemName.setText(
-        item.displayName() == null ? item.rawText() : item.displayName());
-    holder.binding.importItemMeta.setText(location(holder, item));
+    String name = item.rawText() == null ? item.displayName() : item.rawText();
+    holder.binding.importItemName.setText(name);
+    String meta = meta(holder, item);
+    holder.binding.importItemMeta.setText(meta);
+    holder.binding.importItemMeta.setVisibility(meta.isEmpty() ? View.GONE : View.VISIBLE);
     int statusRes = item.conflict() ? R.string.import_conflict : R.string.import_new_item;
     String status = holder.itemView.getResources().getString(statusRes);
     holder.binding.importItemStatus.setText(status);
-    holder
-        .binding
-        .getRoot()
-        .setContentDescription(
-            holder
-                .itemView
-                .getResources()
-                .getString(
-                    R.string.a11y_import_item, holder.binding.importItemName.getText(), status));
+    String description = meta.isEmpty() ? name + ", " + status : name + ", " + meta + ", " + status;
+    holder.binding.getRoot().setContentDescription(description);
+  }
+
+  private static String meta(ItemHolder holder, ImportPlan.ItemPreview item) {
+    String displayName =
+        item.displayName() == null || item.displayName().equals(item.rawText())
+            ? ""
+            : item.displayName();
+    String location = location(holder, item);
+    if (displayName.isEmpty()) {
+      return location;
+    }
+    if (location.isEmpty()) {
+      return displayName;
+    }
+    return holder
+        .itemView
+        .getResources()
+        .getString(R.string.import_item_meta, displayName, location);
   }
 
   private static String location(ItemHolder holder, ImportPlan.ItemPreview item) {

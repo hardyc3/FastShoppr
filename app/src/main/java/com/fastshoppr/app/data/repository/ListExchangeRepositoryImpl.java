@@ -19,7 +19,6 @@ import com.fastshoppr.app.data.local.entity.ShoppingListEntity;
 import com.fastshoppr.app.data.local.entity.StoreEntity;
 import com.fastshoppr.app.data.repository.mappers.ListItemMapper;
 import com.fastshoppr.app.data.repository.mappers.ShoppingListMapper;
-import com.fastshoppr.app.domain.error.InvalidExchangeFileException;
 import com.fastshoppr.app.domain.id.IdGenerator;
 import com.fastshoppr.app.domain.model.ExportDay;
 import com.fastshoppr.app.domain.model.ExportListItem;
@@ -78,10 +77,7 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
   public ExportDay loadDay(LocalDate day) {
     String date = day.format(DATE_FORMAT);
     Map<String, ExportDay.Store> groups = new LinkedHashMap<>();
-    for (ShoppingListEntity list : listDao.getActive()) {
-      if (!date.equals(list.shoppingDate)) {
-        continue;
-      }
+    for (ShoppingListEntity list : listDao.getNonDeletedByDate(date)) {
       for (ListItemEntity entity : itemDao.getByList(list.id)) {
         ListItem item = ListItemMapper.toDomain(entity);
         ExportDay.Store group =
@@ -98,36 +94,21 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
   @Override
   public ImportPlan planImport(ExportDay incoming, LocalDate targetDate) {
     Map<String, String> storeNames = activeStoreNames();
-    validateStoreIds(incoming, storeNames);
-
-    List<ShoppingListEntity> targetLists = activeListsFor(targetDate);
-    Set<String> localKeys = localKeys(targetLists);
-    Set<String> seen = new HashSet<>(localKeys);
-
+    UnionEvaluation evaluation = evaluateUnion(incoming, localKeysFor(targetDate), storeNames);
     List<ImportPlan.StoreGroup> groups = new ArrayList<>();
-    int incomingCount = 0;
-    int conflictCount = 0;
-    for (ExportDay.Store store : sortedStores(incoming)) {
-      List<ImportPlan.ItemPreview> previews = new ArrayList<>();
-      for (ExportListItem item : store.items) {
-        incomingCount++;
-        boolean conflict = !seen.add(key(store.storeId, item.rawText));
-        if (conflict) {
-          conflictCount++;
-        }
-        previews.add(
-            new ImportPlan.ItemPreview(
-                item.rawText, item.displayName, item.aisle, item.bay, conflict));
-      }
-      groups.add(new ImportPlan.StoreGroup(store.storeId, storeNames.get(store.storeId), previews));
+    for (StoreOutcome outcome : evaluation.outcomes()) {
+      groups.add(
+          new ImportPlan.StoreGroup(
+              outcome.storeId(), storeNames.get(outcome.storeId()), outcome.previews()));
     }
     return new ImportPlan(
         incoming.sourceDate(),
         targetDate,
         groups,
-        incomingCount,
-        conflictCount,
-        incomingCount - conflictCount);
+        evaluation.incomingCount(),
+        evaluation.conflictCount(),
+        evaluation.incomingCount() - evaluation.conflictCount(),
+        evaluation.skippedStoreCount());
   }
 
   @Override
@@ -139,7 +120,16 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
 
   private ImportResult commitInTransaction(
       ExportDay incoming, LocalDate targetDate, String defaultListName) {
-    validateStoreIds(incoming, activeStoreNames());
+    UnionEvaluation evaluation =
+        evaluateUnion(incoming, localKeysFor(targetDate), activeStoreNames());
+    int additionCount = 0;
+    for (StoreOutcome outcome : evaluation.outcomes()) {
+      additionCount += outcome.additions().size();
+    }
+    if (additionCount == 0) {
+      return new ImportResult(0, evaluation.conflictCount(), false, evaluation.skippedStoreCount());
+    }
+
     String date = targetDate.format(DATE_FORMAT);
     ShoppingListEntity list = listDao.findActiveByDate(date);
     boolean listCreated = list == null;
@@ -152,39 +142,59 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
       listDao.insert(list);
     }
 
-    Set<String> keys = new HashSet<>();
-    for (ShoppingListEntity existing : activeListsFor(targetDate)) {
-      for (ListItemEntity item : itemDao.getByList(existing.id)) {
-        keys.add(key(item.storeId, item.rawText));
-      }
-    }
-
     String listId = list.id;
     Map<String, Integer> nextPositions = new HashMap<>();
     int added = 0;
-    int conflicts = 0;
     long now = clock.nowMillis();
-    for (ExportDay.Store store : sortedStores(incoming)) {
-      for (ExportListItem incomingItem : store.items) {
-        if (!keys.add(key(store.storeId, incomingItem.rawText))) {
-          conflicts++;
-          continue;
-        }
+    for (StoreOutcome outcome : evaluation.outcomes()) {
+      for (ExportListItem incomingItem : outcome.additions()) {
         int sortPosition =
             nextPositions.computeIfAbsent(
-                store.storeId,
+                outcome.storeId(),
                 storeId -> {
                   Integer max = itemDao.getMaxSortPosition(listId, storeId);
                   return max == null ? 0 : max + 1;
                 });
-        nextPositions.put(store.storeId, sortPosition + 1);
+        nextPositions.put(outcome.storeId(), sortPosition + 1);
         itemDao.insert(
             ListItemMapper.toEntity(
-                buildItem(listId, store.storeId, incomingItem, targetDate, sortPosition, now)));
+                buildItem(listId, outcome.storeId(), incomingItem, targetDate, sortPosition, now)));
         added++;
       }
     }
-    return new ImportResult(added, conflicts, listCreated);
+    return new ImportResult(
+        added, evaluation.conflictCount(), listCreated, evaluation.skippedStoreCount());
+  }
+
+  private UnionEvaluation evaluateUnion(
+      ExportDay incoming, Set<String> localKeys, Map<String, String> storeNames) {
+    Set<String> seen = new HashSet<>(localKeys);
+    List<StoreOutcome> outcomes = new ArrayList<>();
+    int incomingCount = 0;
+    int conflictCount = 0;
+    int skippedStoreCount = 0;
+    for (ExportDay.Store store : sortedStores(incoming)) {
+      if (!storeNames.containsKey(store.storeId)) {
+        skippedStoreCount++;
+        continue;
+      }
+      List<ImportPlan.ItemPreview> previews = new ArrayList<>();
+      List<ExportListItem> additions = new ArrayList<>();
+      for (ExportListItem item : store.items) {
+        incomingCount++;
+        boolean conflict = !seen.add(key(store.storeId, item.rawText));
+        if (conflict) {
+          conflictCount++;
+        } else {
+          additions.add(item);
+        }
+        previews.add(
+            new ImportPlan.ItemPreview(
+                item.rawText, item.displayName, item.aisle, item.bay, conflict));
+      }
+      outcomes.add(new StoreOutcome(store.storeId, previews, additions));
+    }
+    return new UnionEvaluation(outcomes, incomingCount, conflictCount, skippedStoreCount);
   }
 
   private ListItem buildItem(
@@ -194,11 +204,9 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
       LocalDate targetDate,
       int sortPosition,
       long now) {
-    LookupSource lookupSource = LookupSource.MANUAL;
-    LookupStatus lookupStatus =
-        incoming.aisle == null || incoming.aisle.trim().isEmpty()
-            ? LookupStatus.PENDING
-            : LookupStatus.FOUND;
+    boolean hasLocation = incoming.aisle != null && !incoming.aisle.trim().isEmpty();
+    LookupStatus lookupStatus = hasLocation ? LookupStatus.FOUND : LookupStatus.PENDING;
+    LookupSource lookupSource = hasLocation ? LookupSource.MANUAL : null;
     return ListItem.builder()
         .id(idGenerator.newId())
         .listId(listId)
@@ -222,20 +230,10 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
         .build();
   }
 
-  private List<ShoppingListEntity> activeListsFor(LocalDate date) {
+  private Set<String> localKeysFor(LocalDate date) {
     String formatted = date.format(DATE_FORMAT);
-    List<ShoppingListEntity> lists = new ArrayList<>();
-    for (ShoppingListEntity list : listDao.getActive()) {
-      if (formatted.equals(list.shoppingDate)) {
-        lists.add(list);
-      }
-    }
-    return lists;
-  }
-
-  private Set<String> localKeys(List<ShoppingListEntity> lists) {
     Set<String> keys = new HashSet<>();
-    for (ShoppingListEntity list : lists) {
+    for (ShoppingListEntity list : listDao.getNonDeletedByDate(formatted)) {
       for (ListItemEntity item : itemDao.getByList(list.id)) {
         keys.add(key(item.storeId, item.rawText));
       }
@@ -251,15 +249,6 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
     return names;
   }
 
-  private void validateStoreIds(ExportDay incoming, Map<String, String> storeNames) {
-    for (ExportDay.Store store : incoming.stores) {
-      if (!storeNames.containsKey(store.storeId)) {
-        throw new InvalidExchangeFileException(
-            "Store not available on this device: " + store.storeId);
-      }
-    }
-  }
-
   private static List<ExportDay.Store> sortedStores(ExportDay incoming) {
     List<ExportDay.Store> stores = new ArrayList<>(incoming.stores);
     stores.sort(Comparator.comparing(store -> store.storeId));
@@ -269,4 +258,10 @@ public final class ListExchangeRepositoryImpl implements ListExchangeRepository 
   private static String key(String storeId, String rawText) {
     return storeId + KEY_SEPARATOR + rawText;
   }
+
+  private record StoreOutcome(
+      String storeId, List<ImportPlan.ItemPreview> previews, List<ExportListItem> additions) {}
+
+  private record UnionEvaluation(
+      List<StoreOutcome> outcomes, int incomingCount, int conflictCount, int skippedStoreCount) {}
 }

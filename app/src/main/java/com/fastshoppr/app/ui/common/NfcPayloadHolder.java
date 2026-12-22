@@ -10,24 +10,25 @@
  */
 package com.fastshoppr.app.ui.common;
 
-import java.util.concurrent.atomic.AtomicReference;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
-/** Holds one foreground NFC payload between activity receipt and import screen consumption. */
+/** Holds the most recent foreground NFC payload as a consume-once live event. */
 @Singleton
 public final class NfcPayloadHolder {
 
-  private final AtomicReference<String> payload = new AtomicReference<>();
+  private final MutableLiveData<SingleEvent<String>> payload = new MutableLiveData<>();
 
   @Inject
   public NfcPayloadHolder() {}
 
   public void set(String json) {
-    payload.set(json);
+    payload.postValue(new SingleEvent<>(json));
   }
 
-  public String take() {
-    return payload.getAndSet(null);
+  public LiveData<SingleEvent<String>> getPayload() {
+    return payload;
   }
 }
