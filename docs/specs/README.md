@@ -58,6 +58,7 @@ A phase may not begin until the previous phase is reviewed and marked `done`. If
 | 11 | Aisle sign lookup | `done` | 10 (sequence only) |
 | 12 | Aisle cache & correction | `done` | 11 (sequence only) |
 | 13 | List export & import | `in-progress` | 12 (sequence only) |
+| 14 | Store data exchange | `not-started` | 13 (must be `done` first) |
 
 ## Status values
 

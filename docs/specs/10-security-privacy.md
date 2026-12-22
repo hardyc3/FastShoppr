@@ -25,6 +25,7 @@
 | Saved branch (name and address) | SharedPreferences, one per brand | No |
 | Preferences | SharedPreferences | No |
 | Exported day JSON (`filesDir/exports/*.json`) | App-private files, user-initiated share/NFC | Only when user shares/sends |
+| Compressed store bundle in exported day (`filesDir/exports/*.json.gz`, Phase 14) | App-private gzip JSON: store descriptor, confirmed sign OCR text, manual aisle cache; no photos, coordinates, IDs, or timestamps | Only when user shares/sends |
 
 ## Threat model
 
@@ -119,7 +120,7 @@ Use a debug-only logger that is disabled in release builds.
 - Delete expired aisle cache entries periodically.
 - Keep lists until the user deletes or archives them.
 - Keep manual aisle entries until the user edits or deletes them.
-- Keep exported day JSON files in app-private `filesDir/exports` for user-initiated share; prune old exports (retain recent 10). Delete all data removes exports.
+- Keep exported day JSON (`*.json`) and compressed store-bundle exports (`*.json.gz`, Phase 14) in app-private `filesDir/exports` for user-initiated share; prune old exports (retain recent 10). Delete all data removes exports.
 - "Delete all data" also clears aisle-sign rows and aisle-sign settings.
 - Provide a "Delete all data" action in settings.
 

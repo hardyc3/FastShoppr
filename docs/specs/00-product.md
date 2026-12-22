@@ -92,6 +92,7 @@ Shoppers often keep lists as notes, photos, or handwriting. A list tells you wha
 | Custom local stores | — | Yes | — |
 | Aisle sign lookup | — | Phase 11 | — |
 | Local day export/import (JSON share sheet/NFC) | — | Phase 13 (in-progress) | — |
+| Optional store aisle data bundle (gzip share/NFC) | — | Phase 14 (not-started) | — |
 | Shared live editing | — | — | Yes |
 | Google Sign-In | — | — | Yes |
 | Google Maps busyness | — | — | Yes |
