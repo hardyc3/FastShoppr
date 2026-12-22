@@ -15,7 +15,7 @@ Walmart keeps the foreground WebView aisle lookup. Smiths uses the shared search
 
 ## Current phase
 
-**Phase 10 — Store Integration Coverage** is `done` with live Smiths search → first product → aisle proof recorded (see `docs/specs/phases/phase-10-store-integration-coverage.md`). Target, Home Depot, and Lowe's have been removed from supported brands after live verification; Smiths uses search-first aisle parsing, and Walmart remains a regression check. Phase 9 — MVP Release and Phase 9A — Review Remediation are `done` and reviewed. Phase 11 — Aisle Sign Lookup is `done` (completed 2026-12-06; see `docs/specs/phases/phase-11-aisle-sign-lookup.md`); Phase 12 — Aisle Cache & Correction is `done` (completed 2026-12-18; see `docs/specs/phases/phase-12-aisle-cache-and-correction.md`); Phase 13 — List Export & Import remains `not-started`. Former pricing phases were removed by D-057; no pricing work is scheduled. D-058 sets the aisle cache TTL to 90 days with rejected-result suppression; Phase 11 uses Room version 8 and Phase 12 owns Room version 9 (`MIGRATION_8_9`). D-059 removes Home Depot and Lowe's without a migration because app is unpublished.
+Phase 12 — Aisle Cache & Correction is `done` (D-058, Room v9). **Phase 13 — List Export & Import** is `in-progress` (see `docs/specs/phases/phase-13-list-export-import.md`): local JSON export/import (share sheet + foreground NDEF), no schema bump, no backend. Required Gradle commands + `connectedDebugAndroidTest` (91/91, emulator-5554) pass after post-review fixes; physical NFC/manual demo still required before `done`. Former pricing phases removed by D-057; no pricing work scheduled.
 
 ## Read order
 

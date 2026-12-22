@@ -33,6 +33,14 @@
             android:layout_marginTop="@dimen/spacing_medium"
             android:text="@string/create_list" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lists_transfer_button"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_small"
+            android:text="@string/lists_transfer" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

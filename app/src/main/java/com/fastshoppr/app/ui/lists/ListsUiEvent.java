@@ -10,6 +10,7 @@
  */
 package com.fastshoppr.app.ui.lists;
 
+import com.fastshoppr.app.domain.model.ExportedDay;
 import com.fastshoppr.app.domain.model.OverduePrompt;
 import com.fastshoppr.app.ui.common.UiError;
 import com.fastshoppr.app.ui.common.UiMessage;
@@ -18,7 +19,8 @@ public sealed interface ListsUiEvent
     permits ListsUiEvent.OpenList,
         ListsUiEvent.ShowError,
         ListsUiEvent.ShowMessage,
-        ListsUiEvent.ShowOverduePrompt {
+        ListsUiEvent.ShowOverduePrompt,
+        ListsUiEvent.ExportReady {
 
   record OpenList(String listId) implements ListsUiEvent {}
 
@@ -27,4 +29,6 @@ public sealed interface ListsUiEvent
   record ShowMessage(UiMessage message) implements ListsUiEvent {}
 
   record ShowOverduePrompt(OverduePrompt prompt) implements ListsUiEvent {}
+
+  record ExportReady(ExportedDay exported) implements ListsUiEvent {}
 }

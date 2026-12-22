@@ -91,6 +91,7 @@ Shoppers often keep lists as notes, photos, or handwriting. A list tells you wha
 | Overdue prompt | Yes | — | — |
 | Custom local stores | — | Yes | — |
 | Aisle sign lookup | — | Phase 11 | — |
+| Local day export/import (JSON share sheet/NFC) | — | Phase 13 (in-progress) | — |
 | Shared live editing | — | — | Yes |
 | Google Sign-In | — | — | Yes |
 | Google Maps busyness | — | — | Yes |

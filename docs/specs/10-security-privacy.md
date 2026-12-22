@@ -24,6 +24,7 @@
 | Soft-deleted store and aisle-sign metadata | Room | No |
 | Saved branch (name and address) | SharedPreferences, one per brand | No |
 | Preferences | SharedPreferences | No |
+| Exported day JSON (`filesDir/exports/*.json`) | App-private files, user-initiated share/NFC | Only when user shares/sends |
 
 ## Threat model
 
@@ -50,6 +51,7 @@ Mitigations:
 | `POST_NOTIFICATIONS` | Background organizing and schedule alerts | When the user enables those features | Create lists silently; queue Walmart lookups |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` | Walmart WebView lookup | Declared in manifest, started by user action | Queue for foreground |
 | `INTERNET` | Store lookup (Walmart WebView; Smiths search-first HTTP) and ML Kit model download | When the user starts a lookup or the model downloads | Fall back to cached results and manual aisle entry |
+| `NFC` | User-initiated day-list exchange (foreground NDEF push/read) | Declared in manifest; used only when user exports/imports | Share sheet/file import remains available |
 
 Rules:
 
@@ -113,11 +115,11 @@ Use a debug-only logger that is disabled in release builds.
 
 - Delete cached capture images after review.
 - Delete sign photo temp files after confirm or discard; keep only OCR-confirmed text in `aisle_signs`.
-- Keep aisle-sign rows until the user edits, replaces, or deletes them.
 - Keep soft-deleted stores and aisle-sign rows restorable for 30 days, then purge them; restoring a store restores its signs.
 - Delete expired aisle cache entries periodically.
 - Keep lists until the user deletes or archives them.
 - Keep manual aisle entries until the user edits or deletes them.
+- Keep exported day JSON files in app-private `filesDir/exports` for user-initiated share; prune old exports (retain recent 10). Delete all data removes exports.
 - "Delete all data" also clears aisle-sign rows and aisle-sign settings.
 - Provide a "Delete all data" action in settings.
 
