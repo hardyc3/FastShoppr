@@ -3,10 +3,10 @@
 > Copyright (c) 2026 Hardy Cherry. All rights reserved. Source available for viewing only; no use, copying, modification, distribution, or derivative works permitted.
 
 
-- **Status:** `not-started`
+- **Status:** `in-progress`
 - **Depends on:** 13 (Phase 13 must be `done` first; D-020 allows one active phase)
-- **Owner:** unassigned
-- **Started:** —
+- **Owner:** agent
+- **Started:** 2026-12-22
 - **Completed:** —
 - **Last updated:** 2026-12-22
 
@@ -28,13 +28,13 @@ Spec precedence for this phase:
 
 ## In scope
 
-- Export-day toggle **Include store aisle data**, default **on**.
-- Transient store bundle for every store represented in the exported day, covering built-in and custom stores.
-- Deterministic store mapping on import: built-in brands map by brand to the receiver's seeded store; custom stores match the first active store with the same exact name, otherwise create a new `CUSTOM` store with a fresh UUID.
-- Per-store checkboxes in import review showing sign/cache counts and new-vs-matched status; only selected bundles are applied.
-- Active confirmed aisle signs and manual aisle cache rows imported under remapped local `storeId`s; local wins on key collision, non-conflicting rows appended.
-- Gzip compression of the UTF-8 exchange JSON via `java.util.zip`, decompression on import, and existing 32 KB NFC cap applied to compressed bytes.
-- Share sheet plus NDEF push/read for the compressed payload; NFC disabled with a clear message when compressed payload exceeds 32 KB.
+- Export-day toggle **Include store aisle data**, default **on** (controls sign/manual-cache bundle; store descriptor is always included).
+- Transient store bundle for every store represented in the exported day, covering built-in and custom stores. Export includes no internal IDs/timestamps/coordinates.
+- Deterministic store mapping on import: built-in brands map by brand to the receiver's seeded store; custom stores match first active store by exact trimmed name, else undelete matching soft-deleted custom store by exact name, else create a new `CUSTOM` store with a fresh UUID.
+- Per-store checkboxes in import review showing sign/cache counts and new-vs-matched status; only selected stores/groups are applied.
+- Active confirmed aisle signs and manual aisle cache rows imported under remapped local store IDs; local wins on key collision (any existing local row wins), non-conflicting rows appended.
+- Gzip compression of UTF-8 exchange JSON via `java.util.zip`, decompression on import, and existing 32 KB NFC cap applied to compressed bytes.
+- Share sheet plus NDEF push/read for compressed payload; NFC disabled with clear message when compressed payload exceeds 32 KB.
 - Export file pruning, Delete all data coverage, UI/accessibility, tests, and manual demo.
 
 ## Out of scope
@@ -42,6 +42,7 @@ Spec precedence for this phase:
 - No JPEG, camera image, or capture-session transfer; sign photos stay deleted after review.
 - No automatic `AisleCache` rows (`CACHE`, `AISLE_SIGN_RULE`, `AISLE_SIGN_AI`, retailer sources) and no `RejectedAisleResult` fingerprints.
 - No plain Phase 13 JSON compatibility on import and no dual-format writer.
+- No internal IDs exported (import creates/remaps local IDs).
 - No server, cloud SDK, account, sync, real-time editing, or background transfer.
 - No Room entity, DAO, schema, or version bump; no new SharedPreferences key.
 - No new Gradle dependency, Kotlin app source, Compose, Gradle command, or signing change.
@@ -51,28 +52,31 @@ Spec precedence for this phase:
 
 ### Functional
 
-- Export toggle **Include store aisle data** defaults to on; turning it off produces the Phase 13 item-only payload.
-- When enabled, each exported store group carries:
-  - Descriptor: `name`, `brand`, `isCustom`, `isDefault`, `isArchived`, `addressLine`, `city`, `state`, `postalCode`. Excludes `id`, `deletedAt`, `createdAt`, `updatedAt`, `latitude`, `longitude`.
-  - Active confirmed signs (`deletedAt IS NULL`): `aisle`, `bay`, `rawOcrText`, `normalizedTokensJson`, `confidence`. Excludes IDs and timestamps.
-  - Manual cache rows (`source == LookupSource.MANUAL`): `normalizedQuery`, `aisle`, `bay`, `matchedProductName`, `matchedProductUrl`, `confidence`. Excludes IDs, `source`, and timestamps.
-- Export serializes the extended model to UTF-8 JSON, then gzip-compresses it. Filename is `fastshoppr-YYYY-MM-DD.json.gz`; collisions use `-1`, `-2`, ... suffix. Old exports are pruned with the existing 10-file cap.
+- Export toggle **Include store aisle data** defaults to on. When off, export still includes store descriptor per group but omits signs/manual cache rows.
+- Each exported store group carries:
+  - Descriptor (required): `name`, `brand`, `isCustom`, `isDefault`, `isArchived`, `addressLine`, `city`, `state`, `postalCode`. Excludes `id`, `deletedAt`, `createdAt`, `updatedAt`, `latitude`, `longitude`.
+  - Items: `rawText`, `displayName`, `normalizedText`, `targetDate`, `quantity`, `aisle`, `bay`, `matchedProductName`, `isChecked`. No item `storeId`.
+  - When enabled: active confirmed signs (`deletedAt IS NULL`): `aisle`, `bay`, `rawOcrText`, `normalizedTokensJson`, `confidence`. Excludes IDs and timestamps.
+  - When enabled: manual cache rows (`source == LookupSource.MANUAL`): `normalizedQuery`, `aisle`, `bay`, `matchedProductName`, `matchedProductUrl`, `confidence`. Excludes IDs, `source`, and timestamps.
+- Export serializes extended model to UTF-8 JSON, then gzip-compresses it. Filename `fastshoppr-YYYY-MM-DD.json.gz`; collisions use `-1`, `-2`, ... suffix. Old exports pruned with existing 10-file cap.
 - NFC MIME type becomes `application/x-fastshoppr-exchange`. Compressed payload size is checked against `NfcJsonTransfer.MAX_PAYLOAD_BYTES` (32 KB): if larger, clear NDEF push, show `NFC_TOO_LARGE`, and keep the share sheet path. Never truncate store data to fit NFC.
 - Import rejects plain (uncompressed) Phase 13 JSON with a user-visible invalid-file error. Import verifies gzip magic bytes, enforces a compressed-byte cap before decompression and a decompressed-byte cap plus item/sign/cache count caps to bound memory.
 - Import review lists each bundled store with its sign count, manual-cache count, and whether it will map to an existing store or create a new one. Each store has a checkbox, default checked. Unticked stores are excluded from both store-data creation and item import.
 - Store mapping on confirm:
   - Built-in brands `WALMART` and `SMITHS` map to the receiver's active seeded store for that brand; no duplicate store is created.
-  - Custom stores match the first active custom store with the same exact name (trimmed); soft-deleted and archived stores do not match. If no active match exists, create one new `CUSTOM` store with a fresh UUID and the exported descriptive fields. Ambiguous duplicate names resolve to the first active match in stable ID order.
-  - All imported items, signs, and manual cache rows use the resolved local `storeId`.
+  - Custom stores match the first active custom store with the same exact name (trimmed). If no active match exists, a matching soft-deleted custom store is restored; otherwise create one new `CUSTOM` store with a fresh UUID. Ambiguous duplicate names resolve to the first active/deleted match in stable ID order.
+  - All imported items, signs, and manual cache rows use the resolved local store ID.
 - Conflict keys (`rawText + storeId`) for item union are computed after store remapping, across all non-deleted same-day lists on the target date; local item wins, non-conflicting incoming items added unchecked, active target-date list created if absent.
 - Aisle collisions on the mapped store:
   - Sign key = trimmed `aisle + bay`; local sign wins on match, non-conflicting incoming signs appended.
-  - Manual cache key = `normalizedQuery`; local manual cache row wins on match, non-conflicting incoming rows appended.
+  - Manual cache key = `normalizedQuery`; any existing local cache row wins on match, non-conflicting incoming rows appended.
   - Report added and skipped counts for signs and manual cache rows.
 - Imported signs are written as active `AisleSign` rows with fresh IDs and `createdAt`/`updatedAt = now`. Imported manual cache rows are written with `LookupSource.MANUAL`, `fetchedAt = now`, `expiresAt = now + 90 days` (D-058).
 - Receiver adding a new item to a mapped store with an imported sign corpus gets on-device sign matching (`AISLE_SIGN_RULE` deterministic, or `AISLE_SIGN_AI` only if opted in and foreground), with `rawText` unchanged. Manual entry still wins.
-- Export and import file/network/DB work runs off the main thread; results post to the main thread via LiveData.
+- Export and import file/network/DB work runs off main thread; results post to main thread via LiveData.
+- Export uses batched DB reads (lists-by-day, items-by-listIds, stores-by-ids, signs-by-storeIds, manual-cache-by-storeIds).
 - "Delete all data" clears imported store data through existing store/sign/cache cleanup and deletes all compressed exports.
+- Export UI shows note: export is not encrypted; share/store only with trusted contacts and safe locations.
 
 ### Non-functional
 
@@ -83,13 +87,13 @@ Spec precedence for this phase:
 
 ## Technical approach
 
-- `domain/model/ExportDay.java`, `domain/model/ExportListItem.java` — extend the transient store group with optional `store`, `signs`, and `manualCache` fields; validate caps and required fields on parse.
-- `domain/model/ExportStore.java`, `domain/model/ExportAisleSign.java`, `domain/model/ExportManualCache.java` — transient value records for the store bundle; no IDs or timestamps.
-- `domain/format/ExchangeJsonCodec.java` — serialize/deserialize the extended model; keep JSON validation separate from compression.
-- `domain/format/ExchangeGzipCodec.java` — `GZIPOutputStream`/`GZIPInputStream` wrapper with compressed and decompressed byte caps and gzip magic check.
+- `domain/model/ExportDay.java`, `domain/model/ExportListItem.java` — transient store group with required `store` descriptor and optional `signs`/`manualCache`; no IDs; validate caps and required fields on parse.
+- `domain/model/ExportStore.java`, `domain/model/ExportAisleSign.java`, `domain/model/ExportManualCache.java` — transient value models for store bundle; no IDs or timestamps.
+- `domain/format/ExchangeJsonCodec.java` — serialize/deserialize extended model; keep JSON validation separate from compression.
+- `domain/format/ExchangeGzipCodec.java` — `GZIPOutputStream`/`GZIPInputStream` wrapper with compressed/decompressed byte caps and gzip magic check.
 - `domain/usecase/ExportDayUseCase.java` — accept `includeStoreData`, write `.json.gz`, apply existing prune.
-- `domain/usecase/ImportDayUseCase.java` — decompress, parse, validate, preview/apply with selected store IDs.
-- `domain/repository/ListExchangeRepository.java`, `data/repository/ListExchangeRepositoryImpl.java` — load/store bundles, resolve store mapping, remap IDs, merge signs and manual cache rows in the same Room transaction as item commit.
+- `domain/usecase/ImportDayUseCase.java` — decompress, parse, validate, preview/apply with selected group keys.
+- `domain/repository/ListExchangeRepository.java`, `data/repository/ListExchangeRepositoryImpl.java` — load/store bundles via batched DAO reads, resolve store mapping, remap IDs, merge signs/manual cache in same Room transaction as item commit.
 - `ui/lists/ListsViewModel.java`, `ListsFragment.java` — export toggle (default on), filename/NFC push for compressed bytes.
 - `ui/importation/ImportDayViewModel.java`, `ImportDayFragment.java`, `ImportReviewAdapter.java`, `ImportPlan.java`, `ImportResult.java` — per-store selection state and applied store-data counts.
 - `ui/common/NfcJsonTransfer.java`, `MainActivity.java`, `res/xml/file_paths.xml`, manifest MIME filter — compressed MIME type and `.json.gz` share path.
@@ -170,4 +174,9 @@ This phase cannot be marked `done` while any required test has failed, errored, 
 
 | Date | Commands / checks | Result | Notes |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-12-22 | `./gradlew :app:compileDebugJavaWithJavac :app:compileDebugUnitTestJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac` | pass | Main/unit/androidTest compile. |
+| 2026-12-22 | `./gradlew testDebugUnitTest` | pass | All unit tests pass (includes ExchangeGzipCodecTest, ExportDayStoreDataTest, ImportDayStoreDataTest, ImportStoreResolutionTest, NfcJsonTransferGzipTest, updated exchange tests). |
+| 2026-12-22 | `./gradlew assembleDebug lintDebug spotlessApply spotlessCheck` | pass | Build/lint/format pass. |
+| 2026-12-23 | `./gradlew connectedDebugAndroidTest` (emulator-5554) | pass | 94/94 passed, 0 failed, 0 skipped (includes ExportImportConnectedTest, ListExchangeRepositoryStoreDataTest, ExportImportStoreDataConnectedTest). |
+| 2026-12-23 | Manual demo | not run | No interactive two-device/manual UI demo executed; phase remains in-progress. |
+| 2026-12-24 | Schema/behavior updates + refactor | pass | Export has no IDs (store descriptor required); import keys by group index; soft-deleted custom store undeleted on exact-name match; export note added (not encrypted/trusted share); URL/token validation added; export uses batched DAO reads; merge logic split to `AisleExchangeMerger`; unit+connected tests rerun. |

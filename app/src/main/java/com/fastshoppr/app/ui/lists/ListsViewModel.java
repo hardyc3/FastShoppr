@@ -123,8 +123,10 @@ public final class ListsViewModel extends ViewModel {
   }
 
   /** Exports one day to a file in the supplied app-private directory. */
-  public void exportDay(LocalDate day, File exportDirectory) {
-    exportDayUseCase.export(day, exportDirectory).whenComplete(this::onExportComplete);
+  public void exportDay(LocalDate day, File exportDirectory, boolean includeStoreData) {
+    exportDayUseCase
+        .export(day, exportDirectory, includeStoreData)
+        .whenComplete(this::onExportComplete);
   }
 
   private void onExportComplete(ExportedDay exported, Throwable error) {

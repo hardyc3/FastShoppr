@@ -83,8 +83,9 @@ public final class ListExchangeRepositoryImportTest {
     insertItem("deleted-eggs", "local-list", "eggs", true, FakeClock.NOW);
     ExportDay incoming = incoming(DAY, "milk", "eggs", "bread");
 
-    ImportPlan plan = repository.planImport(incoming, DAY);
-    ImportResult result = repository.commitImport(incoming, DAY, "Shopping list");
+    ImportPlan plan = repository.planImport(incoming, DAY, java.util.Set.of("0", "1"));
+    ImportResult result =
+        repository.commitImport(incoming, DAY, "Shopping list", java.util.Set.of("0", "1"));
     List<ListItem> items =
         itemDao.getByList("local-list").stream().map(ListItemMapper::toDomain).toList();
 
@@ -116,7 +117,8 @@ public final class ListExchangeRepositoryImportTest {
     LocalDate target = DAY.plusDays(4);
     ExportDay incoming = incoming(DAY, "milk", "bread");
 
-    ImportResult result = repository.commitImport(incoming, target, "Shopping list " + target);
+    ImportResult result =
+        repository.commitImport(incoming, target, "Shopping list " + target, java.util.Set.of("0"));
     ShoppingListEntity created =
         listDao.getActive().stream()
             .filter(list -> target.toString().equals(list.shoppingDate))
@@ -146,11 +148,11 @@ public final class ListExchangeRepositoryImportTest {
     insertItem("active", "local-list", "milk", false, null);
     insertItem("deleted", "local-list", "eggs", false, FakeClock.NOW);
 
-    ExportDay loaded = repository.loadDay(DAY);
+    ExportDay loaded = repository.loadDay(DAY, false);
 
     assertEquals(DAY.toString(), loaded.date);
     assertEquals(1, loaded.stores.size());
-    assertEquals(SeedStores.WALMART_ID, loaded.stores.get(0).storeId);
+    assertEquals("WALMART", loaded.stores.get(0).store.brand);
     assertEquals(1, loaded.stores.get(0).items.size());
     assertEquals("milk", loaded.stores.get(0).items.get(0).rawText);
     assertFalse(loaded.stores.get(0).items.get(0).isChecked);
@@ -172,7 +174,7 @@ public final class ListExchangeRepositoryImportTest {
     listDao.insert(ShoppingListMapper.toEntity(archived));
     insertItem("archived-item", "archived-list", "milk", false, null);
 
-    ExportDay loaded = repository.loadDay(DAY);
+    ExportDay loaded = repository.loadDay(DAY, false);
 
     assertEquals(1, loaded.stores.size());
     assertEquals("milk", loaded.stores.get(0).items.get(0).rawText);
@@ -182,23 +184,26 @@ public final class ListExchangeRepositoryImportTest {
   public void unknownStoreIsSkippedButKnownStoresImport() {
     ExportDay.Store unknown =
         new ExportDay.Store(
-            "unknown-store",
             List.of(
                 new ExportListItem(
                     "mystery",
                     "Mystery",
                     "mystery",
-                    "unknown-store",
                     DAY.toString(),
                     null,
                     null,
                     null,
                     null,
-                    false)));
+                    false)),
+            new com.fastshoppr.app.domain.model.ExportStore(
+                "Unknown", "TARGET", false, false, false, null, null, null, null),
+            null,
+            null);
     ExportDay incoming = ExportDay.of(DAY, List.of(incoming(DAY, "bread").stores.get(0), unknown));
 
-    ImportPlan plan = repository.planImport(incoming, DAY);
-    ImportResult result = repository.commitImport(incoming, DAY, "Shopping list");
+    ImportPlan plan = repository.planImport(incoming, DAY, java.util.Set.of("0", "1"));
+    ImportResult result =
+        repository.commitImport(incoming, DAY, "Shopping list", java.util.Set.of("0", "1"));
 
     assertEquals(1, plan.skippedStoreCount());
     assertEquals(1, plan.incomingCount());
@@ -209,34 +214,21 @@ public final class ListExchangeRepositoryImportTest {
   @Test
   public void importedAislelessItemRemainsLookupEligibleAndAisledItemIsManual() {
     ExportListItem noAisle =
-        new ExportListItem(
-            "milk",
-            "Milk",
-            "milk",
-            SeedStores.WALMART_ID,
-            DAY.toString(),
-            null,
-            null,
-            null,
-            null,
-            false);
+        new ExportListItem("milk", "Milk", "milk", DAY.toString(), null, null, null, null, false);
     ExportListItem hasAisle =
-        new ExportListItem(
-            "eggs",
-            "Eggs",
-            "eggs",
-            SeedStores.WALMART_ID,
-            DAY.toString(),
-            null,
-            "A12",
-            null,
-            null,
-            false);
+        new ExportListItem("eggs", "Eggs", "eggs", DAY.toString(), null, "A12", null, null, false);
     ExportDay incoming =
         ExportDay.of(
-            DAY, List.of(new ExportDay.Store(SeedStores.WALMART_ID, List.of(noAisle, hasAisle))));
+            DAY,
+            List.of(
+                new ExportDay.Store(
+                    List.of(noAisle, hasAisle),
+                    new com.fastshoppr.app.domain.model.ExportStore(
+                        "Walmart", "WALMART", false, false, false, null, null, null, null),
+                    null,
+                    null)));
 
-    repository.commitImport(incoming, DAY, "Shopping list");
+    repository.commitImport(incoming, DAY, "Shopping list", java.util.Set.of("0", "1"));
     ShoppingListEntity list = listDao.findActiveByDate(DAY.toString());
     List<ListItem> items =
         itemDao.getByList(list.id).stream().map(ListItemMapper::toDomain).toList();
@@ -292,22 +284,20 @@ public final class ListExchangeRepositoryImportTest {
   }
 
   private static ExportDay incoming(LocalDate sourceDate, String... rawTexts) {
-    List<ExportListItem> items =
-        java.util.Arrays.stream(rawTexts)
-            .map(
-                rawText ->
-                    new ExportListItem(
-                        rawText,
-                        rawText,
-                        rawText,
-                        SeedStores.WALMART_ID,
-                        sourceDate.toString(),
-                        null,
-                        null,
-                        null,
-                        null,
-                        true))
-            .toList();
-    return ExportDay.of(sourceDate, List.of(new ExportDay.Store(SeedStores.WALMART_ID, items)));
+    List<ExportListItem> items = new java.util.ArrayList<>();
+    for (String rawText : rawTexts) {
+      items.add(
+          new ExportListItem(
+              rawText, rawText, rawText, sourceDate.toString(), null, null, null, null, true));
+    }
+    return ExportDay.of(
+        sourceDate,
+        List.of(
+            new ExportDay.Store(
+                items,
+                new com.fastshoppr.app.domain.model.ExportStore(
+                    "Walmart", "WALMART", false, false, false, null, null, null, null),
+                null,
+                null)));
   }
 }

@@ -18,7 +18,6 @@ public final class ExportListItem {
   public String rawText;
   public String displayName;
   public String normalizedText;
-  public String storeId;
   public String targetDate;
   public String quantity;
   public String aisle;
@@ -32,7 +31,6 @@ public final class ExportListItem {
       String rawText,
       String displayName,
       String normalizedText,
-      String storeId,
       String targetDate,
       String quantity,
       String aisle,
@@ -42,7 +40,6 @@ public final class ExportListItem {
     this.rawText = rawText;
     this.displayName = displayName;
     this.normalizedText = normalizedText;
-    this.storeId = storeId;
     this.targetDate = targetDate;
     this.quantity = quantity;
     this.aisle = aisle;
@@ -56,7 +53,6 @@ public final class ExportListItem {
         item.getRawText(),
         item.getDisplayName(),
         item.getNormalizedText(),
-        item.getStoreId(),
         item.getTargetDate().toString(),
         item.getQuantity(),
         item.getAisle(),
@@ -65,20 +61,16 @@ public final class ExportListItem {
         item.isChecked());
   }
 
-  public void validate(String expectedStoreId) {
+  public void validate() {
     requireText(rawText, "rawText", MAX_TEXT_LENGTH);
     requireText(displayName, "displayName", MAX_TEXT_LENGTH);
     requirePresentText(normalizedText, "normalizedText", MAX_TEXT_LENGTH);
-    requireText(storeId, "storeId", 200);
     requireText(targetDate, "targetDate", 32);
     quantity = normalizeOptional(quantity, "quantity", 64);
     aisle = normalizeOptional(aisle, "aisle", 32);
     bay = normalizeOptional(bay, "bay", 32);
     matchedProductName =
         normalizeOptional(matchedProductName, "matchedProductName", MAX_TEXT_LENGTH);
-    if (!storeId.equals(expectedStoreId)) {
-      throw new IllegalArgumentException("Item storeId does not match its store group");
-    }
     ExchangeDates.parse(targetDate);
   }
 
