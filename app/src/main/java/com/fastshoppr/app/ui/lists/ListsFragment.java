@@ -155,10 +155,38 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
 
   private void showExportDatePicker() {
     DatePickerUtil.showDatePicker(
-        this,
-        viewModel.initialCreateDate(),
-        date ->
-            viewModel.exportDay(date, new File(requireContext().getFilesDir(), EXPORT_DIRECTORY)));
+        this, viewModel.initialCreateDate(), this::showExportOptionsDialog);
+  }
+
+  private void showExportOptionsDialog(LocalDate date) {
+    android.widget.LinearLayout layout = new android.widget.LinearLayout(requireContext());
+    layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+    int pad = getResources().getDimensionPixelSize(R.dimen.spacing_medium);
+    layout.setPadding(pad, pad, pad, pad);
+
+    final android.widget.CheckBox includeStoreData = new android.widget.CheckBox(requireContext());
+    includeStoreData.setText(R.string.export_include_store_data);
+    includeStoreData.setChecked(true);
+    includeStoreData.setContentDescription(getString(R.string.a11y_export_include_store_data));
+    layout.addView(includeStoreData);
+
+    android.widget.TextView note = new android.widget.TextView(requireContext());
+    note.setText(R.string.export_privacy_note);
+    note.setPadding(0, pad / 2, 0, 0);
+    layout.addView(note);
+
+    new MaterialAlertDialogBuilder(requireContext())
+        .setTitle(R.string.export_options_title)
+        .setView(layout)
+        .setNegativeButton(R.string.cancel, null)
+        .setPositiveButton(
+            R.string.export_action,
+            (dialog, which) ->
+                viewModel.exportDay(
+                    date,
+                    new File(requireContext().getFilesDir(), EXPORT_DIRECTORY),
+                    includeStoreData.isChecked()))
+        .show();
   }
 
   private void shareExport(ExportedDay exported) {
@@ -173,7 +201,7 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
             requireContext().getPackageName() + ".fileprovider",
             new File(exported.absolutePath()));
     Intent send = new Intent(Intent.ACTION_SEND);
-    send.setType("application/json");
+    send.setType(exported.mimeType());
     send.putExtra(Intent.EXTRA_STREAM, uri);
     send.putExtra(
         Intent.EXTRA_SUBJECT, getString(R.string.export_subject, exported.day().toString()));
@@ -188,14 +216,14 @@ public final class ListsFragment extends Fragment implements ShoppingListAdapter
     if (adapter == null || !adapter.isEnabled()) {
       return;
     }
-    if (!NfcJsonTransfer.fitsNdef(exported.json())) {
+    if (!NfcJsonTransfer.fitsNdef(exported.payloadBytes())) {
       clearNfcPush();
       showMessage(UiMessage.NFC_TOO_LARGE);
       return;
     }
     boolean pushReady =
         NfcJsonTransfer.setPushMessage(
-            adapter, NfcJsonTransfer.message(exported.json()), requireActivity());
+            adapter, NfcJsonTransfer.message(exported.payloadBytes()), requireActivity());
     if (!pushReady) {
       showMessage(UiMessage.NFC_UNAVAILABLE);
     }

@@ -37,6 +37,11 @@ public interface ListItemDao {
   List<ListItemEntity> getByList(String listId);
 
   @Query(
+      "SELECT * FROM list_items WHERE listId IN (:listIds) AND deletedAt IS NULL "
+          + "ORDER BY listId ASC, sortPosition ASC")
+  List<ListItemEntity> getByListIds(List<String> listIds);
+
+  @Query(
       "SELECT * FROM list_items WHERE listId = :listId AND deletedAt IS NULL "
           + "AND isChecked = 0 ORDER BY sortPosition ASC")
   List<ListItemEntity> getUncheckedByList(String listId);
@@ -60,6 +65,9 @@ public interface ListItemDao {
 
   @Insert
   void insert(ListItemEntity item);
+
+  @Insert
+  void insertAll(List<ListItemEntity> items);
 
   @Update
   int update(ListItemEntity item);

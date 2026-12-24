@@ -21,6 +21,9 @@ import com.fastshoppr.app.ui.common.SingleEvent;
 import com.fastshoppr.app.ui.common.UiError;
 import dagger.hilt.android.lifecycle.HiltViewModel;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.inject.Inject;
 
@@ -33,6 +36,7 @@ public final class ImportDayViewModel extends ViewModel {
 
   private volatile ExportDay incoming;
   private final AtomicInteger requestId = new AtomicInteger();
+  private final Set<String> selectedStoreIds = ConcurrentHashMap.newKeySet();
 
   @Inject
   public ImportDayViewModel(ImportDayUseCase importDayUseCase) {
@@ -47,11 +51,11 @@ public final class ImportDayViewModel extends ViewModel {
     return events;
   }
 
-  public void parseJson(String json) {
+  public void parsePayload(byte[] payload) {
     int current = requestId.incrementAndGet();
     state.postValue(ImportUiState.loading());
     importDayUseCase
-        .parse(json)
+        .parse(payload)
         .whenComplete(
             (day, error) -> {
               if (current != requestId.get()) {
@@ -63,6 +67,14 @@ public final class ImportDayViewModel extends ViewModel {
                 return;
               }
               incoming = day;
+              synchronized (selectedStoreIds) {
+                selectedStoreIds.clear();
+                if (day.stores != null) {
+                  for (int i = 0; i < day.stores.size(); i++) {
+                    selectedStoreIds.add(String.valueOf(i));
+                  }
+                }
+              }
               previewFor(day.sourceDate(), current);
             });
   }
@@ -75,22 +87,49 @@ public final class ImportDayViewModel extends ViewModel {
     previewFor(targetDate, requestId.incrementAndGet());
   }
 
+  public void toggleStore(String storeId, boolean selected) {
+    ExportDay day = incoming;
+    ImportUiState currentState = state.getValue();
+    if (day == null
+        || storeId == null
+        || currentState == null
+        || currentState.getTargetDate() == null) {
+      return;
+    }
+    synchronized (selectedStoreIds) {
+      if (selected) {
+        selectedStoreIds.add(storeId);
+      } else {
+        selectedStoreIds.remove(storeId);
+      }
+    }
+    previewFor(currentState.getTargetDate(), requestId.incrementAndGet());
+  }
+
   public void confirmImport() {
     ExportDay day = incoming;
     ImportUiState currentState = state.getValue();
     if (day == null
         || currentState == null
         || currentState.getTargetDate() == null
-        || currentState.getPlan() == null
-        || currentState.getPlan().incomingCount() == 0) {
+        || currentState.getPlan() == null) {
+      return;
+    }
+    ImportPlan plan = currentState.getPlan();
+    if (plan.incomingCount() == 0
+        && plan.groups().stream()
+            .noneMatch(g -> g.selected() && (g.signCount() > 0 || g.manualCacheCount() > 0))) {
       return;
     }
     int current = requestId.incrementAndGet();
     LocalDate targetDate = currentState.getTargetDate();
-    ImportPlan plan = currentState.getPlan();
     state.postValue(ImportUiState.loading());
+    final Set<String> selectedSnapshot;
+    synchronized (selectedStoreIds) {
+      selectedSnapshot = new HashSet<>(selectedStoreIds);
+    }
     importDayUseCase
-        .apply(day, targetDate)
+        .apply(day, targetDate, selectedSnapshot)
         .whenComplete(
             (result, error) -> {
               if (current != requestId.get()) {
@@ -113,8 +152,12 @@ public final class ImportDayViewModel extends ViewModel {
 
   private void previewFor(LocalDate targetDate, int current) {
     state.postValue(ImportUiState.loading());
+    final Set<String> selectedSnapshot;
+    synchronized (selectedStoreIds) {
+      selectedSnapshot = new HashSet<>(selectedStoreIds);
+    }
     importDayUseCase
-        .preview(incoming, targetDate)
+        .preview(incoming, targetDate, selectedSnapshot)
         .whenComplete(
             (plan, error) -> {
               if (current != requestId.get()) {

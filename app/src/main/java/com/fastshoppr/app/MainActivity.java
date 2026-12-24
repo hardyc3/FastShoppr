@@ -104,11 +104,8 @@ public final class MainActivity extends AppCompatActivity {
         && !NfcAdapter.ACTION_TAG_DISCOVERED.equals(action)) {
       return;
     }
-    String json = NfcJsonTransfer.read(intent);
-    if (json == null) {
-      return;
-    }
-    nfcPayloadHolder.set(json);
+    byte[] payload = NfcJsonTransfer.read(intent);
+    nfcPayloadHolder.set(payload == null ? new byte[0] : payload);
     setIntent(new Intent(this, MainActivity.class));
     NavHostFragment navHost =
         (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment);

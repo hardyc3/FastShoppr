@@ -15,7 +15,7 @@ Walmart keeps the foreground WebView aisle lookup. Smiths uses the shared search
 
 ## Current phase
 
-Phase 12 — Aisle Cache & Correction is `done` (D-058, Room v9). **Phase 13 — List Export & Import** is `in-progress` (see `docs/specs/phases/phase-13-list-export-import.md`): local JSON export/import (share sheet + foreground NDEF), no schema bump, no backend. Required Gradle commands + `connectedDebugAndroidTest` (91/91, emulator-5554) pass after post-review fixes; physical NFC/manual demo still required before `done`. Former pricing phases removed by D-057; no pricing work scheduled.
+Phase 13 — List Export & Import is `done` (merged; see `docs/specs/phases/phase-13-list-export-import.md`; manual NFC/share demo evidence not recorded in repo log). **Phase 14 — Store Data Exchange** is `in-progress` (see `docs/specs/phases/phase-14-store-data-exchange.md`): gzip `.json.gz` export/import with store descriptor/sign/manual-cache bundle, per-store review checkboxes, local-wins merge, no schema bump. Former pricing phases removed by D-057; no pricing work scheduled.
 
 ## Read order
 

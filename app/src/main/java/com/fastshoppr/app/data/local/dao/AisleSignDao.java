@@ -32,11 +32,19 @@ public interface AisleSignDao {
           + "ORDER BY aisle COLLATE NOCASE ASC")
   List<AisleSignEntity> getActiveByStore(String storeId);
 
+  @Query(
+      "SELECT * FROM aisle_signs WHERE storeId IN (:storeIds) AND deletedAt IS NULL "
+          + "ORDER BY storeId ASC, aisle COLLATE NOCASE ASC")
+  List<AisleSignEntity> getActiveByStoreIds(List<String> storeIds);
+
   @Query("SELECT * FROM aisle_signs WHERE id = :id")
   AisleSignEntity getById(String id);
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   void insert(AisleSignEntity sign);
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  void insertAll(List<AisleSignEntity> signs);
 
   @Update
   int update(AisleSignEntity sign);

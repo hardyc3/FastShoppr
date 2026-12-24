@@ -20,26 +20,25 @@ import android.os.Parcelable;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 
-/** NDEF MIME transport for one JSON payload. Beam push is optional and reflective. */
+/** NDEF MIME transport for one exchange payload. Beam push is optional and reflective. */
 public final class NfcJsonTransfer {
 
-  public static final String MIME_TYPE = "application/json";
+  public static final String MIME_TYPE = "application/x-fastshoppr-exchange";
   public static final int MAX_PAYLOAD_BYTES = 32 * 1024;
 
   private static final Method PUSH_MESSAGE_METHOD = findPushMethod();
 
   private NfcJsonTransfer() {}
 
-  public static boolean fitsNdef(String json) {
-    return json != null && json.getBytes(StandardCharsets.UTF_8).length <= MAX_PAYLOAD_BYTES;
+  public static boolean fitsNdef(byte[] payload) {
+    return payload != null && payload.length > 0 && payload.length <= MAX_PAYLOAD_BYTES;
   }
 
-  public static NdefMessage message(String json) {
-    byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+  public static NdefMessage message(byte[] payload) {
     return new NdefMessage(new NdefRecord[] {NdefRecord.createMime(MIME_TYPE, payload)});
   }
 
-  public static String read(Intent intent) {
+  public static byte[] read(Intent intent) {
     if (intent == null) {
       return null;
     }
@@ -53,12 +52,12 @@ public final class NfcJsonTransfer {
           continue;
         }
         for (NdefRecord record : message.getRecords()) {
-          if (isJsonRecord(record)) {
+          if (isExchangeRecord(record)) {
             byte[] payload = record.getPayload();
-            if (payload == null || payload.length > MAX_PAYLOAD_BYTES) {
+            if (payload == null || payload.length == 0 || payload.length > MAX_PAYLOAD_BYTES) {
               return null;
             }
-            return new String(payload, StandardCharsets.UTF_8);
+            return payload;
           }
         }
       }
@@ -99,7 +98,7 @@ public final class NfcJsonTransfer {
     }
   }
 
-  private static boolean isJsonRecord(NdefRecord record) {
+  private static boolean isExchangeRecord(NdefRecord record) {
     String type = new String(record.getType(), StandardCharsets.US_ASCII);
     return record.getTnf() == NdefRecord.TNF_MIME_MEDIA && MIME_TYPE.equals(type);
   }
