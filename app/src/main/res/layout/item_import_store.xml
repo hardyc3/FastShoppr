@@ -6,11 +6,37 @@
   distribute, sublicense, sell, or create derivative works from this
   software, in whole or in part, for any purpose.
 -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/import_store_title"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:importantForAccessibility="yes"
+    android:orientation="vertical"
     android:paddingTop="@dimen/spacing_medium"
-    android:paddingBottom="@dimen/spacing_small"
-    android:textAppearance="?attr/textAppearanceTitleMedium" />
+    android:paddingBottom="@dimen/spacing_small">
+
+    <CheckBox
+        android:id="@+id/import_store_checkbox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+    <TextView
+        android:id="@+id/import_store_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/import_store_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="40dp"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+
+    <TextView
+        android:id="@+id/import_store_counts"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="40dp"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+</LinearLayout>

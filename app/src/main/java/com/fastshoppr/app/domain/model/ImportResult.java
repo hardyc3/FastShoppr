@@ -11,4 +11,16 @@
 package com.fastshoppr.app.domain.model;
 
 public record ImportResult(
-    int addedCount, int conflictCount, boolean listCreated, int skippedStoreCount) {}
+    int addedCount,
+    int conflictCount,
+    boolean listCreated,
+    int skippedStoreCount,
+    int signsAdded,
+    int signsKeptLocal,
+    int manualCacheAdded,
+    int manualCacheKeptLocal) {
+  public ImportResult(
+      int addedCount, int conflictCount, boolean listCreated, int skippedStoreCount) {
+    this(addedCount, conflictCount, listCreated, skippedStoreCount, 0, 0, 0, 0);
+  }
+}

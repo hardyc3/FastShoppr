@@ -19,16 +19,16 @@ import javax.inject.Singleton;
 @Singleton
 public final class NfcPayloadHolder {
 
-  private final MutableLiveData<SingleEvent<String>> payload = new MutableLiveData<>();
+  private final MutableLiveData<SingleEvent<byte[]>> payload = new MutableLiveData<>();
 
   @Inject
   public NfcPayloadHolder() {}
 
-  public void set(String json) {
-    payload.postValue(new SingleEvent<>(json));
+  public void set(byte[] bytes) {
+    payload.postValue(new SingleEvent<>(bytes));
   }
 
-  public LiveData<SingleEvent<String>> getPayload() {
+  public LiveData<SingleEvent<byte[]>> getPayload() {
     return payload;
   }
 }

@@ -27,12 +27,34 @@ public record ImportPlan(
     groups = List.copyOf(groups);
   }
 
-  public record StoreGroup(String storeId, String storeName, List<ItemPreview> items) {
+  public record StoreGroup(
+      String storeKey,
+      String storeName,
+      List<ItemPreview> items,
+      boolean available,
+      boolean selected,
+      boolean newStore,
+      int signCount,
+      int manualCacheCount) {
     public StoreGroup {
       items = List.copyOf(items);
+    }
+
+    public StoreGroup(String storeKey, String storeName, List<ItemPreview> items) {
+      this(storeKey, storeName, items, true, true, false, 0, 0);
     }
   }
 
   public record ItemPreview(
-      String rawText, String displayName, String aisle, String bay, boolean conflict) {}
+      String rawText,
+      String displayName,
+      String aisle,
+      String bay,
+      boolean conflict,
+      boolean excluded) {
+    public ItemPreview(
+        String rawText, String displayName, String aisle, String bay, boolean conflict) {
+      this(rawText, displayName, aisle, bay, conflict, false);
+    }
+  }
 }

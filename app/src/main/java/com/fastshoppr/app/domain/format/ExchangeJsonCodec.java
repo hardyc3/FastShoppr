@@ -16,10 +16,10 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 
-/** Gson codec for the transient exchange schema. Null export fields stay in the payload. */
+/** Gson codec for the transient exchange schema. */
 public final class ExchangeJsonCodec {
 
-  private static final Gson GSON = new GsonBuilder().serializeNulls().create();
+  private static final Gson GSON = new GsonBuilder().create();
 
   private ExchangeJsonCodec() {}
 

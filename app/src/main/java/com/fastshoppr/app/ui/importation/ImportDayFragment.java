@@ -40,7 +40,6 @@ import dagger.hilt.android.AndroidEntryPoint;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -76,7 +75,8 @@ public final class ImportDayFragment extends Fragment {
   public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
     super.onViewCreated(view, savedInstanceState);
     viewModel = new ViewModelProvider(this).get(ImportDayViewModel.class);
-    adapter = new ImportReviewAdapter();
+    adapter =
+        new ImportReviewAdapter((storeId, checked) -> viewModel.toggleStore(storeId, checked));
     binding.importReviewRecycler.setLayoutManager(new LinearLayoutManager(requireContext()));
     binding.importReviewRecycler.setAdapter(adapter);
 
@@ -92,10 +92,15 @@ public final class ImportDayFragment extends Fragment {
         .observe(
             getViewLifecycleOwner(),
             event -> {
-              String json = event.getContentIfNotHandled();
-              if (json != null) {
-                viewModel.parseJson(json);
+              byte[] payload = event.getContentIfNotHandled();
+              if (payload == null) {
+                return;
               }
+              if (payload.length == 0) {
+                viewModel.reportReadError();
+                return;
+              }
+              viewModel.parsePayload(payload);
             });
 
     NfcAdapter nfcAdapter = NfcAdapter.getDefaultAdapter(requireContext());
@@ -105,7 +110,9 @@ public final class ImportDayFragment extends Fragment {
   }
 
   private static String[] importMimeTypes() {
-    return new String[] {"application/json", "text/plain", "application/octet-stream"};
+    return new String[] {
+      "application/gzip", "application/x-gzip", "application/octet-stream", "application/json"
+    };
   }
 
   private void showTargetDatePicker() {
@@ -136,8 +143,15 @@ public final class ImportDayFragment extends Fragment {
     binding.importTargetDateButton.setContentDescription(
         getString(R.string.a11y_import_target_date, targetText));
     binding.importTargetDateButton.setVisibility(View.VISIBLE);
+    boolean hasSelectedStoreData = false;
+    for (ImportPlan.StoreGroup group : plan.groups()) {
+      if (group.selected() && (group.signCount() > 0 || group.manualCacheCount() > 0)) {
+        hasSelectedStoreData = true;
+        break;
+      }
+    }
     String hint =
-        plan.incomingCount() == 0
+        plan.incomingCount() == 0 && !hasSelectedStoreData
             ? getString(R.string.import_empty)
             : getString(R.string.import_review_hint);
     if (plan.skippedStoreCount() > 0) {
@@ -147,7 +161,8 @@ public final class ImportDayFragment extends Fragment {
     binding.importReviewHint.setVisibility(View.VISIBLE);
     binding.importReviewRecycler.setVisibility(View.VISIBLE);
     binding.importConfirmButton.setVisibility(View.VISIBLE);
-    binding.importConfirmButton.setEnabled(plan.incomingCount() > 0 && !state.isLoading());
+    binding.importConfirmButton.setEnabled(
+        (plan.incomingCount() > 0 || hasSelectedStoreData) && !state.isLoading());
     adapter.submitGroups(plan.groups());
   }
 
@@ -157,16 +172,35 @@ public final class ImportDayFragment extends Fragment {
       return;
     }
     ImportResult result = imported.result();
-    String message =
-        result.skippedStoreCount() > 0
-            ? getString(
-                R.string.import_result_skipped,
-                result.addedCount(),
-                result.conflictCount(),
-                result.skippedStoreCount())
-            : getString(R.string.import_result, result.addedCount(), result.conflictCount());
+    String message;
+    if (result.signsAdded() > 0
+        || result.signsKeptLocal() > 0
+        || result.manualCacheAdded() > 0
+        || result.manualCacheKeptLocal() > 0) {
+      message =
+          getString(
+              R.string.import_result_store_data,
+              result.addedCount(),
+              result.conflictCount(),
+              result.signsAdded(),
+              result.signsKeptLocal(),
+              result.manualCacheAdded(),
+              result.manualCacheKeptLocal());
+      if (result.skippedStoreCount() > 0) {
+        message += " " + getString(R.string.import_skipped_stores, result.skippedStoreCount());
+      }
+    } else if (result.skippedStoreCount() > 0) {
+      message =
+          getString(
+              R.string.import_result_skipped,
+              result.addedCount(),
+              result.conflictCount(),
+              result.skippedStoreCount());
+    } else {
+      message = getString(R.string.import_result, result.addedCount(), result.conflictCount());
+    }
     Snackbar.make(
-            requireActivity().findViewById(android.R.id.content), message, Snackbar.LENGTH_SHORT)
+            requireActivity().findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG)
         .show();
     Navigation.findNavController(requireView()).popBackStack(R.id.lists, false);
   }
@@ -176,9 +210,9 @@ public final class ImportDayFragment extends Fragment {
       return;
     }
     ContentResolver resolver = requireContext().getContentResolver();
-    CompletableFuture.supplyAsync(() -> readText(resolver, uri), executor)
+    CompletableFuture.supplyAsync(() -> readBytes(resolver, uri), executor)
         .whenComplete(
-            (json, error) -> {
+            (bytes, error) -> {
               Activity activity = getActivity();
               if (activity == null) {
                 return;
@@ -188,16 +222,16 @@ public final class ImportDayFragment extends Fragment {
                     if (binding == null || viewModel == null || !isAdded()) {
                       return;
                     }
-                    if (error != null || json == null) {
+                    if (error != null || bytes == null) {
                       viewModel.reportReadError();
                       return;
                     }
-                    viewModel.parseJson(json);
+                    viewModel.parsePayload(bytes);
                   });
             });
   }
 
-  private static String readText(ContentResolver resolver, Uri uri) {
+  private static byte[] readBytes(ContentResolver resolver, Uri uri) {
     try (InputStream stream = resolver.openInputStream(uri)) {
       if (stream == null) {
         throw new IOException("Document is empty");
@@ -213,7 +247,7 @@ public final class ImportDayFragment extends Fragment {
         }
         bytes.write(buffer, 0, read);
       }
-      return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+      return bytes.toByteArray();
     } catch (IOException error) {
       throw new CompletionException(error);
     }

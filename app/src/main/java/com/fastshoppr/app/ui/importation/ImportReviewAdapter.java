@@ -13,7 +13,6 @@ package com.fastshoppr.app.ui.importation;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.fastshoppr.app.R;
 import com.fastshoppr.app.databinding.ItemImportItemBinding;
@@ -25,10 +24,23 @@ import java.util.List;
 /** Renders the store-grouped import review with conflict labels for TalkBack. */
 public final class ImportReviewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
+  public interface StoreToggleListener {
+    void onStoreToggled(String storeId, boolean checked);
+  }
+
   private static final int TYPE_STORE = 0;
   private static final int TYPE_ITEM = 1;
 
+  private final StoreToggleListener toggleListener;
   private List<Object> rows = List.of();
+
+  public ImportReviewAdapter() {
+    this(null);
+  }
+
+  public ImportReviewAdapter(StoreToggleListener toggleListener) {
+    this.toggleListener = toggleListener;
+  }
 
   public void submitGroups(List<ImportPlan.StoreGroup> groups) {
     List<Object> next = new ArrayList<>();
@@ -70,14 +82,47 @@ public final class ImportReviewAdapter extends RecyclerView.Adapter<RecyclerView
   }
 
   private void bindStore(StoreHolder holder, ImportPlan.StoreGroup group) {
-    String name = group.storeName() == null ? group.storeId() : group.storeName();
+    String name = group.storeName() == null ? group.storeKey() : group.storeName();
     int count = group.items().size();
-    holder.binding.importStoreTitle.setText(
+    String title =
         holder
             .itemView
             .getResources()
-            .getQuantityString(R.plurals.import_store_header, count, name, count));
-    ViewCompat.setAccessibilityHeading(holder.binding.importStoreTitle, true);
+            .getQuantityString(R.plurals.import_store_header, count, name, count);
+    holder.binding.importStoreCheckbox.setOnCheckedChangeListener(null);
+    holder.binding.importStoreCheckbox.setText(title);
+    holder.binding.importStoreCheckbox.setChecked(group.selected());
+    holder.binding.importStoreCheckbox.setEnabled(group.available());
+    holder.binding.importStoreCheckbox.setOnCheckedChangeListener(
+        (buttonView, isChecked) -> {
+          if (toggleListener != null) {
+            toggleListener.onStoreToggled(group.storeKey(), isChecked);
+          }
+        });
+
+    int statusRes;
+    if (!group.available()) {
+      statusRes = R.string.import_store_status_unavailable;
+    } else if (group.newStore()) {
+      statusRes = R.string.import_store_status_new;
+    } else {
+      statusRes = R.string.import_store_status_matched;
+    }
+    String status = holder.itemView.getResources().getString(statusRes);
+    holder.binding.importStoreStatus.setText(status);
+    String counts =
+        holder
+            .itemView
+            .getResources()
+            .getString(R.string.import_store_counts, group.signCount(), group.manualCacheCount());
+    holder.binding.importStoreCounts.setText(counts);
+    holder.binding.importStoreCounts.setVisibility(
+        group.signCount() > 0 || group.manualCacheCount() > 0 ? View.VISIBLE : View.GONE);
+    holder.binding.importStoreCheckbox.setContentDescription(
+        holder
+            .itemView
+            .getResources()
+            .getString(R.string.a11y_import_store_toggle, name, status, counts));
   }
 
   private void bindItem(ItemHolder holder, ImportPlan.ItemPreview item) {
@@ -86,7 +131,14 @@ public final class ImportReviewAdapter extends RecyclerView.Adapter<RecyclerView
     String meta = meta(holder, item);
     holder.binding.importItemMeta.setText(meta);
     holder.binding.importItemMeta.setVisibility(meta.isEmpty() ? View.GONE : View.VISIBLE);
-    int statusRes = item.conflict() ? R.string.import_conflict : R.string.import_new_item;
+    int statusRes;
+    if (item.excluded()) {
+      statusRes = R.string.import_excluded;
+    } else if (item.conflict()) {
+      statusRes = R.string.import_conflict;
+    } else {
+      statusRes = R.string.import_new_item;
+    }
     String status = holder.itemView.getResources().getString(statusRes);
     holder.binding.importItemStatus.setText(status);
     String description = meta.isEmpty() ? name + ", " + status : name + ", " + meta + ", " + status;

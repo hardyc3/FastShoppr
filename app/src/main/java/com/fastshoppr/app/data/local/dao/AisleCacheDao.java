@@ -15,6 +15,7 @@ import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 import com.fastshoppr.app.data.local.entity.AisleCacheEntity;
+import java.util.List;
 
 @Dao
 public interface AisleCacheDao {
@@ -24,8 +25,19 @@ public interface AisleCacheDao {
           + "AND normalizedQuery = :normalizedQuery LIMIT 1")
   AisleCacheEntity find(String storeId, String normalizedQuery);
 
+  @Query("SELECT * FROM aisle_cache WHERE storeId = :storeId AND source = :source")
+  java.util.List<AisleCacheEntity> getByStoreAndSource(
+      String storeId, com.fastshoppr.app.domain.model.LookupSource source);
+
+  @Query("SELECT * FROM aisle_cache WHERE storeId IN (:storeIds) AND source = :source")
+  java.util.List<AisleCacheEntity> getByStoreIdsAndSource(
+      java.util.List<String> storeIds, com.fastshoppr.app.domain.model.LookupSource source);
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   void upsert(AisleCacheEntity cache);
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  void upsertAll(List<AisleCacheEntity> rows);
 
   @Query("DELETE FROM aisle_cache WHERE id = :id")
   int deleteById(String id);

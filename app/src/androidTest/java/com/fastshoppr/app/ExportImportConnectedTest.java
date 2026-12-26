@@ -69,25 +69,26 @@ public final class ExportImportConnectedTest {
 
       ExportDayUseCase exportUseCase = new ExportDayUseCase(repository(source), executor);
       File directory = new File(context.getCacheDir(), "export-connected-" + UUID.randomUUID());
-      ExportedDay exported = exportUseCase.export(DAY, directory).get();
+      ExportedDay exported = exportUseCase.export(DAY, directory, false).get();
       assertTrue(new File(exported.absolutePath()).exists());
       assertEquals(9, source.getOpenHelper().getWritableDatabase().getVersion());
 
-      NdefMessage message = NfcJsonTransfer.message(exported.json());
+      NdefMessage message = NfcJsonTransfer.message(exported.payloadBytes());
       Intent receivedIntent = new Intent(NfcAdapter.ACTION_NDEF_DISCOVERED);
       receivedIntent.putExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, new Parcelable[] {message});
-      String receivedJson = NfcJsonTransfer.read(receivedIntent);
-      assertEquals(exported.json(), receivedJson);
+      byte[] received = NfcJsonTransfer.read(receivedIntent);
+      assertTrue(java.util.Arrays.equals(exported.payloadBytes(), received));
 
       ImportDayUseCase importUseCase =
           new ImportDayUseCase(repository(destination), listNameProvider(), executor);
-      ExportDay parsed = importUseCase.parse(receivedJson).get();
+      ExportDay parsed = importUseCase.parse(received).get();
       ShoppingListDao destinationLists = destination.shoppingListDao();
       ListItemDao destinationItems = destination.listItemDao();
       insertList(destinationLists, "local-list", DAY);
       insertItem(destinationItems, "local-milk", "local-list", "milk", "milk", true, null);
 
-      ImportResult result = importUseCase.apply(parsed, parsed.sourceDate()).get();
+      ImportResult result =
+          importUseCase.apply(parsed, parsed.sourceDate(), java.util.Set.of("0")).get();
       List<ListItem> imported =
           destinationItems.getByList("local-list").stream().map(ListItemMapper::toDomain).toList();
 

@@ -33,6 +33,9 @@ public interface StoreDao {
   @Query("SELECT * FROM stores WHERE id = :id")
   StoreEntity getById(String id);
 
+  @Query("SELECT * FROM stores WHERE id IN (:ids)")
+  List<StoreEntity> getByIds(List<String> ids);
+
   @Query(
       "SELECT * FROM stores WHERE brand = :brand AND isArchived = 0 AND deletedAt IS NULL LIMIT 1")
   StoreEntity findActiveByBrand(StoreBrand brand);
@@ -41,6 +44,12 @@ public interface StoreDao {
       "SELECT * FROM stores WHERE deletedAt IS NOT NULL AND deletedAt >= :cutoff "
           + "ORDER BY name COLLATE NOCASE ASC")
   List<StoreEntity> getDeletedSince(long cutoff);
+
+  @Query("SELECT * FROM stores WHERE deletedAt IS NOT NULL ORDER BY id ASC")
+  List<StoreEntity> getDeleted();
+
+  @Query("SELECT * FROM stores WHERE deletedAt IS NOT NULL AND isCustom = 1 ORDER BY id ASC")
+  List<StoreEntity> getDeletedCustom();
 
   @Query(
       "SELECT * FROM stores WHERE isDefault = 1 AND isArchived = 0 AND deletedAt IS NULL LIMIT 1")
@@ -76,6 +85,11 @@ public interface StoreDao {
       "UPDATE stores SET deletedAt = NULL, updatedAt = :updatedAt "
           + "WHERE id = :storeId AND deletedAt = :deletedAt")
   int restoreDeleted(String storeId, long deletedAt, long updatedAt);
+
+  @Query(
+      "UPDATE stores SET deletedAt = NULL, updatedAt = :updatedAt "
+          + "WHERE id = :storeId AND deletedAt IS NOT NULL")
+  int restoreDeletedIfPresent(String storeId, long updatedAt);
 
   @Query(
       "UPDATE stores SET brand = 'CUSTOM', name = 'Removed store', addressLine = NULL, city = NULL, "

@@ -13,4 +13,9 @@ package com.fastshoppr.app.domain.model;
 import java.time.LocalDate;
 
 public record ExportedDay(
-    LocalDate day, String fileName, String absolutePath, String json, int itemCount) {}
+    LocalDate day,
+    String fileName,
+    String absolutePath,
+    byte[] payloadBytes,
+    String mimeType,
+    int itemCount) {}

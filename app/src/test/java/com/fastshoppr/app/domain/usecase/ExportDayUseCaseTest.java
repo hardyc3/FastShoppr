@@ -15,14 +15,15 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.mockito.MockitoAnnotations.openMocks;
 
+import com.fastshoppr.app.domain.format.ExchangeGzipCodec;
 import com.fastshoppr.app.domain.model.ExportDay;
 import com.fastshoppr.app.domain.model.ExportListItem;
+import com.fastshoppr.app.domain.model.ExportStore;
 import com.fastshoppr.app.domain.model.ExportedDay;
 import com.fastshoppr.app.domain.repository.ListExchangeRepository;
 import com.fastshoppr.app.testing.DirectExecutorService;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -42,7 +43,6 @@ public final class ExportDayUseCaseTest {
           "rawText",
           "displayName",
           "normalizedText",
-          "storeId",
           "targetDate",
           "quantity",
           "aisle",
@@ -71,11 +71,10 @@ public final class ExportDayUseCaseTest {
   @Test
   public void exportWritesOneFileWithOnlyAgreedItemFields() throws Exception {
     LocalDate day = LocalDate.of(2026, 12, 21);
-    when(repository.loadDay(day)).thenReturn(dayWithItems());
+    when(repository.loadDay(day, false)).thenReturn(dayWithItems());
 
-    ExportedDay result = useCase.export(day, temporaryFolder.getRoot()).get();
-    String json =
-        new String(Files.readAllBytes(Path.of(result.absolutePath())), StandardCharsets.UTF_8);
+    ExportedDay result = useCase.export(day, temporaryFolder.getRoot(), false).get();
+    String json = ExchangeGzipCodec.decompress(Files.readAllBytes(Path.of(result.absolutePath())));
     JsonObject root = JsonParser.parseString(json).getAsJsonObject();
     JsonObject item =
         root.getAsJsonArray("stores")
@@ -89,20 +88,19 @@ public final class ExportDayUseCaseTest {
     assertEquals(ITEM_FIELDS, item.keySet());
     assertEquals("milk", item.get("rawText").getAsString());
     assertEquals(1, result.itemCount());
-    assertEquals("fastshoppr-2026-12-21.json", result.fileName());
+    assertEquals("fastshoppr-2026-12-21.json.gz", result.fileName());
     assertTrue(Files.exists(Path.of(result.absolutePath())));
   }
 
   @Test
   public void exportEmptyDayStillCreatesValidFile() throws Exception {
     LocalDate day = LocalDate.of(2026, 12, 22);
-    when(repository.loadDay(day)).thenReturn(ExportDay.of(day, List.of()));
+    when(repository.loadDay(day, false)).thenReturn(ExportDay.of(day, List.of()));
 
-    ExportedDay result = useCase.export(day, temporaryFolder.getRoot()).get();
+    ExportedDay result = useCase.export(day, temporaryFolder.getRoot(), false).get();
     JsonObject root =
         JsonParser.parseString(
-                new String(
-                    Files.readAllBytes(Path.of(result.absolutePath())), StandardCharsets.UTF_8))
+                ExchangeGzipCodec.decompress(Files.readAllBytes(Path.of(result.absolutePath()))))
             .getAsJsonObject();
 
     assertEquals(0, result.itemCount());
@@ -112,31 +110,24 @@ public final class ExportDayUseCaseTest {
   @Test
   public void repeatedExportDoesNotOverwriteExistingFile() throws Exception {
     LocalDate day = LocalDate.of(2026, 12, 23);
-    when(repository.loadDay(day)).thenReturn(dayWithItems());
+    when(repository.loadDay(day, false)).thenReturn(dayWithItems());
 
-    ExportedDay first = useCase.export(day, temporaryFolder.getRoot()).get();
-    ExportedDay second = useCase.export(day, temporaryFolder.getRoot()).get();
+    ExportedDay first = useCase.export(day, temporaryFolder.getRoot(), false).get();
+    ExportedDay second = useCase.export(day, temporaryFolder.getRoot(), false).get();
 
-    assertEquals("fastshoppr-2026-12-23.json", first.fileName());
-    assertEquals("fastshoppr-2026-12-23-1.json", second.fileName());
+    assertEquals("fastshoppr-2026-12-23.json.gz", first.fileName());
+    assertEquals("fastshoppr-2026-12-23-1.json.gz", second.fileName());
   }
 
   private static ExportDay dayWithItems() {
     ExportDay.Store store =
         new ExportDay.Store(
-            "store-1",
             List.of(
                 new ExportListItem(
-                    "milk",
-                    "Milk",
-                    "milk",
-                    "store-1",
-                    "2026-12-21",
-                    "1",
-                    "A29",
-                    "3",
-                    "Whole Milk",
-                    false)));
+                    "milk", "Milk", "milk", "2026-12-21", "1", "A29", "3", "Whole Milk", false)),
+            new ExportStore("Walmart", "WALMART", false, false, false, null, null, null, null),
+            null,
+            null);
     return ExportDay.of(LocalDate.of(2026, 12, 21), List.of(store));
   }
 }

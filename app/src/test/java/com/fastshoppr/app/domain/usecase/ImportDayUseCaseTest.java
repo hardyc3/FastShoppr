@@ -20,16 +20,20 @@ import static org.mockito.Mockito.when;
 import static org.mockito.MockitoAnnotations.openMocks;
 
 import com.fastshoppr.app.domain.error.InvalidExchangeFileException;
+import com.fastshoppr.app.domain.format.ExchangeGzipCodec;
 import com.fastshoppr.app.domain.format.ExchangeJsonCodec;
 import com.fastshoppr.app.domain.model.ExportDay;
 import com.fastshoppr.app.domain.model.ExportListItem;
+import com.fastshoppr.app.domain.model.ExportStore;
 import com.fastshoppr.app.domain.model.ImportPlan;
 import com.fastshoppr.app.domain.model.ImportResult;
 import com.fastshoppr.app.domain.port.DefaultListNameProvider;
 import com.fastshoppr.app.domain.repository.ListExchangeRepository;
 import com.fastshoppr.app.testing.DirectExecutorService;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import org.junit.After;
 import org.junit.Before;
@@ -56,29 +60,39 @@ public final class ImportDayUseCaseTest {
   }
 
   @Test
-  public void parseAcceptsValidJsonAndKeepsSourceDay() throws Exception {
+  public void parseAcceptsValidCompressedJsonAndKeepsSourceDay() throws Exception {
     ExportDay payload = payload();
 
-    ExportDay parsed = useCase.parse(ExchangeJsonCodec.toJson(payload)).get();
+    ExportDay parsed = useCase.parse(gzip(payload)).get();
 
     assertEquals(LocalDate.of(2026, 12, 21), parsed.sourceDate());
     assertEquals(1, parsed.itemCount());
   }
 
   @Test
+  public void parseRejectsPlainJson() {
+    byte[] plain = ExchangeJsonCodec.toJson(payload()).getBytes(StandardCharsets.UTF_8);
+    ExecutionException error =
+        assertThrows(ExecutionException.class, () -> useCase.parse(plain).get());
+
+    assertTrue(error.getCause() instanceof InvalidExchangeFileException);
+  }
+
+  @Test
   public void parseRejectsMalformedJson() {
     ExecutionException error =
-        assertThrows(ExecutionException.class, () -> useCase.parse("not json").get());
+        assertThrows(ExecutionException.class, () -> useCase.parse(gzipString("not json")).get());
 
     assertTrue(error.getCause() instanceof InvalidExchangeFileException);
   }
 
   @Test
   public void parseRejectsMissingFields() {
-    String json = "{\"date\":\"2026-12-21\",\"stores\":[{\"storeId\":\"s\",\"items\":[{}]}]}";
+    String json =
+        "{\"date\":\"2026-12-21\",\"stores\":[{\"items\":[{}],\"store\":{\"name\":\"X\",\"brand\":\"CUSTOM\",\"isCustom\":true,\"isDefault\":false,\"isArchived\":false}}]}";
 
     ExecutionException error =
-        assertThrows(ExecutionException.class, () -> useCase.parse(json).get());
+        assertThrows(ExecutionException.class, () -> useCase.parse(gzipString(json)).get());
 
     assertTrue(error.getCause() instanceof InvalidExchangeFileException);
   }
@@ -88,7 +102,7 @@ public final class ImportDayUseCaseTest {
     String json = "{\"stores\":[]}";
 
     ExecutionException error =
-        assertThrows(ExecutionException.class, () -> useCase.parse(json).get());
+        assertThrows(ExecutionException.class, () -> useCase.parse(gzipString(json)).get());
 
     assertTrue(error.getCause() instanceof InvalidExchangeFileException);
   }
@@ -97,12 +111,12 @@ public final class ImportDayUseCaseTest {
   public void parseRejectsOversizedOptionalField() {
     String longAisle = "A".repeat(40);
     String json =
-        "{\"date\":\"2026-12-21\",\"stores\":[{\"storeId\":\"store-1\",\"items\":[{\"rawText\":\"milk\",\"displayName\":\"Milk\",\"normalizedText\":\"milk\",\"storeId\":\"store-1\",\"targetDate\":\"2026-12-21\",\"isChecked\":false,\"aisle\":\""
+        "{\"date\":\"2026-12-21\",\"stores\":[{\"store\":{\"name\":\"W\",\"brand\":\"WALMART\",\"isCustom\":false,\"isDefault\":false,\"isArchived\":false},\"items\":[{\"rawText\":\"milk\",\"displayName\":\"Milk\",\"normalizedText\":\"milk\",\"targetDate\":\"2026-12-21\",\"isChecked\":false,\"aisle\":\""
             + longAisle
             + "\"}]}]}";
 
     ExecutionException error =
-        assertThrows(ExecutionException.class, () -> useCase.parse(json).get());
+        assertThrows(ExecutionException.class, () -> useCase.parse(gzipString(json)).get());
 
     assertTrue(error.getCause() instanceof InvalidExchangeFileException);
   }
@@ -114,32 +128,34 @@ public final class ImportDayUseCaseTest {
     String listName = "Shopping list 2026-12-25";
     ImportPlan plan = new ImportPlan(payload.sourceDate(), target, List.of(), 0, 0, 0, 0);
     ImportResult result = new ImportResult(0, 0, true, 0);
+    Set<String> selected = Set.of("0");
     when(listNameProvider.scheduledListName(target)).thenReturn(listName);
-    when(repository.planImport(any(), eq(target))).thenReturn(plan);
-    when(repository.commitImport(any(), eq(target), eq(listName))).thenReturn(result);
+    when(repository.planImport(any(), eq(target), eq(selected))).thenReturn(plan);
+    when(repository.commitImport(any(), eq(target), eq(listName), eq(selected))).thenReturn(result);
 
-    assertEquals(plan, useCase.preview(payload, target).get());
-    assertEquals(result, useCase.apply(payload, target).get());
-    verify(repository).planImport(payload, target);
-    verify(repository).commitImport(payload, target, listName);
+    assertEquals(plan, useCase.preview(payload, target, selected).get());
+    assertEquals(result, useCase.apply(payload, target, selected).get());
+    verify(repository).planImport(payload, target, selected);
+    verify(repository).commitImport(payload, target, listName, selected);
+  }
+
+  private static byte[] gzip(ExportDay payload) {
+    return gzipString(ExchangeJsonCodec.toJson(payload));
+  }
+
+  private static byte[] gzipString(String json) {
+    return ExchangeGzipCodec.compress(json);
   }
 
   private static ExportDay payload() {
     ExportDay.Store store =
         new ExportDay.Store(
-            "store-1",
             List.of(
                 new ExportListItem(
-                    "milk",
-                    "Milk",
-                    "milk",
-                    "store-1",
-                    "2026-12-21",
-                    null,
-                    "A29",
-                    null,
-                    null,
-                    true)));
+                    "milk", "Milk", "milk", "2026-12-21", null, "A29", null, null, true)),
+            new ExportStore("Walmart", "WALMART", false, false, false, null, null, null, null),
+            null,
+            null);
     return ExportDay.of(LocalDate.of(2026, 12, 21), List.of(store));
   }
 }
